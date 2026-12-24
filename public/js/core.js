@@ -1,0 +1,315 @@
+/* TOP BINS — shared browser core: helpers, sound synthesis, confetti, goal line. */
+(function(){
+'use strict';
+const { t, L } = window.TB_I18N;
+
+const KITS = [
+  { c: '#ff5252', ci: '#ffffff', name: 'Red', nameAr: 'أحمر' },
+  { c: '#3d8bff', ci: '#ffffff', name: 'Blue', nameAr: 'أزرق' },
+  { c: '#ffd23f', ci: '#231a00', name: 'Yellow', nameAr: 'أصفر' },
+  { c: '#25d07a', ci: '#03200f', name: 'Green', nameAr: 'أخضر' },
+  { c: '#ff8a3d', ci: '#241000', name: 'Orange', nameAr: 'برتقالي' },
+  { c: '#b06bff', ci: '#ffffff', name: 'Purple', nameAr: 'بنفسجي' },
+  { c: '#ff6fc0', ci: '#2a0018', name: 'Pink', nameAr: 'وردي' },
+  { c: '#27d3e0', ci: '#002227', name: 'Cyan', nameAr: 'سماوي' },
+  { c: '#f4f1e8', ci: '#1a1a1a', name: 'White', nameAr: 'أبيض' },
+  { c: '#8a9bb0', ci: '#0c1218', name: 'Steel', nameAr: 'رمادي' }
+];
+
+const $ = (id) => document.getElementById(id);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+function shuffle(arr){
+  for (let i = arr.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+function pick(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
+function randInt(min, max){ return min + Math.floor(Math.random() * (max - min + 1)); }
+function kitOf(p){ return KITS[((p && p.color) || 0) % KITS.length]; }
+function kitName(k){ return window.TB_I18N.isRTL() ? k.nameAr : k.name; }
+function initials(name){
+  const clean = String(name || '').trim();
+  if (!clean) return '?';
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (Array.from(parts[0])[0] + Array.from(parts[1])[0]).toUpperCase();
+  return Array.from(clean).slice(0, 2).join('').toUpperCase();
+}
+function crestHTML(p, extraClass){
+  const k = kitOf(p);
+  return `<span class="crest ${extraClass || ''}" style="--c:${k.c};--ci:${k.ci}">${esc(initials(p.name))}</span>`;
+}
+function loadJSON(key, fallback){
+  try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
+  catch (e) { return fallback; }
+}
+function saveJSON(key, val){
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* storage unavailable */ }
+}
+
+let toastTimer = null;
+function toast(msg){
+  const el = $('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+/* ---------------- Sound (Web Audio, no files) ---------------- */
+const Sound = (() => {
+  let ctx = null, master = null, enabled = true;
+
+  function ac(){
+    if (!enabled) return null;
+    if (!ctx){
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try { ctx = new AC(); } catch (e) { return null; }
+      master = ctx.createGain();
+      master.gain.value = 0.5;
+      master.connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended'){ try { ctx.resume(); } catch (e) {} }
+    return ctx;
+  }
+  function noiseBuf(c, sec){
+    const len = Math.max(1, Math.floor(c.sampleRate * sec));
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return buf;
+  }
+  function tone(c, o){
+    const t0 = c.currentTime + (o.t || 0);
+    const osc = c.createOscillator();
+    osc.type = o.type || 'sine';
+    osc.frequency.setValueAtTime(o.f, t0);
+    if (o.f2) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.f2), t0 + o.d);
+    const g = c.createGain();
+    const v = o.v == null ? 0.15 : o.v;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(v, t0 + (o.attack || 0.008));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + o.d);
+    osc.connect(g); g.connect(master);
+    osc.start(t0); osc.stop(t0 + o.d + 0.06);
+  }
+  function noise(c, o){
+    const t0 = c.currentTime + (o.t || 0);
+    const src = c.createBufferSource();
+    src.buffer = noiseBuf(c, o.d + 0.06);
+    const filt = c.createBiquadFilter();
+    filt.type = o.type || 'bandpass';
+    filt.frequency.setValueAtTime(o.f || 1000, t0);
+    if (o.f2) filt.frequency.exponentialRampToValueAtTime(o.f2, t0 + o.d);
+    filt.Q.value = o.q == null ? 0.8 : o.q;
+    const g = c.createGain();
+    const v = o.v == null ? 0.2 : o.v;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(v, t0 + (o.attack || 0.02));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + o.d);
+    src.connect(filt); filt.connect(g); g.connect(master);
+    src.start(t0); src.stop(t0 + o.d + 0.06);
+  }
+  function whistleAt(c, t, d){
+    [2850, 3420].forEach(f => {
+      const t0 = c.currentTime + t;
+      const osc = c.createOscillator(); osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, t0);
+      const lfo = c.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 38;
+      const lg = c.createGain(); lg.gain.value = 170;
+      lfo.connect(lg); lg.connect(osc.frequency);
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.065, t0 + 0.02);
+      g.gain.setValueAtTime(0.065, t0 + Math.max(0.04, d - 0.05));
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+      osc.connect(g); g.connect(master);
+      osc.start(t0); lfo.start(t0);
+      osc.stop(t0 + d + 0.06); lfo.stop(t0 + d + 0.06);
+    });
+    noise(c, { t: t, d: d, v: 0.045, type: 'highpass', f: 4200, q: 0.5, attack: 0.01 });
+  }
+
+  return {
+    setEnabled(v){ enabled = !!v; },
+    unlock(){ ac(); },
+    pop(){ const c = ac(); if (c) tone(c, { f: 520, f2: 840, d: 0.08, v: 0.12, type: 'triangle' }); },
+    key(){ const c = ac(); if (c) tone(c, { f: 620, f2: 760, d: 0.05, v: 0.07, type: 'triangle' }); },
+    tick(){ const c = ac(); if (!c) return; tone(c, { f: 1250, d: 0.055, v: 0.075, type: 'square' }); },
+    lock(){ const c = ac(); if (!c) return;
+      noise(c, { d: 0.06, v: 0.16, type: 'highpass', f: 2200, q: 0.6, attack: 0.004 });
+      tone(c, { f: 340, f2: 180, d: 0.16, v: 0.16, type: 'triangle' });
+    },
+    timeUp(){ const c = ac(); if (c) tone(c, { f: 430, f2: 140, d: 0.34, v: 0.14, type: 'sawtooth' }); },
+    whistle(kind){ const c = ac(); if (!c) return;
+      if (kind === 'long'){ whistleAt(c, 0, 0.16); whistleAt(c, 0.22, 0.55); }
+      else if (kind === 'double'){ whistleAt(c, 0, 0.13); whistleAt(c, 0.19, 0.13); }
+      else whistleAt(c, 0, 0.26);
+    },
+    riser(){ const c = ac(); if (!c) return;
+      noise(c, { d: 0.6, v: 0.16, type: 'bandpass', f: 260, f2: 2600, q: 1.2, attack: 0.5 });
+      for (let i = 0; i < 10; i++) tone(c, { t: i * 0.055, f: 300 * Math.pow(1.12, i), d: 0.05, v: 0.055, type: 'square' });
+    },
+    goal(top){
+      const c = ac(); if (!c) return;
+      noise(c, { d: 1.7, v: 0.34, type: 'bandpass', f: 620, f2: 1000, q: 0.5, attack: 0.1 });
+      noise(c, { d: 1.5, v: 0.13, type: 'highpass', f: 1800, q: 0.4, attack: 0.14 });
+      const notes = top ? [523.25, 659.25, 783.99, 1046.5, 1318.5] : [392, 523.25, 659.25];
+      notes.forEach((f, i) => tone(c, { t: 0.05 + i * 0.085, f, d: 0.3, v: 0.13, type: 'triangle' }));
+      if (top) tone(c, { t: 0.05 + notes.length * 0.085, f: 1568, d: 0.5, v: 0.11, type: 'triangle' });
+    },
+    ooh(){ const c = ac(); if (c) noise(c, { d: 0.85, v: 0.26, type: 'bandpass', f: 760, f2: 380, q: 0.7, attack: 0.16 }); },
+    win(){
+      const c = ac(); if (!c) return;
+      noise(c, { d: 2.6, v: 0.36, type: 'bandpass', f: 620, f2: 1000, q: 0.5, attack: 0.15 });
+      noise(c, { d: 2.4, v: 0.15, type: 'highpass', f: 1800, q: 0.4, attack: 0.2 });
+      const seq = [523.25, 523.25, 523.25, 659.25, 783.99, 1046.5, 1318.5, 1568];
+      const times = [0, 0.12, 0.24, 0.36, 0.6, 0.84, 1.08, 1.32];
+      const durs = [0.1, 0.1, 0.1, 0.2, 0.2, 0.2, 0.2, 0.75];
+      seq.forEach((f, i) => {
+        tone(c, { t: 0.05 + times[i], f, d: durs[i] + 0.08, v: 0.15, type: 'triangle' });
+        tone(c, { t: 0.05 + times[i], f: f / 2, d: durs[i] + 0.08, v: 0.06, type: 'sine' });
+      });
+    }
+  };
+})();
+
+/* ---------------- Confetti ---------------- */
+const Confetti = (() => {
+  const canvas = $('confetti');
+  if (!canvas) return { burst(){} };
+  const ctx = canvas.getContext('2d');
+  let parts = [], running = false, last = 0, W = 0, H = 0, dpr = 1;
+  const COLORS = ['#c6ff3a', '#ffd34d', '#ff5f5f', '#3d8bff', '#ff8a3d', '#ffffff', '#27d3e0', '#b06bff'];
+
+  function resize(){
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function burst(opts){
+    opts = opts || {};
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const n = opts.count || 70;
+    const ox = opts.x == null ? 0.5 : opts.x;
+    const oy = opts.y == null ? 0.35 : opts.y;
+    const dir = opts.dir == null ? -Math.PI / 2 : opts.dir;
+    const cone = opts.cone == null ? Math.PI * 1.5 : opts.cone;
+    const power = opts.power || 11;
+    for (let i = 0; i < n; i++){
+      const ang = dir + (Math.random() - 0.5) * cone;
+      const sp = power * (0.45 + Math.random() * 0.8);
+      parts.push({
+        x: W * ox + (Math.random() - 0.5) * 40, y: H * oy + (Math.random() - 0.5) * 24,
+        vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp * (opts.rise || 1),
+        g: 0.27 + Math.random() * 0.12, drag: 0.992,
+        w: 5 + Math.random() * 6, h: 8 + Math.random() * 8,
+        rot: Math.random() * Math.PI * 2, vr: (Math.random() - 0.5) * 0.32,
+        color: COLORS[(Math.random() * COLORS.length) | 0],
+        shape: Math.random() < 0.28 ? 'circle' : 'rect',
+        life: 0, maxLife: (opts.life || 2.1) + Math.random() * 0.9
+      });
+    }
+    if (!running){ running = true; last = performance.now(); requestAnimationFrame(tick); }
+  }
+
+  function tick(now){
+    const dt = Math.min(3, (now - last) / 16.667) || 1; last = now;
+    ctx.clearRect(0, 0, W, H);
+    for (let i = parts.length - 1; i >= 0; i--){
+      const p = parts[i];
+      p.life += dt / 60;
+      p.vy += p.g * dt;
+      p.vx *= Math.pow(p.drag, dt); p.vy *= Math.pow(p.drag, dt);
+      p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+      if (p.life > p.maxLife || p.y > H + 40){ parts.splice(i, 1); continue; }
+      const fade = Math.min(1, Math.max(0, (p.maxLife - p.life) / 0.5));
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      if (p.shape === 'circle'){
+        ctx.beginPath(); ctx.ellipse(0, 0, p.w / 2, p.h / 2, 0, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * (0.25 + 0.75 * Math.abs(Math.cos(p.life * 7 + p.rot))));
+      }
+      ctx.restore();
+    }
+    if (parts.length) requestAnimationFrame(tick);
+    else { running = false; parts = []; ctx.clearRect(0, 0, W, H); }
+  }
+
+  return { burst };
+})();
+
+/* ---------------- Goal line reveal (shared by local + online quiz) ---------------- */
+function renderGoalLine(container, ans, entries){
+  const vals = entries.filter(e => e.value !== null && e.value !== undefined).map(e => e.value);
+  let lo = Math.min(ans, ...vals), hi = Math.max(ans, ...vals);
+  const span = hi - lo;
+  const pad = span === 0 ? Math.max(1, Math.abs(ans) * 0.25) : Math.max(1, span * 0.14);
+  lo -= pad; hi += pad;
+  const range = hi - lo;
+  const x = (v) => ((v - lo) / range) * 100;
+
+  let html = '<div class="gl-track"></div>';
+  html += `<div class="gl-answer" style="left:${x(ans).toFixed(2)}%"><span class="gl-ball">⚽</span><span class="gl-anslabel">${ans}</span></div>`;
+  const placed = entries.filter(e => e.value !== null && e.value !== undefined)
+    .map((e, i) => ({ e, i }))
+    .sort((a, b) => (a.e.value - b.e.value) || (a.i - b.i));
+  placed.forEach((item, order) => {
+    const e = item.e, k = kitOf(e);
+    const lvl = order % 3;
+    html += `<div class="gl-token${e.win ? ' win' : ''}" style="left:${x(e.value).toFixed(2)}%;--c:${k.c};--ci:${k.ci};--lvl:${lvl};--d:${(0.18 + order * 0.09).toFixed(2)}s" title="${esc(e.name)}: ${e.value}">${esc(initials(e.name))}</div>`;
+  });
+  container.innerHTML = html;
+}
+
+/* ---------------- Club Legends (local hall of fame) ---------------- */
+const STORE_HOF = 'topbins_hof_v1';
+function renderHallOfFame(){
+  const hof = loadJSON(STORE_HOF, {});
+  const rows = Object.keys(hof).map(k => hof[k]).filter(e => e && e.name && e.wins > 0);
+  rows.sort((a, b) => (b.wins - a.wins) || (b.played - a.played) || a.name.localeCompare(b.name));
+  const box = $('hall-of-fame');
+  if (!box) return;
+  if (!rows.length){ box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  box.innerHTML = `<h3>${t('home.hofTitle')}</h3>` + rows.slice(0, 5).map((e, i) => `
+    <div class="hof-row">
+      <span class="hof-rank">${i + 1}</span>
+      <span class="hof-name">${esc(e.name)}</span>
+      <span class="hof-wins">${e.wins}<small>${e.wins === 1 ? t('quiz.win') : t('quiz.wins')}</small></span>
+    </div>`).join('');
+}
+function recordMatchResult(players, winnerIds){
+  if (!players || !players.length) return;
+  const hof = loadJSON(STORE_HOF, {});
+  players.forEach(p => {
+    const key = String(p.name || '').trim().toLowerCase();
+    if (!key) return;
+    if (!hof[key]) hof[key] = { name: String(p.name).trim(), wins: 0, played: 0 };
+    hof[key].name = String(p.name).trim();
+    hof[key].played += 1;
+    if (winnerIds.indexOf(p.id) !== -1) hof[key].wins += 1;
+  });
+  saveJSON(STORE_HOF, hof);
+}
+
+window.TB = Object.assign(window.TB || {}, {
+  KITS, $, $$, esc, shuffle, pick, randInt, kitOf, kitName, initials, crestHTML,
+  loadJSON, saveJSON, toast, Sound, Confetti, renderGoalLine, renderHallOfFame, recordMatchResult,
+  STORE_HOF
+});
+})();

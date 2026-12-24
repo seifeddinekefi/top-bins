@@ -1,0 +1,643 @@
+'use strict';
+/* End-to-end test of the LAN server over real WebSocket connections.
+   Spawns server.js on a test port, then drives scripted clients through
+   static files, lobby errors, Mystery Star (ask / no-repeat / wrong guess / right guess / leave),
+   Top Bins Quiz (scoring, captain, Derby Day, reveal, ET, final, rematch, timeout, disconnect). */
+const path = require('path');
+const http = require('http');
+const { spawn } = require('child_process');
+const WebSocket = require('ws');
+
+const ROOT = path.join(__dirname, '..');
+const PORT = 3917;
+const URL_HTTP = `http://127.0.0.1:${PORT}`;
+const URL_WS = `ws://127.0.0.1:${PORT}`;
+
+const { QUESTIONS } = require(path.join(ROOT, 'public/js/questions.js'));
+const MYSTERY = require(path.join(ROOT, 'public/js/mystery-data.js'));
+const ANSWER_BY_TEXT = {};
+QUESTIONS.forEach(q => { ANSWER_BY_TEXT[q.q] = q.a; });
+
+let passed = 0;
+function ok(cond, label, extra){
+  if (!cond){ console.error('  ✗ ' + label + (extra !== undefined ? '  → ' + JSON.stringify(extra) : '')); throw new Error('FAILED: ' + label); }
+  passed++;
+  console.log('  ✓ ' + label);
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+class Client {
+  constructor(label, headers){
+    this.label = label; this.msgs = []; this.waiters = [];
+    this.ws = new WebSocket(URL_WS, { headers: headers || {} });
+    this.ws.on('message', d => {
+      let m; try { m = JSON.parse(d.toString()); } catch (e) { return; }
+      this.msgs.push(m); this.flush();
+    });
+    this.opened = new Promise((res, rej) => { this.ws.on('open', res); this.ws.on('error', rej); });
+    this.ws.on('close', () => {});
+  }
+  flush(){
+    for (let i = this.waiters.length - 1; i >= 0; i--){
+      const w = this.waiters[i];
+      const found = this.msgs.slice(w.from).find(w.pred);
+      if (found !== undefined){ this.waiters.splice(i, 1); clearTimeout(w.timer); w.resolve(found); }
+    }
+  }
+  mark(){ return this.msgs.length; }
+  wait(pred, timeout, from){
+    const f = from == null ? 0 : from;
+    const found = this.msgs.slice(f).find(pred);
+    if (found !== undefined) return Promise.resolve(found);
+    return new Promise((resolve, reject) => {
+      const w = { pred, from: f, resolve };
+      w.timer = setTimeout(() => {
+        this.waiters = this.waiters.filter(x => x !== w);
+        reject(new Error(`[${this.label}] timeout waiting for message. Got: ${this.msgs.slice(f).map(m => m.type + (m.event ? ':' + m.event.kind : '') + (m.phase ? ':' + m.phase : '')).join(', ')}`));
+      }, timeout || 4000);
+      this.waiters.push(w);
+    });
+  }
+  send(o){ this.ws.send(JSON.stringify(o)); }
+  close(){ try { this.ws.close(); } catch (e) {} }
+}
+
+async function httpGet(p){
+  return new Promise((resolve, reject) => {
+    const req = http.get(URL_HTTP + p, res => {
+      let body = ''; res.on('data', c => body += c); res.on('end', () => resolve({ status: res.statusCode, body, headers: res.headers }));
+    });
+    req.on('error', reject);
+  });
+}
+
+function startServer(){
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
+      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800' }), stdio: ['ignore', 'pipe', 'pipe']
+    });
+    let out = '';
+    const to = setTimeout(() => reject(new Error('server did not start:\n' + out)), 8000);
+    const onData = d => {
+      out += d.toString();
+      if (/party server is running/.test(out)){ clearTimeout(to); resolve(child); }
+    };
+    child.stdout.on('data', onData);
+    child.stderr.on('data', d => { out += d.toString(); });
+    child.on('exit', (code) => { if (!/running/.test(out)){ clearTimeout(to); reject(new Error('server exited ' + code + ':\n' + out)); } });
+  });
+}
+
+/* ============================================================ */
+async function testStatic(){
+  console.log('\nStatic server');
+  const home = await httpGet('/');
+  ok(home.status === 200 && /TOP BINS/.test(home.body) && /id="screen-home"/.test(home.body), 'GET / serves index.html');
+  ok(/text\/html/.test(home.headers['content-type']), 'index has text/html content type');
+  const js = await httpGet('/js/online.js');
+  ok(js.status === 200 && /javascript/.test(js.headers['content-type']) && /TB_ONLINE/.test(js.body), 'GET /js/online.js served');
+  const css = await httpGet('/app.css');
+  ok(css.status === 200 && /text\/css/.test(css.headers['content-type']), 'GET /app.css served');
+  const miss = await httpGet('/nope.html');
+  ok(miss.status === 404, 'unknown file → 404');
+  const trav = await httpGet('/..%2fserver.js');
+  ok(trav.status === 403 || trav.status === 404, 'encoded path traversal blocked', { status: trav.status });
+  const trav2 = await httpGet('/../package.json');
+  ok(trav2.status === 403 || trav2.status === 404, 'plain traversal blocked', { status: trav2.status });
+}
+
+/* ============================================================ */
+async function testMystery(){
+  console.log('\nMystery Star online duel');
+  const A = new Client('A'); await A.opened;
+  const B = new Client('B'); await B.opened;
+  const C = new Client('C'); await C.opened;
+
+  let m0 = A.mark();
+  A.send({ type: 'create', game: 'mystery', name: ' Alice <x> ' });
+  const joinedA = await A.wait(m => m.type === 'joined', 3000, m0);
+  ok(joinedA.game === 'mystery' && /^[A-Z0-9]{4}$/.test(joinedA.code) && joinedA.you, 'A creates room, gets code ' + joinedA.code);
+  const code = joinedA.code;
+  const lobbyA = await A.wait(m => m.type === 'lobby' && m.players.length === 1, 3000, m0);
+  ok(lobbyA.players[0].name === 'Alice x' && lobbyA.hostId === joinedA.you, 'lobby shows cleaned name + host');
+  ok(lobbyA.joinUrl === `http://192.168.50.25:${PORT}/?code=${code}`, 'joinUrl uses HOST_IP override', lobbyA.joinUrl);
+  const withQr = await A.wait(m => m.type === 'lobby' && !!m.qr, 4000, m0);
+  ok(/^data:image\/png;base64,/.test(withQr.qr), 'QR code data URL generated');
+
+  // wrong code
+  let mC = C.mark();
+  C.send({ type: 'join', code: 'ZZZZ', name: 'Carol' });
+  const e1 = await C.wait(m => m.type === 'error', 3000, mC);
+  ok(e1.code === 'ROOM_NOT_FOUND', 'bad code → ROOM_NOT_FOUND');
+
+  // B joins (lowercase code tolerated)
+  let mB = B.mark();
+  B.send({ type: 'join', code: code.toLowerCase(), name: 'Bob' });
+  const joinedB = await B.wait(m => m.type === 'joined', 3000, mB);
+  ok(joinedB.you !== joinedA.you && joinedB.game === 'mystery', 'B joins the room');
+  const lobbyB = await B.wait(m => m.type === 'lobby' && m.players.length === 2, 3000, mB);
+  ok(lobbyB.players.length === 2 && lobbyB.hostId === joinedA.you, 'B sees 2 players, A is host');
+
+  // C rejected: full
+  mC = C.mark();
+  C.send({ type: 'join', code, name: 'Carol' });
+  const e2 = await C.wait(m => m.type === 'error', 3000, mC);
+  ok(e2.code === 'ROOM_FULL', 'third player → ROOM_FULL');
+
+  // non-host cannot start
+  mB = B.mark();
+  B.send({ type: 'start' });
+  await sleep(250);
+  ok(!B.msgs.slice(mB).some(m => m.type === 'mysteryState'), 'non-host start is ignored');
+
+  // host starts
+  let mA = A.mark(); mB = B.mark();
+  A.send({ type: 'start' });
+  const stA = await A.wait(m => m.type === 'mysteryState', 3000, mA);
+  const stB = await B.wait(m => m.type === 'mysteryState', 3000, mB);
+  ok(stA.phase === 'pick' && stB.phase === 'pick', 'both enter pick phase');
+  ok(!JSON.stringify(stA).includes('secret'), 'state payload has no secret field');
+
+  // late joiner rejected
+  mC = C.mark();
+  C.send({ type: 'join', code, name: 'Carol' });
+  const e3 = await C.wait(m => m.type === 'error' && m.code === 'ROOM_STARTED', 3000, mC);
+  ok(e3.code === 'ROOM_STARTED', 'join after start → ROOM_STARTED');
+
+  // picks
+  const idA = joinedA.you, idB = joinedB.you;
+  const secretA = 'messi', secretB = 'ronaldo';
+  mA = A.mark(); mB = B.mark();
+  A.send({ type: 'mysteryPick', pid: secretA });
+  const pickB = await B.wait(m => m.type === 'mysteryState' && m.event && m.event.kind === 'pick', 3000, mB);
+  ok(pickB.picked.length === 1 && pickB.picked[0] === idA && !JSON.stringify(pickB).includes(secretA), 'B sees A picked, not what');
+  mA = A.mark(); mB = B.mark();
+  B.send({ type: 'mysteryPick', pid: secretB });
+  const turnA = await A.wait(m => m.type === 'mysteryState' && m.phase === 'turn', 3000, mA);
+  const turnB = await B.wait(m => m.type === 'mysteryState' && m.phase === 'turn', 3000, mB);
+  ok(turnA.turnId === turnB.turnId && (turnA.turnId === idA || turnA.turnId === idB), 'duel begins, first turn assigned');
+  ok(!JSON.stringify(turnA).includes(secretA) && !JSON.stringify(turnA).includes(secretB), 'turn state leaks no secrets');
+
+  const asker = turnA.turnId === idA ? A : B;
+  const other = asker === A ? B : A;
+  const askerId = asker === A ? idA : idB;
+  const otherId = asker === A ? idB : idA;
+  const otherSecret = asker === A ? secretB : secretA;
+
+  // non-turn player asks → ignored
+  m0 = other.mark();
+  other.send({ type: 'mysteryAsk', qid: MYSTERY.MYSTERY_QUESTIONS[0].id });
+  await sleep(250);
+  ok(!other.msgs.slice(m0).some(m => m.type === 'mysteryState'), 'out-of-turn ask ignored');
+
+  // asker asks q1
+  const q1 = MYSTERY.MYSTERY_QUESTIONS[0];
+  mA = A.mark(); mB = B.mark();
+  asker.send({ type: 'mysteryAsk', qid: q1.id });
+  const ansA = await A.wait(m => m.type === 'mysteryState' && m.phase === 'answer', 3000, mA);
+  const ansB = await B.wait(m => m.type === 'mysteryState' && m.phase === 'answer', 3000, mB);
+  const expect1 = MYSTERY.answerQuestion(q1.id, otherSecret);
+  ok(ansA.event.kind === 'ask' && ansA.event.qid === q1.id && ansA.event.yes === expect1, 'ask broadcast with correct yes/no (' + expect1 + ')');
+  ok(ansB.event.yes === expect1 && ansA.pending === q1.id, 'opponent gets same answer, pending set');
+
+  // asker asks again before deciding → ignored
+  m0 = asker.mark();
+  asker.send({ type: 'mysteryAsk', qid: MYSTERY.MYSTERY_QUESTIONS[1].id });
+  await sleep(200);
+  ok(!asker.msgs.slice(m0).some(m => m.type === 'mysteryState'), 'second ask in same turn ignored');
+
+  // opponent ends turn out of turn → ignored
+  m0 = other.mark();
+  other.send({ type: 'mysteryEndTurn' });
+  await sleep(200);
+  ok(!other.msgs.slice(m0).some(m => m.type === 'mysteryState'), 'out-of-turn endTurn ignored');
+
+  // asker ends turn
+  mA = A.mark(); mB = B.mark();
+  asker.send({ type: 'mysteryEndTurn' });
+  const endA = await A.wait(m => m.type === 'mysteryState' && m.event && m.event.kind === 'endTurn', 3000, mA);
+  await B.wait(m => m.type === 'mysteryState' && m.event && m.event.kind === 'endTurn', 3000, mB);
+  ok(endA.turnId === otherId && endA.pending === null, 'turn passes to opponent');
+
+  // other tries to re-ask q1 → ignored (global single use)
+  m0 = other.mark();
+  other.send({ type: 'mysteryAsk', qid: q1.id });
+  await sleep(250);
+  ok(!other.msgs.slice(m0).some(m => m.type === 'mysteryState'), 'used question cannot be asked again by opponent');
+
+  // other asks q2, then guesses WRONG
+  const q2 = MYSTERY.MYSTERY_QUESTIONS[1];
+  m0 = other.mark();
+  other.send({ type: 'mysteryAsk', qid: q2.id });
+  const ans2 = await other.wait(m => m.type === 'mysteryState' && m.event && m.event.kind === 'ask', 3000, m0);
+  const expect2 = MYSTERY.answerQuestion(q2.id, asker === A ? secretA : secretB);
+  ok(ans2.event.yes === expect2 && ans2.order.length === 2, 'second question answered, 2 in history');
+
+  const otherOppSecret = other === A ? secretB : secretA;
+  const wrongPid = MYSTERY.MYSTERY_PLAYERS.find(p => p.id !== otherOppSecret).id;
+  mA = A.mark(); mB = B.mark();
+  other.send({ type: 'mysteryGuess', pid: wrongPid });
+  const overA = await A.wait(m => m.type === 'mysteryOver', 3000, mA);
+  const overB = await B.wait(m => m.type === 'mysteryOver', 3000, mB);
+  ok(overA.reason === 'wrong' && overA.winnerId === askerId && overA.loserId === otherId, 'wrong guess → guesser loses immediately');
+  ok(overA.guessId === wrongPid, 'over payload includes the wrong guess');
+  ok(overA.secrets[idA] === secretA && overA.secrets[idB] === secretB && overB.secrets[idB] === secretB, 'both secrets revealed at the end');
+  ok(overA.order.length === 2 && overB.order.length === 2, 'history kept for the recap');
+
+  // rematch by host → back to lobby
+  mA = A.mark(); mB = B.mark();
+  A.send({ type: 'rematch' });
+  const lbA = await A.wait(m => m.type === 'lobby', 3000, mA);
+  const lbB = await B.wait(m => m.type === 'lobby' && m.state === 'lobby', 3000, mB);
+  ok(lbA.players.length === 2 && lbB.players.length === 2, 'rematch returns both to the lobby');
+
+  // second duel: correct guess wins
+  mA = A.mark(); mB = B.mark();
+  A.send({ type: 'start' });
+  await A.wait(m => m.type === 'mysteryState' && m.phase === 'pick', 3000, mA);
+  await B.wait(m => m.type === 'mysteryState' && m.phase === 'pick', 3000, mB);
+  const mk2A = A.mark();
+  A.send({ type: 'mysteryPick', pid: 'zidane' });
+  B.send({ type: 'mysteryPick', pid: 'henry' });
+  const t2 = await A.wait(m => m.type === 'mysteryState' && m.phase === 'turn', 3000, mk2A);
+  const first2 = t2.turnId === idA ? A : B;
+  const mFirst = first2.mark();
+  first2.send({ type: 'mysteryGuess', pid: first2 === A ? 'henry' : 'zidane' });
+  const ov2 = await first2.wait(m => m.type === 'mysteryOver', 3000, mFirst);
+  ok(ov2.reason === 'correct' && ov2.winnerId === (first2 === A ? idA : idB), 'correct guess wins the duel');
+
+  // rematch, start, then B leaves → A wins by leave
+  mA = A.mark(); mB = B.mark();
+  A.send({ type: 'rematch' });
+  await A.wait(m => m.type === 'lobby' && m.players.length === 2, 3000, mA);
+  await B.wait(m => m.type === 'lobby' && m.players.length === 2, 3000, mB);
+  mA = A.mark(); mB = B.mark();
+  A.send({ type: 'start' });
+  await A.wait(m => m.type === 'mysteryState' && m.phase === 'pick', 3000, mA);
+  await B.wait(m => m.type === 'mysteryState' && m.phase === 'pick', 3000, mB);
+  B.close();
+  const ovLeft = await A.wait(m => m.type === 'mysteryOver', 4000, mA);
+  ok(ovLeft.reason === 'left' && ovLeft.winnerId === idA && ovLeft.loserId === idB, 'opponent disconnect mid-duel → win by leave');
+
+  A.close();
+  C.close();
+  await sleep(200);
+}
+
+/* ============================================================ */
+async function testQuiz(){
+  console.log('\nTop Bins Quiz online');
+  const A = new Client('A'); await A.opened;
+  const B = new Client('B'); await B.opened;
+  const C = new Client('C'); await C.opened;
+  const tri = [A, B, C];
+
+  /* trigger a message to all three and wait for pred on each */
+  async function nextState(trigger, pred, timeout){
+    const mk = tri.map(k => k.mark());
+    trigger();
+    const out = [];
+    for (let i = 0; i < tri.length; i++) out.push(await tri[i].wait(pred, timeout || 4000, mk[i]));
+    return out[0];
+  }
+
+  let mA = A.mark();
+  A.send({ type: 'create', game: 'quiz', name: 'Ann', options: { rounds: 99, clock: 7 } });
+  const jA = await A.wait(m => m.type === 'joined', 3000, mA);
+  const code = jA.code;
+  const lb = await A.wait(m => m.type === 'lobby', 3000, mA);
+  ok(lb.options.rounds === 7 && lb.options.clock === 20, 'invalid options sanitised to defaults', lb.options);
+  ok(lb.maxPlayers === 8, 'quiz room allows up to 8');
+
+  let mB = B.mark(), mC = C.mark();
+  B.send({ type: 'join', code, name: 'Ben' });
+  C.send({ type: 'join', code, name: 'Cat' });
+  const jB = await B.wait(m => m.type === 'joined', 3000, mB);
+  const jC = await C.wait(m => m.type === 'joined', 3000, mC);
+  await A.wait(m => m.type === 'lobby' && m.players.length === 3, 3000, mA);
+  const idOf = { A: jA.you, B: jB.you, C: jC.you };
+  const by = { A, B: B, C: C };
+  ok(new Set(Object.values(idOf)).size === 3, '3 players joined the quiz room');
+
+  // only host can change options
+  mB = B.mark();
+  B.send({ type: 'setOptions', options: { rounds: 10, clock: 0 } });
+  await sleep(200);
+  ok(!B.msgs.slice(mB).some(m => m.type === 'lobby' && m.options.rounds === 10), 'non-host setOptions ignored');
+
+  mA = A.mark(); mB = B.mark(); mC = C.mark();
+  A.send({ type: 'setOptions', options: { rounds: 5, clock: 0 } });
+  const lb2 = await A.wait(m => m.type === 'lobby' && m.options.rounds === 5, 3000, mA);
+  await B.wait(m => m.type === 'lobby' && m.options.rounds === 5, 3000, mB);
+  const lbC = await C.wait(m => m.type === 'lobby' && m.options.rounds === 5, 3000, mC);
+  ok(lb2.options.rounds === 5 && lb2.options.clock === 0 && lbC.players.length === 3, 'host options broadcast to everyone');
+
+  const isPhase = (phase) => (m) => m.type === 'quizState' && m.phase === phase;
+  const isQuestion = (no) => (m) => m.type === 'quizState' && m.phase === 'question' && m.round && !m.round.isET && m.round.no === no;
+
+  // start
+  const qA = await nextState(() => A.send({ type: 'start' }), isQuestion(1), 3000);
+  ok(qA.round.no === 1 && qA.round.total === 5 && qA.round.clock === 0 && qA.round.endsAt === null, 'round 1 starts, clock off');
+  ok(qA.round.q.qEn && qA.round.q.qAr && qA.round.q.unitEn && qA.round.q.unitAr, 'question sent bilingual');
+  ok(!('id' in qA.round.q) && !('a' in qA.round.q), 'answer never sent in question payload');
+  ok(qA.players.every(p => p.score === 0), 'scores start at 0');
+
+  const answerOf = (state) => {
+    const a = ANSWER_BY_TEXT[state.round.q.qEn];
+    if (a === undefined) throw new Error('unknown question text: ' + state.round.q.qEn);
+    return a;
+  };
+  const submitAll = async (vals) => {
+    const marks = {}; tri.forEach(k => { marks[k.label] = k.mark(); });
+    // A submits first; check nothing leaks to B
+    A.send({ type: 'quizSubmit', value: vals.A.value, captain: !!vals.A.captain });
+    await A.wait(m => m.type === 'quizState' && m.phase === 'question' && m.submitted.includes(idOf.A), 3000, marks.A);
+    const sB = await B.wait(m => m.type === 'quizState' && m.phase === 'question' && m.submitted.includes(idOf.A), 3000, marks.B);
+    ok(!('guesses' in sB) && !JSON.stringify(sB).includes('"value"'), 'submitted status broadcast without values');
+    // duplicate submit from A is ignored (value 12345 would obviously break scoring if accepted)
+    A.send({ type: 'quizSubmit', value: 12345, captain: true });
+    B.send({ type: 'quizSubmit', value: vals.B.value, captain: !!vals.B.captain });
+    await B.wait(m => m.type === 'quizState' && m.phase === 'question' && m.submitted.includes(idOf.B), 3000, marks.B);
+    await A.wait(m => m.type === 'quizState' && m.phase === 'question' && m.submitted.includes(idOf.B), 3000, marks.A);
+    C.send({ type: 'quizSubmit', value: vals.C.value, captain: !!vals.C.captain });
+    const revs = [];
+    for (const k of tri) revs.push(await k.wait(isPhase('reveal'), 3000, marks[k.label]));
+    return revs[0];
+  };
+  const resultFor = (rev, letter) => rev.reveal.results.find(r => r.id === idOf[letter]);
+  const scoreOf = (state, letter) => state.players.find(p => p.id === idOf[letter]).score;
+  const readyAll = () => { tri.forEach(k => k.send({ type: 'quizReady' })); };
+
+  /* ---------- match 1: normal 5-round match ---------- */
+  const ans1 = answerOf(qA);
+  let rev = await submitAll({ A: { value: ans1, captain: true }, B: { value: ans1 + 3 }, C: { value: ans1 + 9 } });
+  ok(rev.reveal.answer === ans1, 'reveal shows the correct answer');
+  ok(rev.reveal.results.length === 3 && rev.reveal.factEn && rev.reveal.factAr, 'reveal includes all players + bilingual fact');
+  let rA = resultFor(rev, 'A'), rB = resultFor(rev, 'B');
+  ok(rA.win && rA.top && rA.base === 2 && rA.captain && rA.pts === 4, 'exact guess + captain = 4 goals', rA);
+  ok(!rB.win && rB.pts === 0 && rB.dist === 3, 'closest-only scoring: runner-up gets 0', rB);
+  ok(scoreOf(rev, 'A') === 4 && scoreOf(rev, 'B') === 0, 'scores updated');
+  ok(rev.players.find(p => p.id === idOf.A).captainUsed === true, 'captain marked used');
+  ok(rev.reveal.next === 'round' && !rev.reveal.double, 'next is round 2, round 1 not derby');
+
+  let doubleSeen = 0, expected = { A: 4, B: 0, C: 0 };
+  for (let round = 2; round <= 5; round++){
+    const qs = await nextState(readyAll, isQuestion(round), 4000);
+    const an = answerOf(qs);
+    const isDouble = !!qs.round.double;
+    if (isDouble) doubleSeen++;
+    rev = await submitAll({ A: { value: an, captain: true }, B: { value: an, captain: false }, C: { value: an + 4 } });
+    const a2 = resultFor(rev, 'A'), b2 = resultFor(rev, 'B');
+    ok(rev.round.no === round && rev.round.q.qEn === qs.round.q.qEn && rev.reveal.double === isDouble, `round ${round}: reveal belongs to the right round`);
+    ok(!a2.captain && a2.pts === (isDouble ? 4 : 2), `round ${round}: captain cannot be reused${isDouble ? ' (derby ×2)' : ''}`, a2);
+    ok(b2.win && b2.top && b2.pts === (isDouble ? 4 : 2), `round ${round}: exact guess = ${isDouble ? 4 : 2} goals`, b2);
+    expected.A += a2.pts; expected.B += b2.pts;
+    ok(scoreOf(rev, 'A') === expected.A && scoreOf(rev, 'B') === expected.B && scoreOf(rev, 'C') === 0, `round ${round}: cumulative scores`, rev.players.map(p => p.score));
+    if (round < 5) ok(rev.reveal.next === 'round', `round ${round}: next is round ${round + 1}`);
+  }
+  ok(doubleSeen === 1, 'exactly one Derby Day double round among rounds 2–4', { doubleSeen });
+  ok(rev.reveal.next === 'final', 'clear leader after 5 rounds → final next');
+  const fin = await nextState(readyAll, isPhase('final'), 4000);
+  ok(fin.final.wentET === false && fin.final.standings.length === 3, 'final without extra time');
+  ok(fin.final.championId === idOf.A && fin.final.standings[0].score === expected.A && fin.final.standings[1].id === idOf.B && fin.final.standings[1].score === expected.B, 'champion is the top scorer (A ' + expected.A + ' goals, B ' + expected.B + ')');
+  ok(fin.final.standings[0].exact === 5 && fin.final.standings.every(s => s.valid === 5), 'stats recorded (exact hits, shots)');
+  ok(fin.final.standings.every(s => s.rank === fin.final.standings.indexOf(s) + 1) && fin.final.standings[2].id === idOf.C, 'standings ranked with C last');
+  ok(fin.final.standings.find(s => s.id === idOf.A).capPts === 4, 'captain points tracked for awards');
+  ok(fin.final.standings.find(s => s.id === idOf.C).avgMiss === 5 && fin.final.standings.find(s => s.id === idOf.C).runnerUps === 4, 'average miss + runner-ups tracked for awards');
+
+  // non-host rematch ignored, host rematch → lobby
+  mB = B.mark();
+  B.send({ type: 'rematch' });
+  await sleep(200);
+  ok(!B.msgs.slice(mB).some(m => m.type === 'lobby'), 'non-host rematch ignored');
+  mA = A.mark(); mB = B.mark(); mC = C.mark();
+  A.send({ type: 'rematch' });
+  const lb3 = await A.wait(m => m.type === 'lobby', 3000, mA);
+  await B.wait(m => m.type === 'lobby', 3000, mB);
+  await C.wait(m => m.type === 'lobby', 3000, mC);
+  ok(lb3.players.length === 3 && lb3.state === 'lobby' && lb3.options.rounds === 5, 'host rematch → lobby with same players');
+
+  /* ---------- match 2: everyone ties → extra time → sudden death ---------- */
+  let st = await nextState(() => A.send({ type: 'start' }), isQuestion(1), 3000);
+  for (let round = 1; round <= 5; round++){
+    const an = answerOf(st);
+    rev = await submitAll({ A: { value: an }, B: { value: an }, C: { value: an } });
+    ok(rev.reveal.results.every(r => r.win && r.pts === (rev.reveal.double ? 4 : 2)) && rev.reveal.double === !!rev.round.double, `tie round ${round}: all three score equally${rev.reveal.double ? ' (derby ×2)' : ''}`);
+    if (round < 5){
+      ok(rev.reveal.next === 'round', `tie round ${round}: continue to next round`);
+      st = await nextState(readyAll, isQuestion(round + 1), 4000);
+    } else ok(rev.reveal.next === 'et' && rev.reveal.leaders.length === 3, 'all tied after 5 rounds → Extra Time');
+  }
+  st = await nextState(readyAll, m => isPhase('question')(m) && m.round.isET, 4000);
+  ok(st.round.isET && st.round.etCount === 1 && st.round.no === 1 && st.round.double === false, 'Extra Time round 1 starts (no double in ET)');
+  const anET = answerOf(st);
+  rev = await submitAll({ A: { value: anET }, B: { value: anET + 1 }, C: { value: anET + 5 } });
+  ok(rev.reveal.next === 'final' && scoreOf(rev, 'A') > scoreOf(rev, 'C') && rev.reveal.double === false, 'sudden death: A scores and wins');
+  const fin2 = await nextState(readyAll, isPhase('final'), 4000);
+  ok(fin2.final.wentET === true && fin2.final.championId === idOf.A, 'final after extra time: A is champion');
+
+  /* ---------- match 3: ET round tied again → second ET round ---------- */
+  mA = A.mark(); mB = B.mark(); mC = C.mark();
+  A.send({ type: 'rematch' });
+  await A.wait(m => m.type === 'lobby', 3000, mA);
+  await B.wait(m => m.type === 'lobby', 3000, mB);
+  await C.wait(m => m.type === 'lobby', 3000, mC);
+  st = await nextState(() => A.send({ type: 'start' }), isQuestion(1), 3000);
+  for (let round = 1; round <= 5; round++){
+    const an = answerOf(st);
+    rev = await submitAll({ A: { value: an }, B: { value: an }, C: { value: an } });
+    if (round < 5) st = await nextState(readyAll, isQuestion(round + 1), 4000);
+  }
+  st = await nextState(readyAll, m => isPhase('question')(m) && m.round.isET && m.round.etCount === 1, 4000);
+  let anET2 = answerOf(st);
+  rev = await submitAll({ A: { value: anET2 }, B: { value: anET2 }, C: { value: anET2 } });
+  ok(rev.reveal.next === 'et', 'ET round tied → another ET round');
+  st = await nextState(readyAll, m => isPhase('question')(m) && m.round.isET && m.round.etCount === 2, 4000);
+  anET2 = answerOf(st);
+  rev = await submitAll({ A: { value: anET2 + 2 }, B: { value: anET2 }, C: { value: anET2 + 1 } });
+  ok(rev.reveal.next === 'final', 'ET round 2: B alone closest → final');
+  const fin3 = await nextState(readyAll, isPhase('final'), 4000);
+  ok(fin3.final.wentET === true && fin3.final.championId === idOf.B, 'ET round 2 winner B takes the match');
+
+  // late joiner after match is over → ROOM_STARTED (room is not in lobby)
+  const D = new Client('D'); await D.opened;
+  const mD = D.mark();
+  D.send({ type: 'join', code, name: 'Dan' });
+  const eD = await D.wait(m => m.type === 'error', 3000, mD);
+  ok(eD.code === 'ROOM_STARTED', 'join on a finished room → ROOM_STARTED');
+  D.close();
+  A.close(); B.close(); C.close();
+  await sleep(200);
+}
+
+/* ============================================================ */
+async function testTimeoutAndDisconnect(){
+  console.log('\nShot clock timeout + disconnect handling');
+  const A = new Client('A'); await A.opened;
+  const B = new Client('B'); await B.opened;
+  let mA = A.mark();
+  A.send({ type: 'create', game: 'quiz', name: 'Tim', options: { rounds: 5, clock: 20 } });
+  const jA = await A.wait(m => m.type === 'joined', 3000, mA);
+  const code = jA.code;
+  let mB = B.mark();
+  B.send({ type: 'join', code, name: 'Tom' });
+  const jB = await B.wait(m => m.type === 'joined', 3000, mB);
+  await A.wait(m => m.type === 'lobby' && m.players.length === 2, 3000, 0);
+  const mQ = { A: A.mark(), B: B.mark() };
+  A.send({ type: 'start' });
+  const q = await A.wait(m => m.type === 'quizState' && m.phase === 'question' && m.round.clock === 20, 3000, mQ.A);
+  await B.wait(m => m.type === 'quizState' && m.phase === 'question' && m.round.clock === 20, 3000, mQ.B);
+  const endsAt = q.round.endsAt;
+  ok(typeof endsAt === 'number' && endsAt > Date.now(), 'server sets round deadline');
+  const an = ANSWER_BY_TEXT[q.round.q.qEn];
+  const mSub = { A: A.mark(), B: B.mark() };
+  A.send({ type: 'quizSubmit', value: an, captain: true });
+  await B.wait(m => m.type === 'quizState' && m.submitted.includes(jA.you), 3000, mSub.B);
+  console.log('    … waiting for the 20s shot clock to expire');
+  const rev = await A.wait(m => m.type === 'quizState' && m.phase === 'reveal', 24000, mSub.A);
+  const waited = Date.now() - endsAt;
+  ok(waited > -200 && waited < 2500, 'timeout reveal fires right at the deadline (+' + waited + 'ms)');
+  const rA = rev.reveal.results.find(r => r.id === jA.you), rB = rev.reveal.results.find(r => r.id === jB.you);
+  ok(rA.value === an && rA.pts === 4, 'A keeps the submitted (captain) shot');
+  ok(rB.value === null && rB.pts === 0, 'B gets no guess and 0 goals');
+  // B readies, A disconnects → reveal advances for the remaining player
+  const mR = { A: A.mark(), B: B.mark() };
+  B.send({ type: 'quizReady' });
+  await B.wait(m => m.type === 'quizState' && m.phase === 'reveal' && m.ready.includes(jB.you), 3000, mR.B);
+  A.close();
+  const nextQ = await B.wait(m => m.type === 'quizState' && m.phase === 'question' && m.round.no === 2, 4000, mR.B);
+  ok(nextQ.round.no === 2 && nextQ.players.find(p => p.id === jA.you).connected === false, 'disconnect during reveal → next round starts for remaining player');
+  // B submitted a guess, then A (already gone) — B can finish rounds? Just verify B is host now by leaving cleanly.
+  B.close();
+  await sleep(250);
+}
+
+/* ============================================================ */
+async function openRoom(game, options){
+  const A = new Client('A'); await A.opened;
+  const B = new Client('B'); await B.opened;
+  A.send({ type: 'create', game, name: 'Ann', options });
+  const jA = await A.wait(m => m.type === 'joined');
+  B.send({ type: 'join', code: jA.code, name: 'Ben' });
+  const jB = await B.wait(m => m.type === 'joined');
+  await A.wait(m => m.type === 'lobby' && m.players.length === 2);
+  return { A, B, jA, jB, code: jA.code };
+}
+async function resume(code, token){
+  const c = new Client('back'); await c.opened;
+  c.send({ type: 'resume', code, token });
+  return c;
+}
+async function testRejoin(){
+  console.log('\nRejoining after a lost connection');
+  // Lobby + duel
+  let { A, B, jA, jB, code } = await openRoom('mystery');
+  ok(jA.token && jB.token && jA.token !== jB.token, 'every seat has its own private token');
+  ok(!A.msgs.concat(B.msgs).some(m => m.type !== 'joined' && /"token"/.test(JSON.stringify(m))), 'tokens are never broadcast');
+  let mB = B.mark();
+  A.close();
+  const away = await B.wait(m => m.type === 'lobby' && m.players.some(p => !p.connected), 3000, mB);
+  ok(away.hostId === jA.you && away.players.length === 2, 'host keeps seat and host role while away in the lobby');
+  const X = new Client('X'); await X.opened;
+  X.send({ type: 'join', code, name: 'Xen' });
+  ok((await X.wait(m => m.type === 'error')).code === 'ROOM_FULL', 'a held seat cannot be taken by someone else');
+  X.send({ type: 'resume', code, token: 'nope' });
+  ok(!!(await X.wait(m => m.code === 'SEAT_GONE')), 'wrong token is refused');
+  A = await resume(code, jA.token);
+  const back = await A.wait(m => m.type === 'joined');
+  ok(back.you === jA.you && back.resumed === true, 'token returns the same seat');
+  await A.wait(m => m.type === 'lobby' && m.players.every(p => p.connected));
+  A.send({ type: 'start' });
+  await B.wait(m => m.type === 'mysteryState' && m.phase === 'pick');
+  B.send({ type: 'mysteryPick', pid: 'henry' });
+  await A.wait(m => m.type === 'mysteryState' && m.picked.length === 1);
+  B.close();
+  await A.wait(m => m.type === 'mysteryState' && m.players.some(p => !p.connected));
+  let mA = A.mark();
+  A.send({ type: 'mysteryPick', pid: 'zidane' });
+  await A.wait(m => m.type === 'mysteryState' && m.phase === 'turn', 3000, mA);
+  ok(true, 'duel starts even if the opponent drops after picking');
+  B = await resume(code, jB.token);
+  const st = await B.wait(m => m.type === 'mysteryState');
+  ok(st.phase === 'turn' && st.players.every(p => p.connected), 'player returns to the duel in progress');
+  await sleep(1700);
+  ok(!A.msgs.some(m => m.type === 'mysteryOver'), 'returning cancels the forfeit');
+  // a second connection with the same token takes over
+  const B2 = await resume(code, jB.token);
+  await B2.wait(m => m.type === 'mysteryState');
+  ok(!!(await B.wait(m => m.code === 'REPLACED')), 'older connection is told it was replaced');
+  await sleep(150);
+  ok(!A.msgs.slice(-1)[0].players.some(p => !p.connected), 'replaced connection closing does not drop the player');
+  B2.send({ type: 'leave' });
+  ok((await A.wait(m => m.type === 'mysteryOver')).reason === 'left', 'leaving on purpose forfeits at once');
+  X.send({ type: 'join', code, name: 'Ben', token: jB.token });
+  await X.wait(m => m.code === 'ROOM_STARTED');
+  ok(true, 'a seat left on purpose cannot be reclaimed');
+  A.send({ type: 'leave' });
+  [A, B, B2, X].forEach(c => c.close());
+
+  // Quiz: question is held briefly, then goes on; late return works
+  ({ A, B, jA, jB, code } = await openRoom('quiz', { rounds: 5, clock: 0 }));
+  A.send({ type: 'start' });
+  await B.wait(m => m.type === 'quizState' && m.phase === 'question');
+  B.close();
+  await A.wait(m => m.type === 'quizState' && m.players.some(p => !p.connected));
+  mA = A.mark();
+  A.send({ type: 'quizSubmit', value: 5 });
+  await A.wait(m => m.type === 'quizState' && m.submitted && m.submitted.length === 1, 3000, mA);
+  B = await resume(code, jB.token);
+  await B.wait(m => m.type === 'quizState' && m.phase === 'question');
+  B.send({ type: 'quizSubmit', value: 6 });
+  const rv = await A.wait(m => m.type === 'quizState' && m.phase === 'reveal', 3000, mA);
+  ok(rv.reveal.results.find(r => r.id === jB.you).value === 6, 'quick return still gets to answer the same question');
+  B.close();
+  await A.wait(m => m.type === 'quizState' && m.players.some(p => !p.connected), 3000, A.mark());
+  mA = A.mark();
+  A.send({ type: 'quizReady' });
+  await A.wait(m => m.type === 'quizState' && m.phase === 'question' && m.round.no === 2, 3000, mA);
+  A.send({ type: 'quizSubmit', value: 5 });
+  const rv2 = await A.wait(m => m.type === 'quizState' && m.phase === 'reveal', 3000, mA);
+  ok(rv2.reveal.results.find(r => r.id === jB.you).value === null, 'match goes on without a player who stays away');
+  await sleep(1700);
+  const B3 = new Client('B3'); await B3.opened;
+  B3.send({ type: 'join', code, name: 'Ben', token: jB.token });
+  const late = await B3.wait(m => m.type === 'joined');
+  ok(late.you === jB.you, 'typing the code on the same device gets the seat back mid-match');
+  A.close(); B3.close();
+  await sleep(1800);
+  const Z = await resume(code, jA.token);
+  ok((await Z.wait(m => m.type === 'error')).code === 'SEAT_GONE', 'room closes once everyone has been gone too long');
+  Z.close();
+}
+async function testPublicUrl(){
+  console.log('\nHosted on the internet');
+  const h = await httpGet('/healthz');
+  ok(h.status === 200 && h.body === 'ok', 'health check answers');
+  const P = new Client('P', { Host: 'topbins.example.com', 'X-Forwarded-Proto': 'https' }); await P.opened;
+  P.send({ type: 'create', game: 'quiz', name: 'Pat' });
+  const lb = await P.wait(m => m.type === 'lobby');
+  ok(lb.joinUrl === `https://topbins.example.com/?code=${lb.code}`, 'invite link uses the public address', lb.joinUrl);
+  P.send({ type: 'leave' }); P.close();
+}
+
+/* ============================================================ */
+(async () => {
+  let child = null;
+  try {
+    child = await startServer();
+    console.log('Server started on port ' + PORT);
+    await testStatic();
+    await testMystery();
+    await testQuiz();
+    await testTimeoutAndDisconnect();
+    await testRejoin();
+    await testPublicUrl();
+    console.log(`\nAll ${passed} online checks passed.`);
+  } catch (e) {
+    console.error('\n' + (e && e.stack || e));
+    process.exitCode = 1;
+  } finally {
+    if (child){ try { child.kill(); } catch (e) {} }
+    setTimeout(() => process.exit(process.exitCode || 0), 300);
+  }
+})();

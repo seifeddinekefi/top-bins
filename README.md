@@ -1,0 +1,183 @@
+# ⚽ TOP BINS — Football Party Games (v2)
+
+A bilingual (English / العربية) football party game site with two games and two ways to play:
+
+| Game | Local (pass one device) | Online (everyone on their own phone) |
+|---|---|---|
+| **⭐ Mystery Star** — the main game. 1 v 1 "guess my secret footballer" duel. | ✅ | ✅ 2 players, room + QR code |
+| **🎯 Top Bins Quiz** — numeric football quiz with nearest-guess scoring. | ✅ 1–8 players | ✅ 2–8 players, room + QR code |
+
+No build step, no framework: a zero-dependency browser client (plain HTML/CSS/JS) served by a small Node server (`ws` for realtime rooms, `qrcode` for lobby QR codes).
+
+---
+
+## Quick start
+
+Needs **Node 18+** (developed on Node 24).
+
+```bat
+cd /d E:\footballgame
+npm install
+npm start
+```
+
+or, if Node isn't on your PATH:
+
+```bat
+set "PATH=E:\node;%PATH%" && E:\node\node.exe server.js
+```
+
+Then open **http://localhost:3000** on this computer.
+
+The console prints both addresses:
+
+```
+  On this computer :  http://localhost:3000
+  On phones (Wi-Fi):  http://192.168.0.102:3000
+```
+
+### Playing with phones (same Wi-Fi)
+
+1. On the computer, open the site, pick **Mystery Star → Play online** (or **Top Bins Quiz → Play online**), enter your name and **create a room**.
+2. The lobby shows a **4-character room code**, a **QR code** and a **join link** (`http://<LAN-IP>:3000/?code=CODE`).
+3. Players scan the QR with their phone camera (or type the code at the site's home page **Join a room** box, or open the link — the code is pre-filled).
+4. The host presses **Start** once everyone is in the lobby.
+
+Notes:
+- When you run it on your own computer, phones must be on the **same Wi-Fi / LAN**. To play from different homes, put it online (see **Putting it online**).
+- If the printed LAN IP is wrong (multiple network adapters, VPN, etc.) start the server with an override:
+  ```bat
+  set HOST_IP=192.168.1.50
+  set PORT=3000
+  npm start
+  ```
+- If phones can't connect, allow Node through Windows Firewall (private networks) for the port shown (default `3000`).
+- `PORT` changes the HTTP/WebSocket port; `HOST_IP` only changes the address written into the QR/link when you opened the site as `localhost`. `PUBLIC_URL` forces the address used in every invite.
+
+### Losing connection
+
+If a phone locks, changes network or refreshes, it returns to its seat by itself. The seat is held for 60 seconds. In a duel, not returning in time is a forfeit. In the quiz, a question waits up to 15 seconds, then the match goes on, and the player can still come back later by typing the room code on the same device. Pressing **Leave** gives the seat up.
+
+---
+
+## Putting it online
+
+GitHub stores the code and runs the tests (`.github/workflows/ci.yml`); [Render](https://render.com) runs the Node server (`render.yaml`). GitHub Pages can't be used because it only serves static files and the game needs a live server.
+
+1. Push this folder to a GitHub repository, branch `main`.
+2. In Render, choose **New → Blueprint** and pick the repository.
+3. From then on, every push to `main` is tested, and deployed only if the tests pass.
+
+Good to know: the free plan sleeps after 15 minutes without traffic and takes about a minute to wake. Rooms live in memory, so a deploy or restart ends matches in progress.
+
+---
+
+## Game 1 — ⭐ Mystery Star (main game)
+
+A 1 v 1 duel. Each player secretly picks a footballer from the 64-star roster; then you take turns trying to work out **your opponent's** secret star.
+
+**Rules**
+1. Both players pick a secret footballer (kept on their own phone online, or on a hidden hand-off screen locally).
+2. Players alternate turns. On your turn you may **ask one question** chosen from the list — each question can be used **only once in the whole duel** (if you use it, your opponent can't).
+3. The answer is computed automatically from the roster data (YES / NO) and shown to both players; used questions stay visible with their answer, and become locked for both.
+4. After seeing the answer you either **make a guess** or **end your turn** (passing the turn to your rival). You can also guess before asking.
+5. **Correct guess → you win immediately.** **Wrong guess → you lose immediately.** The game-over screen reveals both secret stars and the full question history.
+
+**Online:** exactly 2 players per room. The host can hit **Rematch** after a game (both players stay in the room). If a player leaves mid-duel, the other wins.
+
+**Question categories (42 questions):** Position (4), Nationality (10), Honours (7), Leagues played in (7), Clubs played for (12), Era (2). Questions are static historical facts about the 64 included players (e.g. "Has he won the World Cup?", "Has he scored in a World Cup final?"), each balanced to have at least 4 YES and 4 NO answers and every player has a unique answer fingerprint.
+
+**Bilingual:** every footballer name, position, nation label and question exists in English and Arabic; the answer engine is shared by the browser and the server (`public/js/mystery-data.js`).
+
+---
+
+## Game 2 — 🎯 Top Bins Quiz
+
+A numeric football quiz for 1–8 players (local) or 2–8 players (online), 105 questions across 5 categories: World Cup (28), Premier League (24), Champions League (15), Legends (30), Records & Rules (8). Every question has a verified English + Arabic version with a fact line.
+
+**Setup options**
+- **Match length:** Quick 5 rounds · Classic 7 rounds · Marathon 10 rounds
+- **Shot clock:** On 20s · Relaxed 45s · Off (no rush)
+
+**Each round**
+- The active player sees the question and types a number guess on the keypad (or keyboard), optionally arming the **Captain's armband** and locking in. Locally the device is passed to the next player between turns; online everyone answers on their own phone at the same time and the reveal starts when all have locked in (or the shot clock hits 0 — non-submitters score nothing).
+- **Scoring:** only the closest valid guess(es) score — exact answer = **2 goals** (Top Bins), otherwise closest = **1 goal**; ties all win. **Captain** doubles your goals for one round, **once per match** (only if you actually submit a number). **Derby Day** — one random round (never first or last) is worth **double goals** for everyone.
+- **Extra Time:** if players are still tied on goals after the last round, sudden-death rounds keep going until there is a winner (Extra Time rounds are never double).
+- **Full Time:** champion, final table (Top Bins hits, shots, average miss) and awards — Sniper (most exact hits), Captain Fantastic (most captain points), Woodwork (most closest-without-winning rounds), Spray & Pray (biggest average miss). Local games record results in the **Club Legends** hall of fame on the home screen.
+
+**Online:** the host picks the match length and shot clock in the lobby before starting; everyone sees the change live. The host can start a rematch after Full Time. If a player drops out mid-match, their missing guesses count as blank and the rest play on; the host role passes to a remaining player.
+
+---
+
+## 🌐 Language & layout
+
+- The **🌐 button** (home, setup, lobby, game screens) switches **English ⇄ العربية** instantly and is remembered (`localStorage`).
+- Arabic switches the page to **RTL** (`dir="rtl"`), Cairo typography, and Arabic text for all questions, facts, options, footballers, awards and toasts. Names you type stay as typed.
+
+---
+
+## Project layout
+
+```
+E:\footballgame
+├─ server.js                 Node static server + WebSocket rooms + game engines (Mystery Star, Quiz)
+├─ package.json              npm start / test, deps: ws, qrcode
+├─ public/
+│  ├─ index.html             All screens (home, quiz, Mystery Star, online lobby, online game shell)
+│  ├─ style.css              v1 base theme (pitch background, panels, quiz keypad, etc.)
+│  ├─ app.css                v2 additions: bilingual/RTL typography, home cards, Mystery Star, online/lobby
+│  └─ js/
+│     ├─ questions.js        Top Bins question bank (EN): CATEGORIES, QUESTIONS
+│     ├─ questions-ar.js     Arabic overlay for every question (attached by id)
+│     ├─ mystery-data.js     Mystery Star roster (64), questions (42), answerQuestion() engine
+│     ├─ i18n.js             EN/AR dictionary + helpers (t, L, pickLine, setLang, applyStaticI18n…)
+│     ├─ core.js             Shared helpers: sound, confetti, kits/crests, goal line, hall of fame
+│     ├─ quiz.js             Local pass-and-play Top Bins quiz
+│     ├─ mystery.js          Local pass-and-play Mystery Star
+│     ├─ online.js           Online client: WebSocket, lobby/QR, online Mystery Star, online Quiz
+│     └─ app.js              Screen router, home screen, language toggle, deep link ?code=
+└─ tools/
+   ├─ test-data.js           Data validation (bilingual coverage, balances, duplicates)
+   ├─ test-logic.js          Logic + i18n + HTML shell checks
+   ├─ test-online.js         End-to-end protocol tests against a spawned server (141 checks)
+   ├─ check-keys.js          Every data-i18n key used exists in i18n.js
+   └─ check-ids.js           Every getElementById target exists in index.html
+```
+
+### Customising content
+
+- **Quiz questions:** add an object `{ id, cat, q, a, unit, fact }` to `QUESTIONS` in `public/js/questions.js` (categories in `CATEGORIES`), then add the Arabic version keyed by the same `id` in `public/js/questions-ar.js` (`q.ar = { q, unit, fact }`). Run `node tools/test-data.js` — it fails if any Arabic text is missing or an id is duplicated.
+- **Mystery Star players:** add a row to the roster table in `public/js/mystery-data.js` (id, English name, Arabic name, nation code, position `GK/DF/MF/FW`, clubs, leagues, honours, eras, optional extra attributes). Answers are derived from those fields via `answerQuestion(qid, player)`.
+- **Mystery Star questions:** add `{ id, cat, en, ar }` to `MYSTERY_QUESTIONS`; the `id` is also the attribute key looked up on each player. `node tools/test-data.js` checks that every question is split at least 4 YES / 4 NO and that every player's full answer vector is unique.
+
+---
+
+## Controls
+
+- **Quiz guess:** on-screen keypad, or keyboard digits `0–9`, `Backspace`, `Delete`/`Esc` to clear, `Enter` to lock in. `Enter` also advances hand-off / reveal screens.
+- **Lists:** tap a footballer to select, then confirm (local Mystery Star and online).
+
+---
+
+## Tests
+
+```bat
+set "PATH=E:\node;%PATH%"
+E:\node\node.exe tools\test-data.js      :: data integrity (bilingual, balances, no duplicates)
+E:\node\node.exe tools\test-logic.js     :: 2754 checks: bank, roster, i18n, shell
+E:\node\node.exe tools\test-online.js    :: 141 checks: static server + full online protocol (≈25s, includes a real 20s clock test)
+E:\node\node.exe tools\check-keys.js     :: i18n key audit
+E:\node\node.exe tools\check-ids.js      :: DOM id audit 
+```
+
+`npm test` runs the three main suites.
+
+---
+
+## Online protocol (for reference)
+
+WebSocket JSON messages on the same port as the site.
+
+- Client → server: `create {game:'mystery'|'quiz', name}`, `join {code, name, token?}`, `resume {code, token}`, `hb`, `leave`, `setOptions {options:{rounds,clock}}` (host, quiz, lobby), `start` (host), `rematch` (host, after game over), `mysteryPick {pid}`, `mysteryAsk {qid}`, `mysteryEndTurn`, `mysteryGuess {pid}`, `quizSubmit {value,captain}`, `quizReady`.
+- Server → client: `joined`, `lobby` (players, options, `joinUrl`, QR data URL), `error` (`ROOM_NOT_FOUND`, `ROOM_FULL`, `ROOM_STARTED`, `SEAT_GONE`, `REPLACED`, `SERVER_BUSY`), `mysteryState` (never contains secrets), `mysteryOver` (reveals both secrets), `quizState` (question/ reveal /final; answers and other players' guesses are never sent during a question).
+- Rooms are 4-character codes (unambiguous alphabet), in-memory only, and are deleted when the last player leaves or stays away for 60 seconds. `joined` carries a private seat `token` used by `resume`. Server pings clients every 25s to drop dead sockets.

@@ -1,0 +1,125 @@
+/* TOP BINS — app shell: navigation, language, sound, home screen wiring. */
+(function(){
+'use strict';
+const I18N = window.TB_I18N;
+const { t, getLang, setLang, onLangChange } = I18N;
+const TB = window.TB;
+const { $, $$, toast, loadJSON, saveJSON, Sound } = TB;
+const STORE_SOUND = 'topbins_sound_v1';
+const STORE_PNAME = 'topbins_player_name_v1';
+
+let currentScreen = 'screen-home';
+let soundOn = true;
+let hooks = [];
+
+const QUIZ_MATCH_SCREENS = ['screen-quiz-handoff', 'screen-quiz-question', 'screen-quiz-ready', 'screen-quiz-reveal', 'screen-quiz-final'];
+
+function showScreen(id){
+  const prev = currentScreen;
+  if (prev === id){ return; }
+  currentScreen = id;
+  $$('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+  document.body.classList.toggle('q-active', id === 'screen-quiz-question');
+  if (QUIZ_MATCH_SCREENS.indexOf(id) === -1 && TB.quizHideMatchbar) TB.quizHideMatchbar();
+  try { window.scrollTo(0, 0); } catch (e) {}
+  if (id === 'screen-home') TB.renderHallOfFame();
+  hooks.forEach(fn => { try { fn(id, prev); } catch (e) { console.error(e); } });
+}
+function onShow(fn){ hooks.push(fn); }
+
+/* ---------------- Sound ---------------- */
+function updateSoundUI(){
+  const label = soundOn ? t('sound.onAria') : t('sound.offAria');
+  const glyph = soundOn ? '🔊' : '🔇';
+  ['btn-sound-home', 'btn-sound-match'].forEach(id => {
+    const b = $(id);
+    if (!b) return;
+    b.textContent = glyph;
+    b.setAttribute('aria-label', label);
+    b.setAttribute('title', label);
+  });
+}
+function toggleSound(){
+  soundOn = !soundOn;
+  saveJSON(STORE_SOUND, soundOn);
+  Sound.setEnabled(soundOn);
+  updateSoundUI();
+  if (soundOn){ Sound.unlock(); Sound.pop(); }
+}
+
+/* ---------------- Language ---------------- */
+function toggleLang(){
+  Sound.unlock();
+  setLang(getLang() === 'ar' ? 'en' : 'ar');
+}
+function rerenderDynamic(){
+  if (window.TB_QUIZ) TB_QUIZ.rerender();
+  if (window.TB_MYSTERY_LOCAL) TB_MYSTERY_LOCAL.rerender();
+  if (window.TB_ONLINE && TB_ONLINE.rerender) TB_ONLINE.rerender();
+  TB.renderHallOfFame();
+  updateSoundUI();
+}
+
+/* ---------------- Home: join form ---------------- */
+function savedPlayerName(){ return String(loadJSON(STORE_PNAME, '') || '').slice(0, 14); }
+function savePlayerName(name){ saveJSON(STORE_PNAME, String(name || '').trim().slice(0, 14)); }
+
+function homeJoin(){
+  const nameIn = $('home-join-name');
+  const codeIn = $('home-join-code');
+  const err = $('home-join-err');
+  err.hidden = true;
+  const name = nameIn.value.trim().slice(0, 14);
+  const code = codeIn.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!name){ err.textContent = t('home.needName'); err.hidden = false; nameIn.focus(); return; }
+  if (!code){ err.textContent = t('home.needCode'); err.hidden = false; codeIn.focus(); return; }
+  savePlayerName(name);
+  if (window.TB_ONLINE) TB_ONLINE.joinFromHome(name, code);
+}
+
+/* ---------------- Bindings ---------------- */
+function bind(){
+  const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
+
+  on('btn-lang', 'click', toggleLang);
+  $$('.lang-btn').forEach(b => b.addEventListener('click', toggleLang));
+  on('btn-sound-home', 'click', toggleSound);
+  on('btn-sound-match', 'click', toggleSound);
+
+  const unlockAudio = () => { Sound.unlock(); };
+  document.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
+
+  on('btn-ms-local', 'click', () => { Sound.unlock(); Sound.whistle('double'); TB_MYSTERY_LOCAL.openSetup(); });
+  on('btn-ms-online', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'mystery' }); });
+  on('btn-tb-local', 'click', () => { Sound.unlock(); Sound.whistle('double'); TB_QUIZ.openSetup(); });
+  on('btn-tb-online', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'quiz' }); });
+  on('btn-home-join', 'click', homeJoin);
+  on('home-join-name', 'keydown', (e) => { if (e.key === 'Enter'){ e.preventDefault(); homeJoin(); } });
+  on('home-join-code', 'keydown', (e) => { if (e.key === 'Enter'){ e.preventDefault(); homeJoin(); } });
+  on('home-join-code', 'input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); });
+}
+
+function init(){
+  soundOn = loadJSON(STORE_SOUND, true) !== false;
+  Sound.setEnabled(soundOn);
+  bind();
+  onLangChange(() => { rerenderDynamic(); });
+  setLang(getLang(), true);       // apply saved language to <html> and static strings
+  updateSoundUI();
+  const nameIn = $('home-join-name');
+  if (nameIn) nameIn.value = savedPlayerName();
+  TB.renderHallOfFame();
+  currentScreen = 'screen-home';
+}
+
+TB.show = showScreen;
+TB.screen = () => currentScreen;
+TB.onShow = onShow;
+TB.savedPlayerName = savedPlayerName;
+TB.savePlayerName = savePlayerName;
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
+
+window.TB_APP = { toggleLang, toggleSound, showScreen };
+})();

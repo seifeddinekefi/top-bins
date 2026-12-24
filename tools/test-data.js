@@ -1,0 +1,43 @@
+const q = require('../public/js/questions.js');
+require('../public/js/questions-ar.js');
+const m = require('../public/js/mystery-data.js');
+
+let fail = 0;
+function check(cond, msg){ if (!cond){ fail++; console.log('FAIL:', msg); } }
+
+console.log('Quiz questions:', q.QUESTIONS.length, '| missing Arabic:', q.missingArabic);
+check(q.QUESTIONS.length === 105, '105 quiz questions expected');
+check(q.missingArabic === 0, 'every quiz question has Arabic');
+const ids = new Set();
+q.QUESTIONS.forEach(x => {
+  check(!ids.has(x.id), 'duplicate id ' + x.id); ids.add(x.id);
+  check(Number.isInteger(x.a) && x.a > 0, 'answer must be positive int ' + x.id);
+  check(x.ar && x.ar.q && x.ar.unit && x.ar.fact, 'missing ar fields ' + x.id);
+  check(/[\u0600-\u06FF]/.test(x.ar.q), 'ar question must be Arabic ' + x.id);
+});
+console.log('Mystery players:', m.MYSTERY_PLAYERS.length, '| questions:', m.MYSTERY_QUESTIONS.length);
+const pids = new Set();
+m.MYSTERY_PLAYERS.forEach(p => {
+  check(!pids.has(p.id), 'dup player ' + p.id); pids.add(p.id);
+  check(m.NATIONS[p.nat], 'unknown nation ' + p.nat + ' for ' + p.id);
+  check(m.POSITIONS[p.pos], 'bad pos ' + p.id);
+  check(/[\u0600-\u06FF]/.test(p.name.ar), 'player ar name ' + p.id);
+});
+const qids = new Set();
+m.MYSTERY_QUESTIONS.forEach(x => {
+  check(!qids.has(x.id), 'dup q ' + x.id); qids.add(x.id);
+  check(/[\u0600-\u06FF]/.test(x.ar), 'question ar ' + x.id);
+  check(m.MYSTERY_CATS[x.cat], 'bad cat ' + x.id);
+  const yes = m.MYSTERY_PLAYERS.filter(p => m.answerQuestion(x.id, p)).length;
+  const line = (x.id + '                    ').slice(0, 20) + yes + '/' + m.MYSTERY_PLAYERS.length;
+  if (yes < 4 || yes > m.MYSTERY_PLAYERS.length - 4) { fail++; console.log('FAIL: unbalanced ' + line); }
+  else console.log('  ' + line);
+});
+// spot checks of engine truth
+const T = (pid, qid, exp) => check(m.answerQuestion(qid, pid) === exp, `truth mismatch: ${pid} ${qid} expected ${exp}`);
+T('messi', 'league_pl', false); T('messi', 'bdor', true); T('ronaldo', 'league_saudi', true); T('ronaldo', 'wc', false);
+T('pele', 'era_2000', false); T('maradona', 'copa', false); T('drogba', 'afcon', false); T('etoo', 'afcon', true);
+T('kane', 'ucl', false); T('koulibaly', 'nat_africa', true); T('yamal', 'euro', true); T('yamal', 'era_2010', false);
+T('maldini', 'club_milan', true); T('bellingham', 'league_pl', false); T('salah', 'club_chelsea', true);
+console.log(fail ? `\n${fail} failure(s)` : '\nAll data checks passed');
+process.exit(fail ? 1 : 0);

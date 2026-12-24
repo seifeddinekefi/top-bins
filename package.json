@@ -1,0 +1,17 @@
+{
+  "name": "footballgame",
+  "version": "2.0.0",
+  "description": "TOP BINS — bilingual football party games: Mystery Star (1v1 guess-who duel) + Top Bins quiz. Local pass-and-play and online rooms (phones join by QR/code).",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tools/test-data.js && node tools/test-logic.js && node tools/test-online.js"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

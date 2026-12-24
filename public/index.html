@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05130d">
+<title>TOP BINS — Football Party Games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,800&family=Manrope:wght@500;600;700;800&family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="bg-pitch" aria-hidden="true"></div>
+<div class="bg-glow" aria-hidden="true"></div>
+
+<div id="app">
+  <!-- Sticky scoreboard during a local quiz match -->
+  <div id="matchbar" aria-label="Scoreboard">
+    <div class="mb-inner">
+      <span class="mb-round" id="mb-round">R1/7</span>
+      <div class="mb-players" id="mb-players"></div>
+      <button class="icon-btn mb-sound" id="btn-sound-match" type="button" aria-label="Toggle sound">🔊</button>
+    </div>
+  </div>
+
+  <!-- ================= HOME ================= -->
+  <section class="screen active" id="screen-home">
+    <header class="home-top">
+      <div class="brand-mini"><span aria-hidden="true">⚽</span> TOP BINS</div>
+      <div class="home-tools">
+        <button class="pill-btn" id="btn-lang" type="button" data-i18n-aria="lang.aria"><span aria-hidden="true">🌐</span> <span class="lang-label" data-i18n="lang.switch">العربية</span></button>
+        <button class="icon-btn" id="btn-sound-home" type="button">🔊</button>
+      </div>
+    </header>
+
+    <div class="home-hero">
+      <div class="chip-row">
+        <span class="chip chip-main" data-i18n="home.chipMain"></span>
+        <span class="chip" data-i18n="home.chipDuel"></span>
+        <span class="chip" data-i18n="home.chipOnline"></span>
+      </div>
+      <h1 class="logo" aria-label="Top Bins">TOP<span>BINS</span></h1>
+      <p class="tagline" data-i18n="home.tagline"></p>
+      <p class="subtag" data-i18n="home.subtag"></p>
+    </div>
+
+    <div class="game-cards">
+      <!-- MAIN GAME: Mystery Star -->
+      <article class="game-card game-card-main" id="card-mystery">
+        <div class="gc-ribbon" data-i18n="home.mainBadge"></div>
+        <div class="gc-hero" aria-hidden="true">
+          <div class="gc-star-card back"><span class="gc-q">?</span></div>
+          <div class="gc-vs">VS</div>
+          <div class="gc-star-card front"><span class="gc-q">?</span><span class="gc-shine"></span></div>
+        </div>
+        <h2 class="gc-title" data-i18n="home.msTitle"></h2>
+        <p class="gc-sub" data-i18n="home.msSub"></p>
+        <p class="gc-rule"><span aria-hidden="true">⚡</span> <span data-i18n="home.msRule"></span></p>
+        <div class="gc-actions">
+          <button class="btn btn-primary gc-btn" id="btn-ms-local" type="button">
+            <b data-i18n="home.msLocal"></b><small data-i18n="home.msLocalSub"></small>
+          </button>
+          <button class="btn btn-gold gc-btn" id="btn-ms-online" type="button">
+            <b data-i18n="home.msOnline"></b><small data-i18n="home.msOnlineSub"></small>
+          </button>
+        </div>
+      </article>
+
+      <!-- SECOND GAME: Top Bins quiz -->
+      <article class="game-card" id="card-quiz">
+        <div class="gc-quiz-head">
+          <div class="gc-quiz-ico" aria-hidden="true">🎯</div>
+          <div>
+            <h2 class="gc-title gc-title-sm" data-i18n="home.tbTitle"></h2>
+            <p class="gc-sub" data-i18n="home.tbSub"></p>
+          </div>
+        </div>
+        <div class="gc-actions gc-actions-row">
+          <button class="btn btn-ghost gc-btn-sm" id="btn-tb-local" type="button"><b data-i18n="home.tbLocal"></b></button>
+          <button class="btn btn-ghost gc-btn-sm" id="btn-tb-online" type="button"><b data-i18n="home.tbOnline"></b></button>
+        </div>
+      </article>
+    </div>
+
+    <div class="panel join-panel" id="home-join">
+      <div class="join-head">
+        <h3 class="panel-title" data-i18n="home.joinTitle"></h3>
+        <p class="join-sub" data-i18n="home.joinSub"></p>
+      </div>
+      <div class="join-form">
+        <input id="home-join-name" type="text" maxlength="14" autocomplete="off" autocapitalize="words" data-i18n-ph="home.joinName" aria-label="Your name">
+        <input id="home-join-code" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" data-i18n-ph="home.joinCode" data-i18n-aria="home.joinCode" class="code-input">
+        <button class="btn btn-gold" id="btn-home-join" type="button" data-i18n="home.joinBtn"></button>
+      </div>
+      <p class="join-err" id="home-join-err" hidden></p>
+    </div>
+
+    <div class="howto-wrap">
+      <h3 class="section-title" data-i18n="home.howTitle"></h3>
+      <div class="howto-grid">
+        <article class="howto-card">
+          <div class="howto-ico" aria-hidden="true">🕵️</div>
+          <h3 data-i18n="home.step1Title"></h3>
+          <p data-i18n="home.step1"></p>
+        </article>
+        <article class="howto-card">
+          <div class="howto-ico" aria-hidden="true">❓</div>
+          <h3 data-i18n="home.step2Title"></h3>
+          <p data-i18n="home.step2"></p>
+        </article>
+        <article class="howto-card">
+          <div class="howto-ico" aria-hidden="true">🚫</div>
+          <h3 data-i18n="home.step3Title"></h3>
+          <p data-i18n="home.step3"></p>
+        </article>
+        <article class="howto-card">
+          <div class="howto-ico" aria-hidden="true">🎯</div>
+          <h3 data-i18n="home.step4Title"></h3>
+          <p data-i18n="home.step4"></p>
+        </article>
+      </div>
+    </div>
+
+    <div id="hall-of-fame" class="hof" hidden></div>
+
+    <footer class="home-foot">
+      <span class="foot-note" data-i18n="home.footNote"></span>
+    </footer>
+  </section>
+
+  <!-- ================= QUIZ SETUP (local Top Bins) ================= -->
+  <section class="screen" id="screen-quiz-setup">
+    <header class="topbar">
+      <button class="icon-btn" id="btn-qs-back" type="button" aria-label="Back">←</button>
+      <h2 data-i18n="quiz.title"></h2>
+      <span class="topbar-spacer"></span>
+      <button class="pill-btn lang-btn" type="button"><span aria-hidden="true">🌐</span> <span class="lang-label" data-i18n="lang.switch"></span></button>
+    </header>
+    <p class="lead" data-i18n="quiz.lead"></p>
+
+    <div class="panel">
+      <div class="add-row">
+        <input id="new-player-name" type="text" maxlength="14" autocomplete="off" autocapitalize="words" data-i18n-ph="quiz.playerPlaceholder" data-i18n-aria="quiz.playerPlaceholder">
+        <button class="btn btn-accent" id="btn-add-player" type="button" data-i18n="quiz.add"></button>
+      </div>
+      <div id="player-list" class="player-list"></div>
+    </div>
+
+    <div class="panel">
+      <h3 class="panel-title" data-i18n="quiz.matchLength"></h3>
+      <div class="seg" id="seg-rounds" role="group">
+        <button type="button" data-rounds="5"><span data-i18n="quiz.quick"></span><small data-i18n="quiz.quickSub"></small></button>
+        <button type="button" data-rounds="7" class="active"><span data-i18n="quiz.classic"></span><small data-i18n="quiz.classicSub"></small></button>
+        <button type="button" data-rounds="10"><span data-i18n="quiz.marathon"></span><small data-i18n="quiz.marathonSub"></small></button>
+      </div>
+      <h3 class="panel-title" data-i18n="quiz.clock"></h3>
+      <div class="seg" id="seg-clock" role="group">
+        <button type="button" data-clock="20" class="active"><span data-i18n="quiz.clockOn"></span><small data-i18n="quiz.clockOnSub"></small></button>
+        <button type="button" data-clock="45"><span data-i18n="quiz.clockRelaxed"></span><small data-i18n="quiz.clockRelaxedSub"></small></button>
+        <button type="button" data-clock="0"><span data-i18n="quiz.clockOff"></span><small data-i18n="quiz.clockOffSub"></small></button>
+      </div>
+    </div>
+
+    <button class="btn btn-primary btn-xl" id="btn-qs-start" type="button" data-i18n="quiz.start"></button>
+  </section>
+
+  <!-- ================= QUIZ HANDOFF ================= -->
+  <section class="screen" id="screen-quiz-handoff">
+    <div class="handoff-card panel">
+      <p class="kicker" id="hz-kicker"></p>
+      <div class="twist-banner" id="hz-twist" hidden data-i18n="quiz.derby"></div>
+      <p class="handoff-label" data-i18n="quiz.passTo"></p>
+      <div class="crest crest-xl" id="hz-crest">P1</div>
+      <h2 class="handoff-name" id="hz-name"></h2>
+      <p class="handoff-note" id="hz-note"></p>
+      <button class="btn btn-primary btn-xl" id="btn-hz-ready" type="button" data-i18n="quiz.imReady"></button>
+    </div>
+  </section>
+
+  <!-- ================= QUIZ QUESTION ================= -->
+  <section class="screen" id="screen-quiz-question">
+    <div class="q-head">
+      <div class="chip-row">
+        <span class="chip" id="qq-round"></span>
+        <span class="chip chip-cat" id="qq-cat"></span>
+        <span class="chip chip-hot" id="qq-twist" hidden data-i18n="quiz.doubleGoals"></span>
+      </div>
+      <div class="q-player"><span class="crest crest-sm" id="qq-crest">P1</span><span id="qq-guesser"></span></div>
+    </div>
+
+    <div class="panel q-card">
+      <p class="q-text" id="qq-text"></p>
+      <p class="q-unit" id="qq-unit"></p>
+      <div class="answer-display empty" id="qq-answer" aria-live="polite">?</div>
+
+      <div class="clock" id="qq-clock">
+        <div class="clock-bar"><div class="clock-fill" id="qq-clock-fill"></div></div>
+        <span class="clock-num" id="qq-clock-num">20s</span>
+      </div>
+
+      <div class="keypad" id="qq-keypad">
+        <button type="button" data-key="1">1</button>
+        <button type="button" data-key="2">2</button>
+        <button type="button" data-key="3">3</button>
+        <button type="button" data-key="4">4</button>
+        <button type="button" data-key="5">5</button>
+        <button type="button" data-key="6">6</button>
+        <button type="button" data-key="7">7</button>
+        <button type="button" data-key="8">8</button>
+        <button type="button" data-key="9">9</button>
+        <button type="button" data-key="clear" class="key-fn">C</button>
+        <button type="button" data-key="0">0</button>
+        <button type="button" data-key="back" class="key-fn" aria-label="Backspace">⌫</button>
+      </div>
+
+      <button class="captain-toggle" id="qq-captain" type="button" aria-pressed="false">
+        <span class="cap-icon" aria-hidden="true">🎖️</span>
+        <span class="cap-text"><b data-i18n="quiz.captain"></b><small id="qq-cap-sub" data-i18n="quiz.captainSub"></small></span>
+        <span class="cap-state" id="qq-cap-state">OFF</span>
+      </button>
+
+      <button class="btn btn-primary btn-xl" id="btn-qq-lockin" type="button" data-i18n="quiz.lockIn"></button>
+    </div>
+  </section>
+
+  <!-- ================= QUIZ READY ================= -->
+  <section class="screen" id="screen-quiz-ready">
+    <div class="panel ready-card">
+      <p class="kicker" id="qz-ready-kicker"></p>
+      <div class="twist-banner" id="qz-ready-twist" hidden data-i18n="quiz.derby"></div>
+      <h2 class="ready-title" data-i18n="quiz.allIn"></h2>
+      <div class="ready-list" id="qz-ready-list"></div>
+      <button class="btn btn-gold btn-xl" id="btn-qz-reveal" type="button"></button>
+    </div>
+  </section>
+
+  <!-- ================= QUIZ REVEAL ================= -->
+  <section class="screen" id="screen-quiz-reveal">
+    <div class="reveal-head">
+      <p class="kicker" id="qz-reveal-kicker"></p>
+      <p class="reveal-q" id="qz-reveal-q"></p>
+      <div class="reveal-answer">
+        <span class="ans-num" id="qz-reveal-num">0</span>
+        <span class="ans-unit" id="qz-reveal-unit"></span>
+      </div>
+      <p class="reveal-fact" id="qz-reveal-fact"></p>
+    </div>
+    <div class="panel gl-panel"><div class="gl" id="goalline-qz"></div></div>
+    <div class="results" id="qz-reveal-results"></div>
+    <button class="btn btn-primary btn-xl" id="btn-qz-next" type="button"></button>
+  </section>
+
+  <!-- ================= QUIZ FINAL ================= -->
+  <section class="screen" id="screen-quiz-final">
+    <div class="final-hero">
+      <p class="kicker" id="qz-final-kicker"></p>
+      <div class="trophy" aria-hidden="true">🏆</div>
+      <p class="final-label" data-i18n="quiz.champion"></p>
+      <div class="crest crest-xl" id="qz-final-crest">P1</div>
+      <h1 class="final-name" id="qz-final-name"></h1>
+      <p class="final-score" id="qz-final-score"></p>
+      <p class="final-quip" id="qz-final-quip"></p>
+    </div>
+    <div class="panel">
+      <h3 class="panel-title" data-i18n="quiz.finalTable"></h3>
+      <div class="final-table" id="qz-final-table"></div>
+    </div>
+    <div class="awards" id="qz-final-awards"></div>
+    <div class="final-actions">
+      <button class="btn btn-primary btn-xl" id="btn-qz-rematch" type="button" data-i18n="quiz.rematch"></button>
+      <button class="btn btn-ghost" id="btn-qz-newmatch" type="button" data-i18n="quiz.changePlayers"></button>
+    </div>
+  </section>
+
+  <!-- ================= MYSTERY STAR — LOCAL SETUP ================= -->
+  <section class="screen" id="screen-ms-setup">
+    <header class="topbar">
+      <button class="icon-btn" id="btn-mss-back" type="button" aria-label="Back">←</button>
+      <h2 data-i18n="ms.setupTitle"></h2>
+      <span class="topbar-spacer"></span>
+      <button class="pill-btn lang-btn" type="button"><span aria-hidden="true">🌐</span> <span class="lang-label" data-i18n="lang.switch"></span></button>
+    </header>
+    <p class="lead" data-i18n="ms.setupLead"></p>
+
+    <div class="panel ms-names">
+      <div class="ms-name-row">
+        <span class="crest" style="--c:#ff5252;--ci:#fff">P1</span>
+        <input id="ms-name1" type="text" maxlength="14" autocomplete="off" autocapitalize="words" data-i18n-ph="ms.p1" data-i18n-aria="ms.p1">
+      </div>
+      <div class="ms-vs-line"><span></span><b>VS</b><span></span></div>
+      <div class="ms-name-row">
+        <span class="crest" style="--c:#3d8bff;--ci:#fff">P2</span>
+        <input id="ms-name2" type="text" maxlength="14" autocomplete="off" autocapitalize="words" data-i18n-ph="ms.p2" data-i18n-aria="ms.p2">
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3 class="panel-title" data-i18n="ms.rulesTitle"></h3>
+      <ol class="rule-list">
+        <li data-i18n="ms.rule1"></li>
+        <li data-i18n="ms.rule2"></li>
+        <li data-i18n="ms.rule3"></li>
+        <li data-i18n="ms.rule4"></li>
+      </ol>
+    </div>
+
+    <button class="btn btn-primary btn-xl" id="btn-ms-start" type="button" data-i18n="ms.startBtn"></button>
+  </section>
+
+  <!-- ================= MYSTERY STAR — PICK SECRET ================= -->
+  <section class="screen" id="screen-ms-pick">
+    <div class="ms-pick-head">
+      <p class="kicker" data-i18n="ms.secretPick"></p>
+      <h2 class="ms-title" id="ms-pick-title"></h2>
+      <p class="ms-note" id="ms-pick-note"></p>
+    </div>
+    <div class="panel ms-pick-panel">
+      <div class="ms-tools">
+        <input id="ms-pick-search" type="search" data-i18n-ph="ms.searchPlayer" autocomplete="off" spellcheck="false">
+        <div class="pill-row" id="ms-pick-pos"></div>
+      </div>
+      <div class="ms-roster" id="ms-pick-roster"></div>
+    </div>
+    <div class="ms-sticky">
+      <button class="btn btn-primary btn-xl" id="btn-ms-pick-confirm" type="button" disabled></button>
+    </div>
+  </section>
+
+  <!-- ================= MYSTERY STAR — HANDOFF ================= -->
+  <section class="screen" id="screen-ms-handoff">
+    <div class="handoff-card panel">
+      <p class="kicker" id="ms-handoff-kicker"></p>
+      <p class="handoff-label" id="ms-handoff-label"></p>
+      <div class="crest crest-xl" id="ms-handoff-crest">?</div>
+      <h2 class="handoff-name" id="ms-handoff-name"></h2>
+      <p class="handoff-note" id="ms-handoff-note"></p>
+      <button class="btn btn-primary btn-xl" id="btn-ms-handoff-go" type="button"></button>
+    </div>
+  </section>
+
+  <!-- ================= MYSTERY STAR — TURN ================= -->
+  <section class="screen" id="screen-ms-turn">
+    <div class="ms-turn-head">
+      <div class="chip-row">
+        <span class="chip chip-main" id="ms-turn-num"></span>
+        <span class="chip chip-cat" id="ms-turn-who"></span>
+      </div>
+      <h2 class="ms-title" id="ms-turn-title"></h2>
+      <p class="ms-note" id="ms-turn-sub"></p>
+    </div>
+
+    <div class="panel ms-notes">
+      <h3 class="panel-title"><span data-i18n="ms.askedLogTitle"></span> <span class="count-pill" id="ms-notes-count">0</span></h3>
+      <div id="ms-notes-list" class="ms-notes-list"></div>
+    </div>
+
+    <div class="panel ms-answer-panel" id="ms-answer-panel" hidden>
+      <p class="kicker" data-i18n="ms.answerTitle"></p>
+      <p class="ms-answer-q" id="ms-answer-q"></p>
+      <div class="ms-answer-badge" id="ms-answer-badge">YES</div>
+      <p class="ms-note" id="ms-answer-about"></p>
+      <p class="ms-note" data-i18n="ms.afterAsk"></p>
+      <div class="ms-answer-actions">
+        <button class="btn btn-gold" id="btn-ms-guess-after" type="button"><span data-i18n="ms.guessNow"></span></button>
+        <button class="btn btn-ghost" id="btn-ms-endturn" type="button" data-i18n="ms.endTurn"></button>
+      </div>
+    </div>
+
+    <div class="panel ms-ask-panel" id="ms-ask-panel">
+      <div class="ms-ask-head">
+        <h3 class="panel-title" data-i18n="ms.askTitle"></h3>
+        <p class="ms-ask-sub" id="ms-ask-sub"></p>
+      </div>
+      <div class="pill-row" id="ms-q-cats"></div>
+      <div class="ms-qgrid" id="ms-q-grid"></div>
+    </div>
+
+    <button class="btn btn-ghost btn-guess-early" id="btn-ms-guess-early" type="button" data-i18n="ms.makeGuess"></button>
+  </section>
+
+  <!-- ================= MYSTERY STAR — GUESS ================= -->
+  <section class="screen" id="screen-ms-guess">
+    <div class="ms-pick-head">
+      <p class="kicker" data-i18n="ms.guessKicker"></p>
+      <h2 class="ms-title" id="ms-guess-title"></h2>
+      <p class="ms-warn" data-i18n="ms.guessWarn"></p>
+    </div>
+    <div class="panel">
+      <div class="ms-tools">
+        <input id="ms-guess-search" type="search" data-i18n-ph="ms.searchPlayer" autocomplete="off" spellcheck="false">
+        <div class="pill-row" id="ms-guess-pos"></div>
+      </div>
+      <div class="ms-roster" id="ms-guess-roster"></div>
+    </div>
+    <div class="ms-sticky ms-sticky-pair">
+      <button class="btn btn-ghost" id="btn-ms-guess-back" type="button" data-i18n="g.back"></button>
+      <button class="btn btn-gold" id="btn-ms-guess-confirm" type="button" disabled></button>
+    </div>
+  </section>
+
+  <!-- ================= MYSTERY STAR — GAME OVER ================= -->
+  <section class="screen" id="screen-ms-over">
+    <div class="final-hero">
+      <p class="kicker" id="ms-over-kicker"></p>
+      <div class="trophy" aria-hidden="true">🏆</div>
+      <div class="crest crest-xl" id="ms-over-crest">?</div>
+      <h1 class="final-name" id="ms-over-name"></h1>
+      <p class="final-quip" id="ms-over-reason"></p>
+    </div>
+    <div class="ms-reveal-stars" id="ms-over-stars"></div>
+    <div class="panel">
+      <h3 class="panel-title" data-i18n="ms.matchNotes"></h3>
+      <div class="ms-notes-list" id="ms-over-notes"></div>
+    </div>
+    <div class="final-actions">
+      <button class="btn btn-primary btn-xl" id="btn-ms-rematch" type="button" data-i18n="ms.overRematch"></button>
+      <button class="btn btn-ghost" id="btn-ms-change" type="button" data-i18n="ms.overChange"></button>
+    </div>
+  </section>
+
+  <!-- ================= ONLINE LOBBY ================= -->
+  <section class="screen" id="screen-online">
+    <header class="topbar">
+      <button class="icon-btn" id="btn-online-back" type="button" aria-label="Back">←</button>
+      <h2 data-i18n="on.title"></h2>
+      <span class="topbar-spacer"></span>
+      <button class="pill-btn lang-btn" type="button"><span aria-hidden="true">🌐</span> <span class="lang-label" data-i18n="lang.switch"></span></button>
+    </header>
+
+    <div id="online-setup">
+      <div class="panel">
+        <h3 class="panel-title" data-i18n="on.createTitle"></h3>
+        <label class="field"><span data-i18n="on.nameLabel"></span>
+          <input id="on-name" type="text" maxlength="14" autocomplete="off" autocapitalize="words" data-i18n-ph="home.joinName">
+        </label>
+        <label class="field"><span data-i18n="on.gameLabel"></span>
+          <select id="on-game">
+            <option value="mystery" data-i18n="on.gameMystery"></option>
+            <option value="quiz" data-i18n="on.gameQuiz"></option>
+          </select>
+        </label>
+        <button class="btn btn-primary btn-xl" id="btn-create-room" type="button" data-i18n="on.createBtn"></button>
+      </div>
+      <div class="panel">
+        <h3 class="panel-title" data-i18n="on.joinTitle"></h3>
+        <div class="join-inline">
+          <input id="on-code" class="code-input" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" data-i18n-aria="on.codeLabel">
+          <button class="btn btn-gold" id="btn-join-room" type="button" data-i18n="on.joinBtn"></button>
+        </div>
+      </div>
+      <p class="online-hint"><span aria-hidden="true">📶</span> <span id="on-hint" data-i18n="on.wifiHint"></span></p>
+      <p class="online-err" id="on-error" hidden></p>
+    </div>
+
+    <div id="online-lobby" hidden>
+      <div class="panel lobby-code-panel">
+        <p class="lobby-label" data-i18n="on.roomCode"></p>
+        <div class="lobby-code" id="lobby-code">----</div>
+        <div class="lobby-qr-wrap">
+          <img id="lobby-qr" alt="QR code to join">
+          <div class="lobby-share">
+            <p class="lobby-scan" id="lobby-scan" data-i18n="on.scanQr"></p>
+            <p class="lobby-game" id="lobby-game"></p>
+            <p class="lobby-url-label" data-i18n="on.linkLabel"></p>
+            <code class="lobby-url" id="lobby-url"></code>
+            <button class="btn btn-ghost btn-sm" id="btn-copy-link" type="button" data-i18n="on.copyLink"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 class="panel-title"><span data-i18n="on.players"></span> <span class="count-pill" id="lobby-count">0</span></h3>
+        <div class="lobby-players" id="lobby-players"></div>
+        <div class="lobby-options" id="lobby-options"></div>
+      </div>
+
+      <div class="lobby-actions">
+        <button class="btn btn-primary btn-xl" id="btn-lobby-start" type="button" hidden></button>
+        <p class="lobby-wait" id="lobby-wait" hidden></p>
+        <button class="btn btn-ghost" id="btn-lobby-leave" type="button" data-i18n="on.leave"></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ONLINE GAME (dynamic) ================= -->
+  <section class="screen" id="screen-online-game">
+    <div class="og-top">
+      <span class="chip chip-main" id="og-room-chip">ROOM</span>
+      <span class="chip chip-cat" id="og-game-chip"></span>
+      <span class="og-spacer"></span>
+      <button class="pill-btn lang-btn" type="button"><span aria-hidden="true">🌐</span> <span class="lang-label" data-i18n="lang.switch"></span></button>
+      <button class="icon-btn" id="btn-og-leave" type="button" aria-label="Leave room">✕</button>
+    </div>
+    <div id="og-root"></div>
+  </section>
+</div>
+
+<canvas id="confetti" aria-hidden="true"></canvas>
+<div id="toast" role="status" aria-live="polite"></div>
+<div class="net-overlay" id="net-overlay" role="alert" hidden>
+  <div class="panel net-box">
+    <div class="wait-ico" aria-hidden="true">📡</div>
+    <h2 class="wait-title" data-i18n="on.reconnecting"></h2>
+    <p class="wait-note" data-i18n="on.reconnectingSub"></p>
+    <button class="btn btn-ghost btn-sm" id="btn-net-leave" type="button" data-i18n="on.leave"></button>
+  </div>
+</div>
+
+<script src="js/questions.js"></script>
+<script src="js/questions-ar.js"></script>
+<script src="js/mystery-data.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/core.js"></script>
+<script src="js/quiz.js"></script>
+<script src="js/mystery.js"></script>
+<script src="js/online.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

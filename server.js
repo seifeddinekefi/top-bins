@@ -1,0 +1,812 @@
+'use strict';
+/* ============================================================
+   TOP BINS v2 — LAN party server
+   - Serves the static client from ./public
+   - WebSocket rooms for phone multiplayer:
+       * Mystery Star 1 v 1 duel (server keeps both secret stars)
+       * Top Bins Quiz 2–8 players (server-side timer, scoring, reveal, ET)
+   Run:  node server.js        (PORT=3000 by default, HOST_IP override)
+   ============================================================ */
+
+const http = require('http');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { WebSocketServer } = require('ws');
+const QRCode = require('qrcode');
+
+const { QUESTIONS } = require('./public/js/questions.js');
+require('./public/js/questions-ar.js');           // attaches .ar to every question
+const MYSTERY = require('./public/js/mystery-data.js');
+
+const PORT = Math.max(1, Number(process.env.PORT) || 3000);
+const envMs = (key, dflt) => { const n = Number(process.env[key]); return n > 0 ? n : dflt; };
+const REJOIN_GRACE_MS = envMs('REJOIN_GRACE_MS', 60000);  // how long a dropped player's seat is kept
+const REJOIN_HOLD_MS = envMs('REJOIN_HOLD_MS', 15000);    // how long a quiz question waits for a dropped player
+const MAX_ROOMS = envMs('MAX_ROOMS', 500);
+const MAX_MSGS_PER_SEC = 100;
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const Q_BY_ID = {};
+QUESTIONS.forEach(q => { Q_BY_ID[q.id] = q; });
+const MYSTERY_Q_IDS = new Set(MYSTERY.MYSTERY_QUESTIONS.map(q => q.id));
+
+/* ---------------- LAN address detection ---------------- */
+function detectLanIp(){
+  if (process.env.HOST_IP) return process.env.HOST_IP;
+  const bad = /loopback|vmware|vmnet|virtualbox|vbox|docker|hyper-v|vethernet|wsl|tailscale|zerotier|utun|^tun\d|^tap/i;
+  let best = null, bestScore = -Infinity;
+  const ifs = os.networkInterfaces();
+  Object.keys(ifs).forEach(name => {
+    (ifs[name] || []).forEach(ni => {
+      if (ni.family !== 'IPv4' || ni.internal) return;
+      const ip = ni.address;
+      if (/^169\.254\./.test(ip)) return;
+      let score = 0;
+      if (bad.test(name)) score -= 100;
+      if (/^192\.168\./.test(ip)) score += 30;
+      else if (/^10\./.test(ip)) score += 20;
+      else if (/^172\.(1[6-9]|2\d|3[01])\./.test(ip)) score += 15;
+      if (/wi-?fi|wlan|wireless/i.test(name)) score += 10;
+      else if (/ethernet|eth|^en/i.test(name)) score += 5;
+      if (score > bestScore){ bestScore = score; best = ip; }
+    });
+  });
+  return best || '127.0.0.1';
+}
+const LAN_IP = detectLanIp();
+
+/* Address friends should open. PUBLIC_URL wins, then the address the host's own browser used
+   (a hosted site or LAN IP); if that is only localhost, fall back to the LAN IP. */
+function baseUrlFor(req){
+  if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/+$/, '');
+  const host = String((req && req.headers.host) || '');
+  if (/^[a-z0-9.-]+(:\d+)?$/i.test(host) && !/^(localhost|127\.|0\.0\.0\.0)/i.test(host)){
+    const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https' ? 'https' : 'http';
+    return `${proto}://${host}`;
+  }
+  return `http://${LAN_IP}:${PORT}`;
+}
+
+/* ---------------- Static file server ---------------- */
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8'
+};
+
+function serveStatic(req, res){
+  let pathname;
+  try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); }
+  catch (e) { res.writeHead(400); res.end('Bad request'); return; }
+  if (pathname === '/healthz'){ res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end('ok'); return; }
+  if (pathname === '/favicon.ico'){ res.writeHead(204); res.end(); return; }
+  if (pathname === '/') pathname = '/index.html';
+  const filePath = path.join(PUBLIC_DIR, path.normalize(pathname).replace(/^([/\\])+/, ''));
+  if (!filePath.startsWith(PUBLIC_DIR + path.sep) && filePath !== PUBLIC_DIR){ res.writeHead(403); res.end('Forbidden'); return; }
+  fs.stat(filePath, (err, st) => {
+    if (err || !st.isFile()){ res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Not found'); return; }
+    const ext = path.extname(filePath).toLowerCase();
+    res.writeHead(200, {
+      'Content-Type': MIME[ext] || 'application/octet-stream',
+      'Content-Length': st.size,
+      'Cache-Control': 'no-cache',
+      'X-Content-Type-Options': 'nosniff'
+    });
+    if (req.method === 'HEAD'){ res.end(); return; }
+    fs.createReadStream(filePath).pipe(res);
+  });
+}
+
+const server = http.createServer((req, res) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD'){ res.writeHead(405, { Allow: 'GET, HEAD' }); res.end('Method not allowed'); return; }
+  serveStatic(req, res);
+});
+
+/* ============================================================
+   ROOM ENGINE
+   ============================================================ */
+const rooms = new Map();
+const wss = new WebSocketServer({ server, maxPayload: 16 * 1024 });
+
+function nowMs(){ return Date.now(); }
+function makeCode(){
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  for (let attempt = 0; attempt < 200; attempt++){
+    let code = '';
+    for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+    if (!rooms.has(code)) return code;
+  }
+  return 'R' + Date.now().toString(36).slice(-5).toUpperCase();
+}
+function cleanName(raw){
+  const s = String(raw == null ? '' : raw).replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14);
+  return s || 'Player';
+}
+function sanitizeOptions(o, base){
+  const b = base || {};
+  const rounds = [5, 7, 10].includes(Number(o && o.rounds)) ? Number(o.rounds) : (b.rounds || 7);
+  const clock = [0, 20, 45].includes(Number(o && o.clock)) ? Number(o.clock) : (b.clock != null ? b.clock : 20);
+  return { rounds, clock };
+}
+function shuffleArr(a){
+  for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function randInt(min, max){ return min + Math.floor(Math.random() * (max - min + 1)); }
+
+function send(ws, obj){
+  if (ws && ws.readyState === 1){
+    try { ws.send(JSON.stringify(obj)); } catch (e) { /* socket closing */ }
+  }
+}
+function broadcast(room, obj){
+  const raw = JSON.stringify(obj);
+  room.players.forEach(p => {
+    if (p.connected && p.ws && p.ws.readyState === 1){
+      try { p.ws.send(raw); } catch (e) { /* ignore */ }
+    }
+  });
+}
+function sendErr(ws, code, message){ send(ws, { type: 'error', code, message: message || code }); }
+function clearTimer(room){ if (room.timer){ clearTimeout(room.timer); room.timer = null; } }
+function connectedPlayers(room){ return room.players.filter(p => p.connected); }
+/* Connected, or dropped a moment ago with the seat still held for them. */
+function presentPlayers(room){ return room.players.filter(p => p.connected || p.away); }
+function otherPlayer(room, pid){ return room.players.find(p => p.id !== pid) || null; }
+function log(msg){ console.log(`[${new Date().toLocaleTimeString()}] ${msg}`); }
+
+function lobbyPayload(room){
+  return {
+    type: 'lobby', game: room.game, code: room.code, hostId: room.hostId, state: 'lobby',
+    players: presentPlayers(room).map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected })),
+    options: room.options,
+    joinUrl: room.joinUrl,
+    qr: room.qr || null,
+    minPlayers: room.game === 'mystery' ? 2 : 2,
+    maxPlayers: room.game === 'mystery' ? 2 : 8
+  };
+}
+function broadcastLobby(room){ broadcast(room, lobbyPayload(room)); }
+
+function ensureQr(room){
+  if (room.qr || room.qrPromise) return;
+  room.qrPromise = QRCode.toDataURL(room.joinUrl, { width: 360, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#05130d', light: '#ffffff' } })
+    .then(url => { room.qr = url; if (rooms.get(room.code) === room) broadcastLobby(room); })
+    .catch(e => { console.warn('QR generation failed:', e.message); });
+}
+
+function addPlayer(room, name, ws){
+  const used = new Set(room.players.map(p => p.color));
+  let color = 0;
+  while (used.has(color) && color < 10) color++;
+  const id = 'p' + (++room.seq);
+  const player = { id, name, color: color % 10, ws, connected: true, token: crypto.randomBytes(16).toString('hex'), away: false, holding: false, graceTimer: null, holdTimer: null, score: 0, captainUsed: false, stats: { exact: 0, valid: 0, totalDist: 0, runnerUps: 0, capPts: 0 } };
+  room.players.push(player);
+  return player;
+}
+function newRoom(game, options){
+  return {
+    code: makeCode(), game, hostId: null, players: [], state: 'lobby',
+    options: sanitizeOptions(options || {}), createdAt: nowMs(), seq: 0,
+    timer: null, qr: null, qrPromise: null, joinUrl: '',
+    quiz: null, mystery: null
+  };
+}
+function deleteRoom(room){
+  clearTimer(room);
+  room.players.forEach(clearAway);
+  rooms.delete(room.code);
+  room.players.forEach(p => { if (p.ws){ p.ws.roomCode = null; p.ws.playerId = null; } });
+  log(`room ${room.code} closed`);
+}
+function bindWs(ws, room, player){ ws.roomCode = room.code; ws.playerId = player.id; }
+
+/* ---------------- Incoming messages ---------------- */
+function handleCreate(ws, msg){
+  leaveCurrent(ws);
+  if (rooms.size >= MAX_ROOMS){ sendErr(ws, 'SERVER_BUSY', 'Too many rooms'); return; }
+  const game = msg.game === 'quiz' ? 'quiz' : 'mystery';
+  const name = cleanName(msg.name);
+  const room = newRoom(game, msg.options);
+  room.joinUrl = `${ws.baseUrl}/?code=${room.code}`;
+  const player = addPlayer(room, name, ws);
+  room.hostId = player.id;
+  rooms.set(room.code, room);
+  bindWs(ws, room, player);
+  send(ws, { type: 'joined', you: player.id, code: room.code, game, hostId: room.hostId, token: player.token });
+  broadcastLobby(room);
+  ensureQr(room);
+  log(`room ${room.code} created (${game}) by ${name}`);
+}
+
+function handleJoin(ws, msg){
+  const code = String(msg.code || '').trim().toUpperCase();
+  const room = rooms.get(code);
+  if (!room){ sendErr(ws, 'ROOM_NOT_FOUND', 'Room not found'); return; }
+  const seat = seatByToken(room, msg.token);
+  if (seat && !seat.connected){ resumeSeat(ws, room, seat); return; }
+  if (room.state !== 'lobby'){ sendErr(ws, 'ROOM_STARTED', 'Match already started'); return; }
+  const max = room.game === 'mystery' ? 2 : 8;
+  if (presentPlayers(room).length >= max){ sendErr(ws, 'ROOM_FULL', 'Room is full'); return; }
+  const name = cleanName(msg.name);
+  leaveCurrent(ws);
+  const player = addPlayer(room, name, ws);
+  bindWs(ws, room, player);
+  send(ws, { type: 'joined', you: player.id, code: room.code, game: room.game, hostId: room.hostId, token: player.token });
+  broadcastLobby(room);
+  log(`${name} joined room ${room.code} [${connectedPlayers(room).length}/${max}]`);
+}
+
+/* ---------------- Rejoining after a lost connection ---------------- */
+function seatByToken(room, token){
+  return (typeof token === 'string' && token && room.players.find(p => p.token === token)) || null;
+}
+function clearAway(player){
+  clearTimeout(player.graceTimer); clearTimeout(player.holdTimer);
+  player.graceTimer = null; player.holdTimer = null; player.away = false; player.holding = false;
+}
+function handleResume(ws, msg){
+  const room = rooms.get(String(msg.code || '').trim().toUpperCase());
+  const player = room ? seatByToken(room, msg.token) : null;
+  if (!player){ sendErr(ws, 'SEAT_GONE', 'That seat is no longer available'); return; }
+  resumeSeat(ws, room, player);
+}
+function resumeSeat(ws, room, player){
+  if (ws.playerId !== player.id || ws.roomCode !== room.code) leaveCurrent(ws);
+  const old = player.ws;
+  if (old && old !== ws){                             // newer connection takes the seat over
+    old.roomCode = null; old.playerId = null;
+    sendErr(old, 'REPLACED', 'Opened somewhere else');
+    try { old.close(); } catch (e) {}
+  }
+  clearAway(player);
+  player.ws = ws; player.connected = true;
+  bindWs(ws, room, player);
+  const guess = room.quiz && room.quiz.round && room.quiz.round.guesses[player.id];
+  send(ws, { type: 'joined', resumed: true, you: player.id, code: room.code, game: room.game, hostId: room.hostId, token: player.token, guess: guess || null });
+  broadcastRoom(room);
+  log(`${player.name} rejoined room ${room.code}`);
+}
+/* Send everyone whatever the room is currently showing. */
+function broadcastRoom(room){
+  if (room.state === 'lobby') broadcastLobby(room);
+  else if (room.game === 'mystery'){
+    if (room.mystery.phase === 'over') broadcastMysteryOver(room);
+    else broadcastMysteryState(room, null);
+  } else broadcast(room, quizSnapshot(room));
+}
+
+function requireRoom(ws){
+  if (!ws.roomCode) return null;
+  return rooms.get(ws.roomCode) || null;
+}
+function requirePlayer(room, ws){
+  return room ? room.players.find(p => p.id === ws.playerId && p.connected) || null : null;
+}
+
+function handleSetOptions(ws, msg){
+  const room = requireRoom(ws); const player = requirePlayer(room, ws);
+  if (!room || !player || room.hostId !== player.id || room.state !== 'lobby' || room.game !== 'quiz') return;
+  room.options = sanitizeOptions(msg.options, room.options);
+  broadcastLobby(room);
+}
+
+function handleStart(ws){
+  const room = requireRoom(ws); const player = requirePlayer(room, ws);
+  if (!room || !player || room.hostId !== player.id || room.state !== 'lobby') return;
+  const players = connectedPlayers(room);
+  if (room.game === 'mystery'){
+    if (players.length !== 2) return;
+    room.state = 'playing';
+    room.mystery = {
+      phase: 'pick', secrets: {}, picked: {}, turnId: null,
+      used: {}, order: [], pending: null,
+      winnerId: null, loserId: null, reason: null, guessId: null
+    };
+    broadcastMysteryState(room, { kind: 'start' });
+    log(`room ${room.code}: Mystery Star started (${players.map(p => p.name).join(' vs ')})`);
+  } else {
+    if (players.length < 2 || players.length > 8) return;
+    room.state = 'playing';
+    const rounds = room.options.rounds;
+    room.quiz = {
+      isET: false, etCount: 0, roundIndex: 0,
+      twistRound: rounds >= 5 ? randInt(2, rounds - 2) : -1,
+      deck: shuffleArr(QUESTIONS.map(q => q.id)),
+      round: null, phase: 'question', ready: new Set(), reveal: null, final: null
+    };
+    room.players.forEach(p => { p.score = 0; p.captainUsed = false; p.stats = { exact: 0, valid: 0, totalDist: 0, runnerUps: 0, capPts: 0 }; });
+    startQuizRound(room);
+    log(`room ${room.code}: Top Bins started with ${players.length} players (${rounds} rounds, clock ${room.options.clock})`);
+  }
+}
+
+function handleRematch(ws){
+  const room = requireRoom(ws); const player = requirePlayer(room, ws);
+  if (!room || !player || room.hostId !== player.id || room.state !== 'over') return;
+  clearTimer(room);
+  room.players = presentPlayers(room);
+  if (!room.players.length){ deleteRoom(room); return; }
+  if (!room.players.some(p => p.id === room.hostId)) room.hostId = room.players[0].id;
+  room.state = 'lobby'; room.quiz = null; room.mystery = null;
+  broadcastLobby(room);
+}
+
+function handleLeave(ws){ leaveCurrent(ws); }
+
+/* The socket closed without a "leave": keep the seat for a while so the player can come back. */
+function dropCurrent(ws){
+  const room = rooms.get(ws.roomCode);
+  const player = room && room.players.find(p => p.id === ws.playerId);
+  ws.roomCode = null; ws.playerId = null;
+  if (!player || player.ws !== ws) return;
+  player.connected = false; player.ws = null; player.away = true;
+  player.graceTimer = setTimeout(() => handlePlayerExit(room, player), REJOIN_GRACE_MS);
+  if (room.quiz && room.quiz.phase === 'question'){
+    player.holding = true;
+    player.holdTimer = setTimeout(() => { player.holding = false; checkQuizProgress(room); }, REJOIN_HOLD_MS);
+  }
+  log(`${player.name} lost connection to room ${room.code}`);
+  if (!checkQuizProgress(room)) broadcastRoom(room);
+}
+
+function leaveCurrent(ws){
+  const code = ws.roomCode;
+  const playerId = ws.playerId;
+  ws.roomCode = null; ws.playerId = null;
+  if (!code) return;
+  const room = rooms.get(code);
+  if (!room) return;
+  const player = room.players.find(p => p.id === playerId);
+  if (!player) return;
+  player.token = null;                               // left on purpose: no way back into this seat
+  handlePlayerExit(room, player);
+}
+
+function handlePlayerExit(room, player){
+  if (!room.players.some(p => p.id === player.id)) return;
+  clearAway(player);
+  player.connected = false; player.ws = null;
+  const remaining = presentPlayers(room);
+  if (!remaining.length){ deleteRoom(room); return; }
+  if (room.hostId === player.id) room.hostId = (remaining.find(p => p.connected) || remaining[0]).id;
+
+  if (room.game === 'mystery'){
+    if (room.state === 'lobby'){
+      room.players = room.players.filter(p => p.id !== player.id);
+      broadcastLobby(room);
+      return;
+    }
+    const m = room.mystery;
+    if (m && m.phase !== 'over'){
+      clearTimer(room);
+      const other = remaining[0];
+      m.phase = 'over';
+      m.winnerId = other.id; m.loserId = player.id; m.reason = 'left'; m.guessId = null;
+      room.state = 'over';
+    }
+    broadcastMysteryOver(room);
+    return;
+  }
+
+  /* quiz */
+  if (room.state === 'lobby'){
+    room.players = room.players.filter(p => p.id !== player.id);
+    broadcastLobby(room);
+    return;
+  }
+  if (room.quiz && !checkQuizProgress(room)) broadcast(room, quizSnapshot(room));
+}
+
+/* ============================================================
+   MYSTERY STAR (online)
+   ============================================================ */
+function mysteryPlayers(room){
+  return room.players.map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected }));
+}
+function mysteryStatePayload(room, event){
+  const m = room.mystery;
+  return {
+    type: 'mysteryState', game: 'mystery', code: room.code, hostId: room.hostId,
+    players: mysteryPlayers(room),
+    phase: m.phase, turnId: m.turnId,
+    picked: Object.keys(m.picked),
+    order: m.order, pending: m.pending,
+    event: event || null,
+    now: nowMs()
+  };
+}
+function mysteryOverPayload(room){
+  const m = room.mystery;
+  return {
+    type: 'mysteryOver', game: 'mystery', code: room.code, hostId: room.hostId,
+    players: mysteryPlayers(room),
+    order: m.order,
+    winnerId: m.winnerId, loserId: m.loserId, reason: m.reason, guessId: m.guessId,
+    secrets: m.secrets,
+    now: nowMs()
+  };
+}
+function broadcastMysteryState(room, event){ broadcast(room, mysteryStatePayload(room, event)); }
+function broadcastMysteryOver(room){ broadcast(room, mysteryOverPayload(room)); }
+
+function handleMysteryPick(ws, msg){
+  const room = requireRoom(ws); const player = requirePlayer(room, ws);
+  if (!room || !player || room.game !== 'mystery' || !room.mystery) return;
+  const m = room.mystery;
+  if (m.phase !== 'pick' || m.picked[player.id]) return;
+  const fpid = String(msg.pid || '');
+  if (!MYSTERY.findPlayer(fpid)) return;
+  m.secrets[player.id] = fpid;
+  m.picked[player.id] = true;
+  const players = room.players;
+  if (players.length === 2 && players.every(p => m.picked[p.id])){
+    m.turnId = players[Math.floor(Math.random() * players.length)].id;
+    m.phase = 'turn';
+    broadcastMysteryState(room, { kind: 'duelStart', first: m.turnId });
+  } else {
+    broadcastMysteryState(room, { kind: 'pick', by: player.id });
+  }
+}
+
+function handleMysteryAsk(ws, msg){
+  const room = requireRoom(ws); const player = requirePlayer(room, ws);
+  if (!room || !player || room.game !== 'mystery' || !room.mystery) return;
+  const m = room.mystery;
+  if (m.phase !== 'turn' || m.turnId !== player.id) return;
+  const qid = String(msg.qid || '');
+  if (!MYSTERY_Q_IDS.has(qid) || m.used[qid]) return;
+  const opponent = otherPlayer(room, player.id);
+  if (!opponent || !m.secrets[opponent.id]) return;
+  const yes = MYSTERY.answerQuestion(qid, m.secrets[opponent.id]);
+  m.used[qid] = { by: player.id, yes };
+  m.order.push({ qid, by: player.id, yes });
+  m.pending = qid;
+  m.phase = 'answer';
+  broadcastMysteryState(room, { kind: 'ask', qid, by: player.id, yes });
+}
+
+function handleMysteryEndTurn(ws){
+  const room = requireRoom(ws); const player = requirePlayer(room, ws);
+  if (!room || !player || room.game !== 'mystery' || !room.mystery) return;
+  const m = room.mystery;
+  if (m.turnId !== player.id || (m.phase !== 'answer' && m.phase !== 'turn')) return;
+  const opponent = otherPlayer(room, player.id);
+  if (!opponent) return;
+  m.turnId = opponent.id;
+  m.pending = null;
+  m.phase = 'turn';
+  broadcastMysteryState(room, { kind: 'endTurn', by: player.id });
+}
+
+function handleMysteryGuess(ws, msg){
+  const room = requireRoom(ws); const player = requirePlayer(room, ws);
+  if (!room || !player || room.game !== 'mystery' || !room.mystery) return;
+  const m = room.mystery;
+  if (m.turnId !== player.id || (m.phase !== 'answer' && m.phase !== 'turn')) return;
+  const fpid = String(msg.pid || '');
+  if (!MYSTERY.findPlayer(fpid)) return;
+  const opponent = otherPlayer(room, player.id);
+  if (!opponent) return;
+  if (fpid === m.secrets[opponent.id]){
+    m.winnerId = player.id; m.loserId = opponent.id; m.reason = 'correct';
+  } else {
+    m.winnerId = opponent.id; m.loserId = player.id; m.reason = 'wrong';
+  }
+  m.guessId = fpid;
+  m.phase = 'over';
+  room.state = 'over';
+  broadcastMysteryOver(room);
+  log(`room ${room.code}: duel over — winner ${m.winnerId} (${m.reason})`);
+}
+
+/* ============================================================
+   TOP BINS QUIZ (online)
+   ============================================================ */
+function roundPayload(room, withTiming){
+  const qz = room.quiz, r = qz.round, q = Q_BY_ID[r.qid];
+  return {
+    no: qz.isET ? qz.etCount : qz.roundIndex + 1,
+    total: room.options.rounds,
+    isET: qz.isET, etCount: qz.etCount, double: !!r.double,
+    q: { cat: q.cat, qEn: q.q, qAr: q.ar ? q.ar.q : q.q, unitEn: q.unit, unitAr: q.ar ? q.ar.unit : q.unit },
+    clock: room.options.clock,
+    endsAt: withTiming ? r.endsAt : null,
+    startedAt: r.startedAt || null
+  };
+}
+
+function quizSnapshot(room){
+  const qz = room.quiz;
+  const base = {
+    type: 'quizState', game: 'quiz', code: room.code, hostId: room.hostId,
+    options: { rounds: room.options.rounds, clock: room.options.clock },
+    players: room.players.map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, score: p.score, captainUsed: p.captainUsed })),
+    phase: qz.phase,
+    now: nowMs()
+  };
+  if (qz.phase === 'question'){
+    base.round = roundPayload(room, true);
+    base.submitted = connectedPlayers(room).filter(p => qz.round.guesses[p.id]).map(p => p.id);
+  } else if (qz.phase === 'reveal'){
+    base.round = roundPayload(room, false);
+    base.reveal = qz.reveal;
+    base.ready = connectedPlayers(room).filter(p => qz.ready.has(p.id)).map(p => p.id);
+  } else if (qz.phase === 'final'){
+    base.final = qz.final;
+  }
+  return base;
+}
+
+function drawQid(qz){
+  if (!qz.deck.length) qz.deck = shuffleArr(QUESTIONS.map(q => q.id));
+  return qz.deck.pop();
+}
+
+function startQuizRound(room){
+  const qz = room.quiz;
+  if (qz.isET) qz.etCount++;
+  const qid = drawQid(qz);
+  const double = !qz.isET && qz.roundIndex === qz.twistRound;
+  const clock = room.options.clock;
+  const started = nowMs();
+  qz.round = { qid, double, guesses: {}, startedAt: started, endsAt: clock > 0 ? started + clock * 1000 : null };
+  qz.phase = 'question'; qz.ready = new Set(); qz.reveal = null;
+  clearTimer(room);
+  if (clock > 0){
+    const roundRef = qz.round;
+    room.timer = setTimeout(() => {
+      const cur = room.quiz;
+      if (cur && cur.phase === 'question' && cur.round === roundRef) timeUpQuiz(room);
+    }, clock * 1000 + 60);
+  }
+  broadcast(room, quizSnapshot(room));
+}
+
+/* Move on once everyone we are waiting for has answered / pressed ready. True if it moved. */
+function checkQuizProgress(room){
+  const qz = room.quiz;
+  if (!qz || rooms.get(room.code) !== room) return false;
+  const connected = connectedPlayers(room);
+  if (!connected.length) return false;               // nobody is watching: wait for someone to return
+  if (qz.phase === 'question' && qz.round){
+    if (room.players.every(p => qz.round.guesses[p.id] || !(p.connected || p.holding))){ revealQuiz(room); return true; }
+  } else if (qz.phase === 'reveal'){
+    if (connected.every(p => qz.ready.has(p.id))){ advanceQuiz(room); return true; }
+  }
+  return false;
+}
+
+function timeUpQuiz(room){
+  const qz = room.quiz;
+  if (!qz || qz.phase !== 'question' || !qz.round) return;
+  room.players.forEach(p => { if (!qz.round.guesses[p.id]) qz.round.guesses[p.id] = { value: null, captain: false }; });
+  revealQuiz(room);
+}
+
+function revealQuiz(room){
+  clearTimer(room);
+  const qz = room.quiz;
+  if (!qz || qz.phase !== 'question' || !qz.round) return;
+  qz.phase = 'reveal'; qz.ready = new Set();
+  const q = Q_BY_ID[qz.round.qid];
+  const ans = q.a;
+  const double = !!qz.round.double;
+
+  const entries = room.players.map(p => {
+    const g = qz.round.guesses[p.id] || { value: null, captain: false };
+    const value = g.value === undefined ? null : g.value;
+    return {
+      p, id: p.id, name: p.name, color: p.color,
+      value, captain: !!g.captain,
+      dist: value === null ? null : Math.abs(value - ans),
+      base: 0, pts: 0, win: false, top: false
+    };
+  });
+  let minDist = Infinity;
+  entries.forEach(e => { if (e.value !== null && e.dist < minDist) minDist = e.dist; });
+  entries.forEach(e => {
+    if (e.value !== null && e.dist === minDist){ e.win = true; e.base = e.dist === 0 ? 2 : 1; e.top = e.dist === 0; }
+    e.pts = e.base * (double ? 2 : 1) * (e.captain ? 2 : 1);
+  });
+
+  const valid = entries.filter(e => e.value !== null).sort((a, b) => a.dist - b.dist);
+  const losers = valid.filter(e => !e.win);
+  const secondDist = losers.length ? losers[0].dist : null;
+  entries.forEach(e => {
+    if (e.value === null) return;
+    const p = e.p;
+    p.stats.valid++;
+    p.stats.totalDist += e.dist;
+    if (e.top) p.stats.exact++;
+    if (e.win){
+      p.score += e.pts;
+      if (e.captain) p.stats.capPts += e.pts;
+    } else if (secondDist !== null && e.dist === secondDist){
+      p.stats.runnerUps++;
+    }
+  });
+
+  // What comes next?
+  const topScore = Math.max(...room.players.map(p => p.score));
+  const leaders = room.players.filter(p => p.score === topScore).map(p => p.id);
+  let next;
+  if (!qz.isET && qz.roundIndex < room.options.rounds - 1) next = 'round';
+  else if (leaders.length > 1) next = 'et';
+  else next = 'final';
+
+  qz.reveal = {
+    answer: ans, double,
+    factEn: q.fact, factAr: q.ar ? q.ar.fact : q.fact,
+    results: entries.map(e => ({ id: e.id, value: e.value, captain: e.captain, dist: e.dist, base: e.base, pts: e.pts, win: e.win, top: e.top })),
+    next, leaders
+  };
+  broadcast(room, quizSnapshot(room));
+  room.timer = setTimeout(() => {
+    const cur = room.quiz;
+    if (cur && cur.phase === 'reveal') advanceQuiz(room);
+  }, 30000);
+}
+
+function advanceQuiz(room){
+  const qz = room.quiz;
+  if (!qz || qz.phase !== 'reveal' || !qz.reveal) return;
+  clearTimer(room);
+  const next = qz.reveal.next;
+  if (next === 'round'){ qz.roundIndex++; startQuizRound(room); return; }
+  if (next === 'et'){
+    if (!qz.isET){ qz.isET = true; qz.etCount = 0; }
+    startQuizRound(room);
+    return;
+  }
+  finalizeQuiz(room);
+}
+
+function finalizeQuiz(room){
+  clearTimer(room);
+  const qz = room.quiz;
+  const avg = (p) => p.stats.valid ? p.stats.totalDist / p.stats.valid : Infinity;
+  const sorted = room.players.slice().sort((a, b) =>
+    (b.score - a.score) || (b.stats.exact - a.stats.exact) || (avg(a) - avg(b)) || a.name.localeCompare(b.name)
+  );
+  qz.phase = 'final'; qz.ready = new Set(); qz.reveal = null;
+  room.state = 'over';
+  qz.final = {
+    wentET: qz.isET,
+    championId: sorted[0].id,
+    standings: sorted.map((p, i) => ({
+      rank: i + 1, id: p.id, name: p.name, color: p.color, score: p.score,
+      exact: p.stats.exact, valid: p.stats.valid, totalDist: p.stats.totalDist,
+      avgMiss: p.stats.valid ? p.stats.totalDist / p.stats.valid : null,
+      capPts: p.stats.capPts, runnerUps: p.stats.runnerUps
+    }))
+  };
+  broadcast(room, quizSnapshot(room));
+  log(`room ${room.code}: quiz full time — champion ${qz.final.standings[0].name} (${qz.final.standings[0].score} goals)`);
+}
+
+function handleQuizSubmit(ws, msg){
+  const room = requireRoom(ws); const player = requirePlayer(room, ws);
+  if (!room || !player || room.game !== 'quiz' || !room.quiz) return;
+  const qz = room.quiz;
+  if (qz.phase !== 'question' || !qz.round) return;
+  if (qz.round.guesses[player.id]) return;           // already locked in
+  let value = msg.value;
+  if (value === null || value === undefined || value === '') value = null;
+  else {
+    value = Number(value);
+    if (!Number.isFinite(value)) value = null;
+    else { value = Math.round(value); if (value < 0 || value > 99999) value = null; }
+  }
+  let captain = !!msg.captain;
+  if (value === null) captain = false;
+  if (captain && player.captainUsed) captain = false;
+  if (captain) player.captainUsed = true;
+  qz.round.guesses[player.id] = { value, captain };
+  if (!checkQuizProgress(room)) broadcast(room, quizSnapshot(room));
+}
+
+function handleQuizReady(ws){
+  const room = requireRoom(ws); const player = requirePlayer(room, ws);
+  if (!room || !player || room.game !== 'quiz' || !room.quiz) return;
+  const qz = room.quiz;
+  if (qz.phase !== 'reveal') return;
+  qz.ready.add(player.id);
+  if (!checkQuizProgress(room)) broadcast(room, quizSnapshot(room));
+}
+
+/* ---------------- WebSocket lifecycle ---------------- */
+wss.on('connection', (ws, req) => {
+  ws.isAlive = true;
+  ws.baseUrl = baseUrlFor(req);
+  ws.msgWindow = 0; ws.msgCount = 0;
+  ws.roomCode = null;
+  ws.playerId = null;
+
+  ws.on('pong', () => { ws.isAlive = true; });
+
+  ws.on('message', (data) => {
+    const sec = Math.floor(nowMs() / 1000);
+    if (ws.msgWindow !== sec){ ws.msgWindow = sec; ws.msgCount = 0; }
+    if (++ws.msgCount > MAX_MSGS_PER_SEC) return;
+    let msg;
+    try { msg = JSON.parse(data.toString()); } catch (e) { return; }
+    if (!msg || typeof msg.type !== 'string') return;
+    try {
+      switch (msg.type){
+        case 'create': handleCreate(ws, msg); break;
+        case 'join': handleJoin(ws, msg); break;
+        case 'resume': handleResume(ws, msg); break;
+        case 'hb': send(ws, { type: 'hb' }); break;
+        case 'leave': handleLeave(ws); break;
+        case 'setOptions': handleSetOptions(ws, msg); break;
+        case 'start': handleStart(ws); break;
+        case 'rematch': handleRematch(ws); break;
+        case 'mysteryPick': handleMysteryPick(ws, msg); break;
+        case 'mysteryAsk': handleMysteryAsk(ws, msg); break;
+        case 'mysteryEndTurn': handleMysteryEndTurn(ws); break;
+        case 'mysteryGuess': handleMysteryGuess(ws, msg); break;
+        case 'quizSubmit': handleQuizSubmit(ws, msg); break;
+        case 'quizReady': handleQuizReady(ws); break;
+        default: break;
+      }
+    } catch (e) {
+      console.error('Message handler error:', e);
+    }
+  });
+
+  ws.on('close', () => { dropCurrent(ws); });
+  ws.on('error', () => { /* close will follow */ });
+});
+
+const heartbeat = setInterval(() => {
+  wss.clients.forEach(ws => {
+    if (ws.isAlive === false){ try { ws.terminate(); } catch (e) {} return; }
+    ws.isAlive = false;
+    try { ws.ping(); } catch (e) {}
+  });
+}, 25000);
+heartbeat.unref();
+
+/* ---------------- Boot ---------------- */
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE'){
+    console.error(`\nPort ${PORT} is already in use. Start with another port, e.g.  set PORT=3001 && node server.js\n`);
+    process.exit(1);
+  }
+  console.error(err);
+  process.exit(1);
+});
+
+server.listen(PORT, '0.0.0.0', () => {
+  const lan = `http://${LAN_IP}:${PORT}`;
+  console.log('');
+  console.log('  ⚽  TOP BINS party server is running');
+  console.log('  ────────────────────────────────────────────────');
+  console.log(`  On this computer :  http://localhost:${PORT}`);
+  console.log(`  On phones (Wi-Fi):  ${lan}`);
+  console.log(`  ${QUESTIONS.length} quiz questions · ${MYSTERY.MYSTERY_PLAYERS.length} Mystery Star footballers · ${MYSTERY.MYSTERY_QUESTIONS.length} duel questions`);
+  console.log('  Phones must be on the same Wi-Fi / LAN as this computer.');
+  console.log('  Press Ctrl+C to stop.');
+  console.log('');
+});
+
+function shutdown(){
+  clearInterval(heartbeat);
+  rooms.forEach(room => clearTimer(room));
+  try { wss.close(); } catch (e) {}
+  try { server.close(() => process.exit(0)); } catch (e) { process.exit(0); }
+  setTimeout(() => process.exit(0), 600).unref();
+}
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

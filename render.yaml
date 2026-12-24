@@ -1,0 +1,14 @@
+# Render Blueprint: hosts the site and redeploys after every push to main whose tests pass.
+services:
+  - type: web
+    name: top-bins
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_VERSION
+        value: "24"

@@ -1,0 +1,1215 @@
+/* TOP BINS — online multiplayer client (WebSocket): lobby + QR, online Mystery Star, online Top Bins quiz. */
+(function(){
+'use strict';
+const I18N = window.TB_I18N;
+const { t, L, getLang } = I18N;
+const TB = window.TB;
+const M = window.TB_MYSTERY;
+const { $, $$, esc, toast, Sound, Confetti, initials, crestHTML, kitOf } = TB;
+const { MYSTERY_PLAYERS, MYSTERY_QUESTIONS, MYSTERY_CATS, POSITIONS, NATIONS } = M;
+
+const POS_LIST = ['all', 'GK', 'DF', 'MF', 'FW'];
+const CAT_LIST = ['all', 'pos', 'nat', 'honors', 'league', 'club', 'era'];
+
+function isAr(){ return getLang() === 'ar'; }
+function lang(){ return getLang() === 'ar' ? 'ar' : 'en'; }
+function pName(fpid){ const p = fpid ? M.findPlayer(fpid) : null; return p ? M.playerName(p, lang()) : ''; }
+function qTextOf(qid){ const q = M.findQuestion(qid); return q ? M.questionText(q, lang()) : ''; }
+function goalWord(n){ return isAr() ? (n === 1 ? 'هدف' : 'أهداف') : (n === 1 ? 'goal' : 'goals'); }
+function goalCount(n){ return isAr() ? n + ' هدف' : (n === 1 ? '1 goal' : n + ' goals'); }
+
+/* ============================================================
+   STATE
+   ============================================================ */
+function defaultMs(){
+  return {
+    players: [], phase: null, turnId: null, picked: [], order: [], pending: null,
+    sel: null, pos: 'all', query: '', pickSent: false, askSent: false, turnCat: 'all',
+    guessOpen: false, guessSel: null, guessPos: 'all', guessQuery: '', guessSent: false,
+    over: null, overKey: ''
+  };
+}
+function defaultQz(){
+  return {
+    players: [], phase: null, round: null, submitted: [], reveal: null, ready: [], final: null,
+    input: '', captainArmed: false, locked: false, lastSubmit: null, timeUpLocal: false,
+    roundKey: '', fxKey: '', finalFxKey: '', readyLocal: false, lastWhole: null,
+    endsAt: null, clock: 0, offset: 0
+  };
+}
+const net = {
+  ws: null, you: null, code: null, game: null, hostId: null, inRoom: false,
+  lobby: null, ms: defaultMs(), qz: defaultQz(), errorKey: null,
+  seat: null, reconn: null, resumed: false, resumedGuess: null, lastRx: 0
+};
+let tickTimer = null;
+
+/* Our seat {code, token}: sessionStorage brings this tab back by itself after a refresh or a lost
+   connection; the localStorage copy lets a closed tab get back in by typing the code again. */
+const SEAT_KEY = 'topbins_seat_v1';
+function readSeat(store){
+  try { const s = JSON.parse(store().getItem(SEAT_KEY)); return s && s.code && s.token ? s : null; } catch (e) { return null; }
+}
+const tabStore = () => window.sessionStorage, deviceStore = () => window.localStorage;
+function saveSeat(seat){
+  net.seat = seat;
+  [tabStore, deviceStore].forEach(st => { try { st().setItem(SEAT_KEY, JSON.stringify(seat)); } catch (e) {} });
+}
+function clearSeat(tabOnly){
+  net.seat = null;
+  (tabOnly ? [tabStore] : [tabStore, deviceStore]).forEach(st => { try { st().removeItem(SEAT_KEY); } catch (e) {} });
+}
+
+/* ============================================================
+   SOCKET
+   ============================================================ */
+function ensureSocket(){
+  return new Promise((resolve, reject) => {
+    if (net.ws && net.ws.readyState === 1) return resolve();
+    if (net.ws && net.ws.readyState === 0){
+      const ws0 = net.ws;
+      const to = setTimeout(() => reject(new Error('timeout')), 7000);
+      ws0.addEventListener('open', () => { clearTimeout(to); resolve(); }, { once: true });
+      ws0.addEventListener('error', () => { clearTimeout(to); reject(new Error('connect')); }, { once: true });
+      return;
+    }
+    let ws;
+    try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host); }
+    catch (e){ reject(e); return; }
+    net.ws = ws;
+    let settled = false;
+    const to = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      try { ws.close(); } catch (e) {}
+      reject(new Error('timeout'));
+    }, 7000);
+    ws.onopen = () => { if (settled) return; settled = true; clearTimeout(to); resolve(); };
+    ws.onerror = () => { if (settled) return; settled = true; clearTimeout(to); reject(new Error('connect')); };
+    ws.onmessage = (ev) => {
+      if (net.ws !== ws) return;
+      net.lastRx = Date.now();
+      let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m && typeof m.type === 'string') handleServer(m);
+    };
+    ws.onclose = () => {
+      if (!settled){ settled = true; clearTimeout(to); reject(new Error('connect')); }
+      if (net.ws === ws){ net.ws = null; onSocketClosed(); }
+    };
+  });
+}
+function sendMsg(obj){
+  if (!net.ws || net.ws.readyState !== 1) return false;
+  try { net.ws.send(JSON.stringify(obj)); return true; } catch (e) { return false; }
+}
+function onSocketClosed(){
+  stopTick();
+  if (net.reconn) scheduleReconnect();
+  else if (net.inRoom) startReconnect();
+}
+
+/* ---------------- Reconnecting ---------------- */
+const RECONNECT_FOR_MS = 90000;
+function showReconnecting(on){ const el = $('net-overlay'); if (el) el.hidden = !on; }
+function startReconnect(){
+  if (!net.seat){ giveUp('on.disconnected'); return; }
+  net.reconn = { since: Date.now(), tries: 0, timer: null };
+  showReconnecting(true);
+  tryReconnect();
+}
+function stopReconnect(){
+  if (net.reconn) clearTimeout(net.reconn.timer);
+  net.reconn = null;
+  showReconnecting(false);
+}
+function tryReconnect(){
+  const rc = net.reconn; if (!rc) return;
+  clearTimeout(rc.timer); rc.timer = null;
+  ensureSocket().then(() => {
+    if (net.reconn === rc && net.seat) sendMsg({ type: 'resume', code: net.seat.code, token: net.seat.token });
+  }).catch(() => { if (net.reconn === rc) scheduleReconnect(); });
+}
+function scheduleReconnect(){
+  const rc = net.reconn; if (!rc || rc.timer) return;
+  if (Date.now() - rc.since > RECONNECT_FOR_MS){ giveUp('on.disconnected'); return; }
+  rc.timer = setTimeout(tryReconnect, Math.min(5000, 500 * Math.pow(2, rc.tries++)));
+}
+function giveUp(key){
+  resetRoomState();
+  net.errorKey = key;
+  if (TB.screen() === 'screen-home'){ toast(t(key)); return; }
+  TB.show('screen-online');
+  showSetupPane();
+  showError(t(key));
+}
+/* A phone that slept or changed network can hold a dead socket that never reports closing. */
+function checkAlive(waitMs){
+  const ws = net.ws;
+  if (!net.inRoom || net.reconn || !ws) return;
+  const asked = Date.now();
+  sendMsg({ type: 'hb' });
+  setTimeout(() => {
+    if (net.ws !== ws || net.lastRx >= asked) return;
+    net.ws = null;
+    try { ws.close(); } catch (e) {}
+    onSocketClosed();
+  }, waitMs);
+}
+function onWake(){
+  if (document.visibilityState === 'hidden') return;
+  if (net.reconn){ net.reconn.since = Date.now(); net.reconn.tries = 0; tryReconnect(); }
+  else checkAlive(4000);
+}
+
+/* ============================================================
+   ENTER / LEAVE
+   ============================================================ */
+function resetRoomState(){
+  stopTick();
+  stopReconnect();
+  net.resumed = false; net.resumedGuess = null;
+  net.you = null; net.code = null; net.game = null; net.hostId = null; net.inRoom = false;
+  net.lobby = null; net.ms = defaultMs(); net.qz = defaultQz(); net.errorKey = null;
+  const root = $('og-root'); if (root) root.innerHTML = '';
+  const og = $('og-room-chip'); if (og) og.textContent = '';
+  const ogc = $('og-game-chip'); if (ogc) ogc.textContent = '';
+}
+function leaveRoom(silent){
+  if (net.inRoom && net.ws && net.ws.readyState === 1) sendMsg({ type: 'leave' });
+  clearSeat();
+  resetRoomState();
+  if (!silent) TB.show('screen-home');
+}
+function open(opts){
+  if (net.inRoom) leaveRoom(true);
+  resetRoomState();
+  TB.show('screen-online');
+  showSetupPane();
+  const nameIn = $('on-name'); if (nameIn) nameIn.value = TB.savedPlayerName();
+  const sel = $('on-game'); if (sel) sel.value = (opts && opts.game === 'quiz') ? 'quiz' : 'mystery';
+  const code = $('on-code'); if (code) code.value = '';
+}
+function joinFromHome(name, code){
+  if (net.inRoom) leaveRoom(true);
+  resetRoomState();
+  TB.show('screen-online');
+  showSetupPane();
+  const nameIn = $('on-name'); if (nameIn) nameIn.value = name;
+  const codeIn = $('on-code'); if (codeIn) codeIn.value = code;
+  doJoin(name, code);
+}
+
+function showSetupPane(){
+  $('online-setup').hidden = false;
+  $('online-lobby').hidden = true;
+  hideError();
+  const btn = $('btn-join-room'); if (btn) btn.textContent = t('on.joinBtn');
+  const cbtn = $('btn-create-room'); if (cbtn) cbtn.textContent = t('on.createBtn');
+}
+function showError(msg){
+  const el = $('on-error'); if (!el) return;
+  el.textContent = msg; el.hidden = false;
+}
+function hideError(){
+  const el = $('on-error'); if (el){ el.hidden = true; el.textContent = ''; }
+}
+
+function doCreate(){
+  const name = ($('on-name').value || '').trim().slice(0, 14);
+  const game = $('on-game').value === 'quiz' ? 'quiz' : 'mystery';
+  hideError();
+  if (!name){ showError(t('on.badName')); $('on-name').focus(); return; }
+  TB.savePlayerName(name);
+  const btn = $('btn-create-room'); btn.disabled = true; btn.textContent = t('on.connecting');
+  ensureSocket().then(() => {
+    if (!sendMsg({ type: 'create', game, name: name })) throw new Error('send');
+  }).catch(() => {
+    showError(t('on.errGeneric'));
+  }).finally(() => {
+    btn.disabled = false; btn.textContent = t('on.createBtn');
+  });
+}
+function doJoin(name, code){
+  hideError();
+  if (!name){ showError(t('on.badName')); const n = $('on-name'); if (n) n.focus(); return; }
+  if (!code){ showError(t('on.errRoomNotFound')); return; }
+  TB.savePlayerName(name);
+  const btn = $('btn-join-room'); btn.disabled = true; btn.textContent = t('on.connecting');
+  ensureSocket().then(() => {
+    const seat = readSeat(deviceStore);
+    if (!sendMsg({ type: 'join', code: code, name: name, token: seat && seat.code === code ? seat.token : undefined })) throw new Error('send');
+  }).catch(() => {
+    showError(t('on.errGeneric'));
+  }).finally(() => {
+    btn.disabled = false; btn.textContent = t('on.joinBtn');
+  });
+}
+
+/* ============================================================
+   SERVER MESSAGES
+   ============================================================ */
+function handleServer(m){
+  switch (m.type){
+    case 'joined':
+      net.you = m.you; net.code = m.code; net.game = m.game; net.hostId = m.hostId; net.inRoom = true;
+      stopReconnect();
+      saveSeat({ code: m.code, token: m.token });
+      net.resumed = !!m.resumed; net.resumedGuess = m.guess || null;
+      break;
+    case 'lobby': handleLobby(m); break;
+    case 'error': handleServerError(m); break;
+    case 'mysteryState': handleMysteryState(m); break;
+    case 'mysteryOver': handleMysteryOver(m); break;
+    case 'quizState': handleQuizState(m); break;
+    default: break;
+  }
+}
+function handleServerError(m){
+  if (m.code === 'SEAT_GONE'){ clearSeat(); giveUp('on.seatGone'); return; }
+  if (m.code === 'REPLACED'){ clearSeat(true); giveUp('on.replaced'); return; }
+  const map = { ROOM_NOT_FOUND: 'on.errRoomNotFound', ROOM_FULL: 'on.errRoomFull', ROOM_STARTED: 'on.errStarted' };
+  const key = map[m.code] || 'on.errGeneric';
+  net.errorKey = key;
+  const cb = $('btn-create-room'), jb = $('btn-join-room');
+  if (cb) cb.disabled = false;
+  if (jb) jb.disabled = false;
+  if (TB.screen() === 'screen-online') showError(t(key));
+  else toast(t(key));
+}
+
+/* Tell people when somebody drops or comes back. */
+function notePresence(before, after){
+  (after || []).forEach(p => {
+    const old = (before || []).find(x => x.id === p.id);
+    if (!old || p.id === net.you || old.connected === p.connected) return;
+    toast(t(p.connected ? 'on.playerBack' : 'on.playerAway', { name: p.name }));
+  });
+}
+
+function handleLobby(m){
+  stopTick();
+  net.inRoom = true;
+  net.lobby = m; net.game = m.game; net.code = m.code; net.hostId = m.hostId;
+  net.ms = defaultMs(); net.qz = defaultQz();
+  if (TB.screen() !== 'screen-online') TB.show('screen-online');
+  showLobby();
+}
+
+/* ============================================================
+   LOBBY RENDER
+   ============================================================ */
+function optionsEditorHTML(opts){
+  const roundBtns = [[5, 'quiz.quick'], [7, 'quiz.classic'], [10, 'quiz.marathon']].map(([n, k]) =>
+    `<button type="button" data-lrounds="${n}" class="${opts.rounds === n ? 'active' : ''}"><span>${esc(t(k))}</span><small>${esc(t(k + 'Sub'))}</small></button>`).join('');
+  const clockBtns = [[20, 'quiz.clockOn'], [45, 'quiz.clockRelaxed'], [0, 'quiz.clockOff']].map(([n, k]) =>
+    `<button type="button" data-lclock="${n}" class="${opts.clock === n ? 'active' : ''}"><span>${esc(t(k))}</span><small>${esc(t(k + 'Sub'))}</small></button>`).join('');
+  return `<h3 class="panel-title">${esc(t('on.settings'))}</h3>
+    <h4 class="lobby-sub">${esc(t('quiz.matchLength'))}</h4>
+    <div class="seg" role="group">${roundBtns}</div>
+    <h4 class="lobby-sub">${esc(t('quiz.clock'))}</h4>
+    <div class="seg" role="group">${clockBtns}</div>`;
+}
+function showLobby(){
+  const lb = net.lobby; if (!lb) return;
+  $('online-setup').hidden = true;
+  $('online-lobby').hidden = false;
+  const host = net.you === lb.hostId;
+  $('lobby-code').textContent = lb.code;
+  $('lobby-game').textContent = lb.game === 'mystery' ? t('on.gameMystery') : t('on.gameQuiz');
+  const qr = $('lobby-qr');
+  if (host && lb.qr){ qr.src = lb.qr; qr.hidden = false; } else { qr.hidden = true; qr.removeAttribute('src'); }
+  $('lobby-scan').hidden = !host;
+  $('lobby-scan').textContent = t(lb.game === 'mystery' ? 'on.shareHintDuel' : 'on.shareHintQuiz');
+  $('lobby-url').textContent = lb.joinUrl || '';
+  $('btn-copy-link').textContent = t('on.copyLink');
+
+  const players = lb.players || [];
+  $('lobby-count').textContent = String(players.length);
+  $('lobby-players').innerHTML = players.map(p => {
+    const k = kitOf({ color: p.color });
+    return `<div class="lobby-player${p.connected ? '' : ' away'}">
+      <span class="crest" style="--c:${k.c};--ci:${k.ci}">${esc(initials(p.name))}</span>
+      <span class="lp-name">${esc(p.name)}</span>
+      ${p.connected ? '' : `<span class="lp-badge">${esc(t('on.away'))}</span>`}
+      ${p.id === lb.hostId ? `<span class="lp-badge">${esc(t('on.host'))}</span>` : ''}
+      ${p.id === net.you ? `<span class="lp-badge you">${esc(t('on.you'))}</span>` : ''}
+    </div>`;
+  }).join('');
+
+  const optBox = $('lobby-options');
+  if (lb.game === 'quiz'){
+    if (host) optBox.innerHTML = optionsEditorHTML(lb.options);
+    else {
+      const clockTxt = lb.options.clock > 0 ? t('on.seconds', { n: lb.options.clock }) : t('on.noClock');
+      optBox.innerHTML = `<p class="lobby-options-note">${esc(t('on.optionsSummary', { rounds: lb.options.rounds, clock: clockTxt }))}</p>`;
+    }
+  } else optBox.innerHTML = '';
+
+  const startBtn = $('btn-lobby-start'), wait = $('lobby-wait');
+  const min = lb.game === 'mystery' ? 2 : 2;
+  if (host){
+    startBtn.hidden = false; wait.hidden = true;
+    startBtn.disabled = players.filter(p => p.connected).length < min;
+    startBtn.textContent = lb.game === 'mystery' ? t('on.startDuel') : t('on.startQuiz');
+  } else {
+    startBtn.hidden = true; wait.hidden = false; wait.textContent = t('on.waitingHost');
+  }
+  $('btn-lobby-leave').textContent = t('on.leave');
+  $('lobby-code').setAttribute('aria-label', t('on.roomCode') + ' ' + lb.code);
+}
+
+function onLobbyOptionsClick(e){
+  const el = e.target.closest('button'); if (!el || !net.lobby) return;
+  const cur = net.lobby.options;
+  if (el.dataset.lrounds != null){
+    Sound.pop();
+    sendMsg({ type: 'setOptions', options: { rounds: Number(el.dataset.lrounds), clock: cur.clock } });
+  } else if (el.dataset.lclock != null){
+    Sound.pop();
+    sendMsg({ type: 'setOptions', options: { rounds: cur.rounds, clock: Number(el.dataset.lclock) } });
+  }
+}
+
+/* ============================================================
+   GAME SCREEN SHELL
+   ============================================================ */
+function showGameScreen(){
+  TB.show('screen-online-game');
+  $('og-room-chip').textContent = t('on.roomChip', { code: net.code || '----' });
+  $('og-game-chip').textContent = net.game === 'mystery' ? t('home.msTitle') : t('home.tbTitle');
+  const lv = $('btn-og-leave'); if (lv) lv.setAttribute('aria-label', t('on.leave'));
+  renderGame();
+}
+
+function renderGame(){
+  const root = $('og-root'); if (!root) return;
+  const prevRoster = root.querySelector('.ms-roster');
+  const rosterScroll = prevRoster ? prevRoster.scrollTop : 0;
+  let html = '';
+  if (net.game === 'mystery'){
+    const opp = msOpp();
+    html = (opp.connected === false && !net.ms.over ? `<p class="away-note" role="status">${esc(t('on.waitingBack', { name: opp.name }))}</p>` : '') + mysteryViewHTML();
+  }
+  else if (net.game === 'quiz') html = quizViewHTML();
+  root.innerHTML = html;
+  const nextRoster = root.querySelector('.ms-roster');
+  if (nextRoster && rosterScroll) nextRoster.scrollTop = rosterScroll;
+  if (net.game === 'quiz'){
+    const s = net.qz;
+    if (s.phase === 'reveal' && s.reveal && s.round){
+      const gl = $('oq-goalline');
+      if (gl) TB.renderGoalLine(gl, s.reveal.answer, goalLineEntries());
+    } else if (s.phase === 'question' && s.round && s.round.clock > 0){
+      tick();
+    }
+  }
+}
+
+/* ============================================================
+   ONLINE MYSTERY STAR
+   ============================================================ */
+function msPlayers(){ return net.ms.players || []; }
+function msMe(){ return msPlayers().find(p => p.id === net.you) || { id: net.you, name: '', color: 0 }; }
+function msOpp(){ return msPlayers().find(p => p.id !== net.you) || { id: null, name: '…', color: 1 }; }
+function msName(id){ const p = msPlayers().find(x => x.id === id); return p ? p.name : ''; }
+
+function handleMysteryState(m){
+  stopTick();
+  const ms = net.ms;
+  const ev = m.event || {};
+  notePresence(ms.players, m.players);
+  ms.players = m.players || [];
+  ms.phase = m.phase; ms.turnId = m.turnId; ms.picked = m.picked || [];
+  ms.order = m.order || []; ms.pending = m.pending || null; ms.over = null;
+  ms.pickSent = false; ms.askSent = false; ms.guessSent = false;
+  net.hostId = m.hostId; net.game = 'mystery'; net.code = m.code; net.inRoom = true;
+
+  if (ev.kind){
+    ms.guessOpen = false; ms.guessSel = null;
+    if (ev.kind === 'start' || ev.kind === 'duelStart' || ev.kind === 'endTurn'){ ms.sel = null; }
+    if (ev.kind === 'start' || ev.kind === 'duelStart'){ ms.pos = 'all'; ms.query = ''; ms.turnCat = 'all'; }
+  }
+  // sounds / toasts
+  if (ev.kind === 'pick'){
+    if (ev.by === net.you) Sound.lock(); else Sound.pop();
+  } else if (ev.kind === 'duelStart'){
+    Sound.whistle('double');
+    toast(t('om.duelBegin', { name: msName(ev.first) }));
+  } else if (ev.kind === 'ask'){
+    if (ev.by === net.you) Sound.pop(); else Sound.key();
+  } else if (ev.kind === 'endTurn'){
+    if (ev.by !== net.you) Sound.tick();
+  }
+  showGameScreen();
+}
+
+function handleMysteryOver(m){
+  stopTick();
+  const ms = net.ms;
+  ms.players = m.players || [];
+  ms.order = m.order || [];
+  ms.over = m; ms.phase = 'over'; ms.pending = null; ms.guessOpen = false; ms.guessSent = false;
+  net.hostId = m.hostId; net.game = 'mystery'; net.code = m.code; net.inRoom = true;
+  showGameScreen();
+  const key = [m.winnerId, m.loserId, m.reason, m.guessId, ms.order.length].join(':');
+  if (ms.overKey !== key){
+    ms.overKey = key;
+    setTimeout(() => {
+      if (TB.screen() !== 'screen-online-game' || !net.ms.over) return;
+      if (m.winnerId === net.you){
+        Sound.win();
+        Confetti.burst({ count: 110, x: 0.5, y: 0.34, power: 13, life: 2.5 });
+        setTimeout(() => { if (TB.screen() === 'screen-online-game') Confetti.burst({ count: 55, x: 0.08, y: 0.5, dir: -Math.PI / 3.1, cone: 0.9, power: 14, life: 2.2 }); }, 240);
+      } else Sound.ooh();
+    }, 180);
+  }
+}
+
+function posPillsHTML(which){
+  const ms = net.ms;
+  const cur = which === 'guess' ? ms.guessPos : ms.pos;
+  return POS_LIST.map(pos => `<button type="button" class="pill${cur === pos ? ' active' : ''}" data-act="mpos" data-which="${which}" data-pos="${pos}">${esc(pos === 'all' ? t('ms.posAll') : (isAr() ? POSITIONS[pos].shortAr : POSITIONS[pos].shortEn))}</button>`).join('');
+}
+function mysteryRosterHTML(guess){
+  const ms = net.ms;
+  const pos = guess ? ms.guessPos : ms.pos;
+  const rawQ = (guess ? ms.guessQuery : ms.query) || '';
+  const sel = guess ? ms.guessSel : ms.sel;
+  const q = rawQ.trim().toLowerCase();
+  const list = MYSTERY_PLAYERS.filter(p => (pos === 'all' || p.pos === pos) && (!q || p.name.en.toLowerCase().includes(q) || p.name.ar.includes(q) || p.id.includes(q)));
+  if (!list.length) return `<p class="ms-empty">${esc(t('ms.noResults'))}</p>`;
+  return list.map(p => {
+    const nat = NATIONS[p.nat];
+    const posTxt = isAr() ? POSITIONS[p.pos].shortAr : POSITIONS[p.pos].shortEn;
+    return `<button type="button" class="ms-pick${sel === p.id ? ' sel' : ''}" data-act="mpick" data-pid="${p.id}">
+      <span class="mp-flag" aria-hidden="true">${nat ? nat.flag : ''}</span>
+      <span class="mp-main">
+        <span class="mp-name">${esc(M.playerName(p, lang()))}</span>
+        <span class="mp-pos">${esc(posTxt)} · ${esc(isAr() && nat ? nat.ar : (nat ? nat.en : p.nat))}</span>
+      </span>
+      <span class="mp-num">#${p.num}</span>
+    </button>`;
+  }).join('');
+}
+function updateMysteryList(){
+  const ms = net.ms;
+  const roster = $('om-roster'); if (!roster) return;
+  const guess = ms.guessOpen && ms.phase !== 'pick';
+  roster.innerHTML = mysteryRosterHTML(guess);
+  const btn = $('btn-om-confirm'); if (!btn) return;
+  if (guess){
+    const sel = ms.guessSel ? M.findPlayer(ms.guessSel) : null;
+    btn.disabled = !sel || !!ms.guessSent;
+    btn.textContent = ms.guessSent ? t('om.guessWait') : (sel ? t('om.guessConfirm', { name: pName(sel.id) }) : t('om.guessNeedPick'));
+  } else {
+    const sel = ms.sel ? M.findPlayer(ms.sel) : null;
+    btn.disabled = !sel || !!ms.pickSent;
+    btn.textContent = sel ? t('ms.pickConfirm', { name: pName(sel.id) }) : t('ms.pickHint');
+  }
+}
+function mysteryViewHTML(){
+  const ms = net.ms;
+  if (ms.over) return mysteryOverViewHTML();
+  if (ms.phase === 'pick') return mysteryPickViewHTML();
+  if (ms.phase === 'turn' || ms.phase === 'answer') return mysteryTurnViewHTML();
+  return `<div class="panel wait-panel"><div class="wait-ico" aria-hidden="true">⏳</div><p class="wait-note">${esc(t('g.waiting'))}</p></div>`;
+}
+
+function mysteryPickViewHTML(){
+  const ms = net.ms, me = msMe(), opp = msOpp();
+  const picked = ms.picked.indexOf(net.you) !== -1 || ms.pickSent;
+  if (picked){
+    return `<div class="panel wait-panel">
+      <div class="wait-ico" aria-hidden="true">🔒</div>
+      <h2 class="wait-title">${esc(t('om.pickWaiting', { name: opp.name }))}</h2>
+      <p class="wait-note">${esc(t('om.pickNote', { other: opp.name }))}</p>
+    </div>`;
+  }
+  const sel = ms.sel ? M.findPlayer(ms.sel) : null;
+  return `<div class="ms-pick-head">
+      <p class="kicker">${esc(t('ms.secretPick'))}</p>
+      <h2 class="ms-title">${esc(t('om.pickTitle', { name: me.name }))}</h2>
+      <p class="ms-note">${esc(t('om.pickNote', { other: opp.name }))}</p>
+    </div>
+    <div class="panel ms-pick-panel">
+      <div class="ms-tools">
+        <input id="om-search" data-ms-search="pick" type="search" value="${esc(ms.query)}" placeholder="${esc(t('ms.searchPlayer'))}" autocomplete="off" spellcheck="false" aria-label="${esc(t('ms.searchPlayer'))}">
+        <div class="pill-row">${posPillsHTML('pick')}</div>
+      </div>
+      <div class="ms-roster" id="om-roster">${mysteryRosterHTML(false)}</div>
+    </div>
+    <div class="ms-sticky">
+      <button class="btn btn-primary btn-xl" id="btn-om-confirm" data-act="mpick-confirm" ${(sel && !ms.pickSent) ? '' : 'disabled'}>${esc(sel ? t('ms.pickConfirm', { name: pName(sel.id) }) : t('ms.pickHint'))}</button>
+    </div>`;
+}
+
+function orderHTML(){
+  const ms = net.ms;
+  if (!ms.order.length) return `<p class="ms-notes-empty">${esc(t('om.noQuestions'))}</p>`;
+  return ms.order.map(item => `
+    <div class="note-row">
+      <span class="note-ans ${item.yes ? 'yes' : 'no'}">${esc(item.yes ? t('ms.answerYes') : t('ms.answerNo'))}</span>
+      <span class="note-main">
+        <span class="note-q">${esc(qTextOf(item.qid))}</span>
+        <span class="note-meta">${esc(item.by === net.you ? t('om.youAsked') : msName(item.by))}</span>
+      </span>
+    </div>`).join('');
+}
+function catPillsHTML(){
+  const cat = net.ms.turnCat || 'all';
+  return CAT_LIST.map(c => `<button type="button" class="pill${cat === c ? ' active' : ''}" data-act="mcat" data-cat="${c}">${esc(c === 'all' ? t('ms.posAll') : MYSTERY_CATS[c][lang()])}</button>`).join('');
+}
+function askOptionsHTML(usedMap){
+  const cat = net.ms.turnCat || 'all';
+  const qs = MYSTERY_QUESTIONS.filter(q => cat === 'all' || q.cat === cat);
+  return qs.map(q => {
+    const u = usedMap[q.id];
+    return `<button type="button" class="qopt${u ? ' used' : ''}" data-act="mask" data-qid="${q.id}" ${u ? 'disabled' : ''}>
+      <span>${esc(qTextOf(q.id))}</span>
+      ${u ? `<span class="qopt-ans ${u.yes ? 'yes' : 'no'}">${esc(u.yes ? t('ms.answerYes') : t('ms.answerNo'))}</span>` : `<span class="mp-num" aria-hidden="true">${esc(MYSTERY_CATS[q.cat][lang()])}</span>`}
+    </button>`;
+  }).join('');
+}
+
+function mysteryTurnViewHTML(){
+  const ms = net.ms, you = net.you, me = msMe(), opp = msOpp();
+  const yourTurn = ms.turnId === you;
+  const pending = ms.pending;
+  const usedMap = {};
+  ms.order.forEach(it => { usedMap[it.qid] = it; });
+  const showBanner = yourTurn || !!pending;
+  const banner = showBanner
+    ? `<div class="turn-banner${yourTurn ? '' : ' opp'}"><span class="turn-dot" aria-hidden="true"></span><span>${yourTurn ? esc(t('om.yourTurn')) + ' — ' + esc(t('om.yourTurnSub')) : esc(t('om.theirTurn', { name: opp.name })) + ' — ' + esc(t('om.theirTurnSub', { name: opp.name }))}</span></div>`
+    : '';
+  let body = '';
+
+  if (yourTurn && ms.guessOpen){
+    const sel = ms.guessSel ? M.findPlayer(ms.guessSel) : null;
+    body = `<div class="ms-pick-head">
+        <p class="kicker">${esc(t('ms.guessKicker'))}</p>
+        <h2 class="ms-title">${esc(t('om.guessTitle', { name: opp.name }))}</h2>
+        <p class="ms-warn">${esc(t('om.guessWarn'))}</p>
+      </div>
+      <div class="panel ms-pick-panel">
+        <div class="ms-tools">
+          <input id="om-search" data-ms-search="guess" type="search" value="${esc(ms.guessQuery)}" placeholder="${esc(t('ms.searchPlayer'))}" autocomplete="off" spellcheck="false" aria-label="${esc(t('ms.searchPlayer'))}">
+          <div class="pill-row">${posPillsHTML('guess')}</div>
+        </div>
+        <div class="ms-roster" id="om-roster">${mysteryRosterHTML(true)}</div>
+      </div>
+      <div class="ms-sticky ms-sticky-pair">
+        <button class="btn btn-ghost" data-act="mguess-back" ${ms.guessSent ? 'disabled' : ''}>${esc(t('om.guessBack'))}</button>
+        <button class="btn btn-gold" id="btn-om-confirm" data-act="mguess-confirm" ${(sel && !ms.guessSent) ? '' : 'disabled'}>${esc(ms.guessSent ? t('om.guessWait') : (sel ? t('om.guessConfirm', { name: pName(sel.id) }) : t('om.guessNeedPick')))}</button>
+      </div>`;
+  } else if (yourTurn && pending){
+    const u = usedMap[pending] || { yes: false };
+    body = `<div class="panel ms-answer-panel">
+        <p class="kicker">${esc(t('ms.answerTitle'))}</p>
+        <p class="ms-answer-q">${esc(qTextOf(pending))}</p>
+        <div class="ms-answer-badge ${u.yes ? 'yes' : 'no'}">${esc(u.yes ? t('ms.answerYes') : t('ms.answerNo'))}</div>
+        <p class="ms-note">${esc(t('om.answerAbout', { name: opp.name }))}</p>
+        <p class="ms-note">${esc(t('om.afterAskYou'))}</p>
+        <div class="ms-answer-actions">
+          <button class="btn btn-gold" data-act="mguess-open">${esc(t('om.makeGuess'))}</button>
+          <button class="btn btn-ghost" data-act="mend-turn">${esc(t('om.endTurn'))}</button>
+        </div>
+      </div>`;
+  } else if (yourTurn){
+    body = `<div class="panel ms-ask-panel">
+        <div class="ms-ask-head">
+          <h3 class="panel-title">${esc(t('om.askTitle'))}</h3>
+          <p class="ms-ask-sub">${esc(t('om.askSub', { name: opp.name }))}</p>
+        </div>
+        <div class="pill-row">${catPillsHTML()}</div>
+        <div class="ms-qgrid">${askOptionsHTML(usedMap)}</div>
+      </div>
+      <button class="btn btn-ghost btn-guess-early" data-act="mguess-open">${esc(t('om.makeGuess'))}</button>`;
+  } else if (pending){
+    const u = usedMap[pending] || { yes: false };
+    body = `<div class="panel ms-answer-panel">
+        <p class="kicker">${esc(t('ms.answerTitle'))}</p>
+        <p class="ms-answer-q">${esc(qTextOf(pending))}</p>
+        <div class="ms-answer-badge ${u.yes ? 'yes' : 'no'}">${esc(u.yes ? t('ms.answerYes') : t('ms.answerNo'))}</div>
+        <p class="ms-note">${esc(t('om.answerAbout', { name: me.name }))}</p>
+        <div class="wait-panel" style="padding:8px 0 0;gap:8px">
+          <div class="wait-ico" aria-hidden="true">⏳</div>
+          <p class="wait-note">${esc(t('om.waitingGuess', { name: opp.name }))}</p>
+        </div>
+      </div>`;
+  } else {
+    body = `<div class="panel wait-panel">
+        <div class="wait-ico" aria-hidden="true">⏳</div>
+        <h2 class="wait-title">${esc(t('om.theirTurn', { name: opp.name }))}</h2>
+        <p class="wait-note">${esc(t('om.theirTurnSub', { name: opp.name }))}</p>
+      </div>`;
+  }
+
+  const includeNotes = ms.order.length > 0 && !(yourTurn && ms.guessOpen);
+  const notes = includeNotes
+    ? `<div class="panel ms-notes">
+        <h3 class="panel-title"><span>${esc(t('om.askedTitle'))}</span> <span class="count-pill">${ms.order.length}</span></h3>
+        <div class="ms-notes-list">${orderHTML()}</div>
+      </div>`
+    : '';
+  return banner + notes + body;
+}
+
+function mysteryOverViewHTML(){
+  const ms = net.ms, o = ms.over, you = net.you;
+  const players = ms.players || [];
+  const winner = players.find(p => p.id === o.winnerId) || { id: o.winnerId, name: '?', color: 0 };
+  const loser = players.find(p => p.id === o.loserId) || { id: o.loserId, name: '?', color: 1 };
+  const iWon = o.winnerId === you;
+  const secrets = o.secrets || {};
+  let reason;
+  if (o.reason === 'left') reason = t('om.overLeft', { winner: winner.name, loser: loser.name });
+  else if (o.reason === 'correct') reason = t('om.overCorrect', { winner: winner.name, star: pName(secrets[loser.id]) });
+  else reason = t('om.overWrong', { loser: loser.name, guess: pName(o.guessId), secret: pName(secrets[winner.id]) });
+
+  const stars = players.map(p => {
+    const fpid = secrets[p.id];
+    const fp = fpid ? M.findPlayer(fpid) : null;
+    const nat = fp ? NATIONS[fp.nat] : null;
+    const owner = p.name + (p.id === you ? ' (' + t('g.you') + ')' : '');
+    const info = fp && nat ? (isAr() ? POSITIONS[fp.pos].ar + ' · ' + nat.ar : POSITIONS[fp.pos].en + ' · ' + nat.en) : '';
+    return `<div class="ms-secret-card${p.id === o.winnerId ? ' win' : ''}">
+      <span class="msc-label">${esc(t('om.secretOf') + ' · ' + owner)}</span>
+      <span class="msc-flag" aria-hidden="true">${nat ? nat.flag : '❓'}</span>
+      <span class="msc-name">${esc(fp ? pName(fp.id) : '—')}</span>
+      <span class="msc-sub">${esc(info)}</span>
+    </div>`;
+  }).join('');
+
+  const host = net.you === net.hostId;
+  return `<div class="final-hero">
+      <p class="kicker">${esc(t('home.msTitle'))}</p>
+      <div class="trophy" aria-hidden="true">🏆</div>
+      ${crestHTML(winner, 'crest-xl')}
+      <h1 class="final-name">${esc(iWon ? t('om.overYouWin') : t('om.overWin', { name: winner.name }))}</h1>
+      <p class="final-quip">${esc(reason)}</p>
+    </div>
+    <div class="ms-reveal-stars">${stars}</div>
+    <div class="panel">
+      <h3 class="panel-title">${esc(t('om.notes'))} <span class="count-pill">${ms.order.length}</span></h3>
+      <div class="ms-notes-list">${orderHTML()}</div>
+    </div>
+    <div class="og-continue">
+      ${host ? `<button class="btn btn-primary btn-xl" data-act="rematch">${esc(t('on.rematch'))}</button>` : `<p class="lobby-wait">${esc(t('on.rematchWaiting'))}</p>`}
+    </div>`;
+}
+
+/* ============================================================
+   ONLINE TOP BINS QUIZ
+   ============================================================ */
+function ensureTick(){
+  if (tickTimer) return;
+  tickTimer = setInterval(tick, 100);
+}
+function stopTick(){
+  if (tickTimer){ clearInterval(tickTimer); tickTimer = null; }
+}
+function handleQuizState(m){
+  const s = net.qz;
+  net.hostId = m.hostId; net.game = 'quiz'; net.code = m.code; net.inRoom = true;
+  notePresence(s.players, m.players);
+  s.players = m.players || []; s.phase = m.phase;
+  const resumed = net.resumed; net.resumed = false;
+  if (resumed) s.readyLocal = false;
+  if (m.phase === 'question'){
+    const r = m.round;
+    const key = r.isET ? ('et' + r.etCount) : ('r' + r.no);
+    if (s.roundKey !== key){
+      s.roundKey = key; s.input = ''; s.captainArmed = false; s.locked = false; s.lastSubmit = null;
+      s.timeUpLocal = false; s.lastWhole = null; s.fxKey = ''; s.readyLocal = false;
+    }
+    s.round = r; s.submitted = m.submitted || []; s.reveal = null; s.ready = []; s.final = null;
+    if (resumed){                                     // trust the server about whether our guess arrived
+      s.locked = s.submitted.indexOf(net.you) !== -1;
+      s.lastSubmit = s.locked ? net.resumedGuess : null;
+      s.timeUpLocal = false;
+    }
+    s.endsAt = r.endsAt; s.clock = r.clock; s.offset = (m.now || Date.now()) - Date.now();
+    if (r.clock > 0) ensureTick(); else stopTick();
+  } else if (m.phase === 'reveal'){
+    stopTick();
+    s.round = m.round; s.reveal = m.reveal; s.ready = m.ready || []; s.submitted = m.submitted || []; s.final = null;
+    const key = s.roundKey + ':' + (m.round.isET ? 'et' + m.round.etCount : 'r' + m.round.no) + ':' + m.reveal.answer;
+    if (s.fxKey !== key){ s.fxKey = key; queueRevealFx(key); }
+  } else if (m.phase === 'final'){
+    stopTick();
+    s.round = null; s.reveal = null; s.final = m.final; s.phase = 'final';
+    const fkey = 'final:' + m.final.championId + ':' + m.final.standings.map(x => x.score).join(',');
+    if (s.finalFxKey !== fkey){ s.finalFxKey = fkey; queueFinalFx(fkey); }
+  }
+  showGameScreen();
+}
+
+function queueRevealFx(key){
+  Sound.riser();
+  setTimeout(() => {
+    if (TB.screen() !== 'screen-online-game' || net.game !== 'quiz' || net.qz.phase !== 'reveal' || net.qz.fxKey !== key) return;
+    const rv = net.qz.reveal;
+    const mine = (rv.results || []).find(r => r.id === net.you) || {};
+    const anyWin = (rv.results || []).some(r => r.win);
+    const anyTop = (rv.results || []).some(r => r.top);
+    if (anyWin){
+      Sound.goal(anyTop || mine.top);
+      if (mine.top) Confetti.burst({ count: 120, y: 0.32, power: 13, life: 2.2 });
+      else if (mine.win) Confetti.burst({ count: 55, y: 0.42, power: 9.5, life: 1.4 });
+    } else Sound.ooh();
+  }, 560);
+}
+function queueFinalFx(key){
+  setTimeout(() => {
+    if (TB.screen() !== 'screen-online-game' || net.game !== 'quiz' || net.qz.phase !== 'final' || net.qz.finalFxKey !== key) return;
+    Sound.win();
+    Confetti.burst({ count: 130, x: 0.5, y: 0.36, power: 14, life: 2.7 });
+    setTimeout(() => { if (TB.screen() === 'screen-online-game') Confetti.burst({ count: 70, x: 0.06, y: 0.5, dir: -Math.PI / 3.1, cone: 0.9, power: 15, life: 2.4 }); }, 280);
+    setTimeout(() => { if (TB.screen() === 'screen-online-game') Confetti.burst({ count: 70, x: 0.94, y: 0.5, dir: -Math.PI + Math.PI / 3.1, cone: 0.9, power: 15, life: 2.4 }); }, 450);
+  }, 200);
+}
+
+function captainUsedByMe(){
+  const s = net.qz; const me = (s.players || []).find(p => p.id === net.you);
+  return !!(me && me.captainUsed);
+}
+function tick(){
+  const s = net.qz;
+  if (TB.screen() !== 'screen-online-game' || net.game !== 'quiz' || s.phase !== 'question' || !s.round || !s.round.endsAt) return;
+  const left = Math.max(0, (s.round.endsAt - (Date.now() + s.offset)) / 1000);
+  const fill = document.getElementById('oq-clock-fill');
+  const num = document.getElementById('oq-clock-num');
+  const wrap = document.getElementById('oq-clock');
+  if (fill) fill.style.width = (left / s.clock * 100).toFixed(2) + '%';
+  const whole = Math.ceil(left);
+  if (num && whole !== s.lastWhole){
+    s.lastWhole = whole;
+    num.textContent = whole + 's';
+    if (whole <= 5 && whole > 0 && !s.locked) Sound.tick();
+  }
+  if (wrap) wrap.classList.toggle('low', left <= Math.min(6, s.clock * 0.3));
+  if (left <= 0 && !s.timeUpLocal){
+    s.timeUpLocal = true;
+    Sound.timeUp();
+    if (!s.locked && s.phase === 'question'){
+      s.locked = true;
+      const value = s.input === '' ? null : parseInt(s.input, 10);
+      const captain = s.captainArmed && value !== null && !captainUsedByMe();
+      s.lastSubmit = { value, captain };
+      s.captainArmed = false;
+      sendMsg({ type: 'quizSubmit', value, captain });
+      renderGame();
+    }
+  }
+}
+function quizKey(key){
+  const s = net.qz;
+  if (s.phase !== 'question' || s.locked || s.timeUpLocal) return;
+  if (key === 'back') s.input = s.input.slice(0, -1);
+  else if (key === 'clear') s.input = '';
+  else if (/^[0-9]$/.test(key)){
+    if (s.input.length >= 5) return;
+    if (s.input === '0') s.input = '';
+    s.input += key;
+  } else return;
+  Sound.key();
+  renderGame();
+}
+function quizLockIn(){
+  const s = net.qz;
+  if (s.phase !== 'question' || s.locked || s.timeUpLocal) return;
+  s.locked = true;
+  const value = s.input === '' ? null : parseInt(s.input, 10);
+  const captain = s.captainArmed && value !== null && !captainUsedByMe();
+  s.lastSubmit = { value, captain };
+  s.captainArmed = false;
+  Sound.lock();
+  sendMsg({ type: 'quizSubmit', value, captain });
+  renderGame();
+}
+
+function quizViewHTML(){
+  const s = net.qz;
+  if (s.phase === 'question' && s.round) return quizQuestionHTML();
+  if (s.phase === 'reveal' && s.reveal && s.round) return quizRevealHTML();
+  if (s.phase === 'final' && s.final) return quizFinalHTML();
+  return `<div class="panel wait-panel"><div class="wait-ico" aria-hidden="true">⏳</div><p class="wait-note">${esc(t('oq.waitingStart'))}</p></div>`;
+}
+
+function quizQuestionHTML(){
+  const s = net.qz, you = net.you, r = s.round;
+  const cat = (window.CATEGORIES && CATEGORIES[r.q.cat]) || { emoji: '⚽', name: { en: r.q.cat, ar: r.q.cat } };
+  const qTxt = isAr() ? r.q.qAr : r.q.qEn;
+  const unit = isAr() ? r.q.unitAr : r.q.unitEn;
+  const roundLabel = r.isET ? t('oq.et') : t('oq.roundOf', { n: r.no, total: r.total });
+  const chips = `<div class="chip-row"><span class="chip chip-main">${esc(roundLabel)}</span><span class="chip chip-cat">${esc(cat.emoji + ' ' + L(cat.name))}</span>${r.double ? `<span class="chip chip-hot">${esc(t('oq.derby'))}</span>` : ''}</div>`;
+  const me = (s.players || []).find(p => p.id === you) || { id: you, name: '', color: 0, captainUsed: false };
+  const submitted = s.locked || s.submitted.indexOf(you) !== -1;
+  const connected = (s.players || []).filter(p => p.connected);
+
+  if (submitted){
+    const done = (id) => s.submitted.indexOf(id) !== -1 || (id === you && s.locked);
+    const cnt = connected.filter(p => done(p.id)).length;
+    const dots = connected.map(p => `<span class="qp-dot${done(p.id) ? ' done' : ''}${p.id === you ? ' you' : ''}">${done(p.id) ? '✓ ' : ''}${esc(p.name)}</span>`).join('');
+    const val = s.lastSubmit ? s.lastSubmit.value : null;
+    const hasVal = s.lastSubmit && val !== null;
+    const shown = s.lastSubmit ? (val === null ? '—' : String(val)) : '✓';
+    return `<div class="q-head">${chips}</div>
+      <div class="panel q-card">
+        <p class="q-text">${esc(qTxt)}</p>
+        <p class="q-unit">${esc(t('oq.yourGuess', { unit }))}</p>
+        <div class="answer-display ${hasVal ? 'filled' : 'empty'}">${esc(shown)}</div>
+        <div class="oq-waiting-panel">
+          <div class="check-big" aria-hidden="true">🔒</div>
+          <h3 class="ready-title">${esc(t('oq.submitted'))}</h3>
+          <p class="oq-progress">${s.timeUpLocal ? esc(t('oq.timeUp')) + '<br>' : ''}${esc(t('oq.progress', { n: cnt, total: connected.length }))}</p>
+          <div class="quiz-progress">${dots}</div>
+        </div>
+      </div>`;
+  }
+
+  const clock = r.clock;
+  const input = s.input || '';
+  const capUsed = !!me.captainUsed;
+  const armed = s.captainArmed && !capUsed;
+  const keys = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-act="qkey" data-key="${n}">${n}</button>`).join('')
+    + `<button type="button" data-act="qkey" data-key="clear" class="key-fn">C</button>`
+    + `<button type="button" data-act="qkey" data-key="0">0</button>`
+    + `<button type="button" data-act="qkey" data-key="back" class="key-fn" aria-label="Backspace">⌫</button>`;
+  return `<div class="q-head">
+      ${chips}
+      <div class="q-player">${crestHTML(me, 'crest-sm')}<span>${esc(me.name)}</span></div>
+    </div>
+    <div class="panel q-card">
+      <p class="q-text">${esc(qTxt)}</p>
+      <p class="q-unit">${esc(t('oq.yourGuess', { unit }))}</p>
+      <div class="answer-display ${input === '' ? 'empty' : 'filled'}" id="oq-answer">${input === '' ? '?' : esc(input)}</div>
+      ${clock > 0 ? `<div class="clock" id="oq-clock"><div class="clock-bar"><div class="clock-fill" id="oq-clock-fill"></div></div><span class="clock-num" id="oq-clock-num">${clock}s</span></div>` : ''}
+      <div class="keypad" id="oq-keypad">${keys}</div>
+      <button type="button" class="captain-toggle${capUsed ? ' used' : ''}" data-act="qcaptain" aria-pressed="${armed ? 'true' : 'false'}" ${capUsed ? 'disabled' : ''}>
+        <span class="cap-icon" aria-hidden="true">🎖️</span>
+        <span class="cap-text"><b>${esc(t('oq.captain'))}</b><small>${esc(capUsed ? t('oq.captainUsed') : t('oq.captainSub'))}</small></span>
+        <span class="cap-state" id="oq-cap-state">${esc(capUsed ? t('oq.captainUsedTag') : (armed ? t('oq.captainOn') : t('oq.captainOff')))}</span>
+      </button>
+      <button type="button" class="btn btn-primary btn-xl" data-act="qlockin" id="btn-oq-lockin">${esc(t('oq.lockIn'))}</button>
+    </div>`;
+}
+
+function goalLineEntries(){
+  const s = net.qz, rv = s.reveal;
+  return (s.players || []).map(p => {
+    const e = (rv.results || []).find(x => x.id === p.id) || { value: null, win: false };
+    return { value: e.value, win: e.win, name: p.name, color: p.color };
+  });
+}
+
+function quizRevealHTML(){
+  const s = net.qz, you = net.you, r = s.round, rv = s.reveal;
+  const cat = (window.CATEGORIES && CATEGORIES[r.q.cat]) || { emoji: '⚽', name: { en: r.q.cat, ar: r.q.cat } };
+  const roundLabel = r.isET ? t('oq.et') : t('oq.roundOf', { n: r.no, total: r.total });
+  const entries = (s.players || []).map(p => {
+    const e = (rv.results || []).find(x => x.id === p.id) || { id: p.id, value: null, captain: false, dist: null, base: 0, pts: 0, win: false, top: false };
+    return Object.assign({}, e, { name: p.name, color: p.color, connected: p.connected });
+  });
+  const sorted = entries.slice().sort((a, b) => {
+    if ((a.value === null) !== (b.value === null)) return a.value === null ? 1 : -1;
+    return (b.pts - a.pts) || ((a.dist == null ? 1e9 : a.dist) - (b.dist == null ? 1e9 : b.dist));
+  });
+  const rows = sorted.map((e, i) => {
+    const tags = [];
+    if (e.top) tags.push(`<span class="res-tag tag-top">${esc(t('quiz.topBinsTag'))}</span>`);
+    else if (e.win) tags.push(`<span class="res-tag tag-win">${esc(t('quiz.closest'))}</span>`);
+    if (e.captain) tags.push(`<span class="res-tag tag-cap">${e.win ? esc(t('quiz.captainTagWin')) : esc(t('quiz.captainTagUsed'))}</span>`);
+    if (rv.double && e.win) tags.push(`<span class="res-tag tag-dbl">${esc(t('quiz.doubleTag'))}</span>`);
+    const sub = e.value === null ? esc(t('quiz.noGuessShort')) : (e.top ? t('quiz.guessedExact', { v: e.value }) : t('quiz.guessedOff', { v: e.value, d: e.dist }));
+    const pts = e.win ? `+${e.pts}<small>${esc(goalWord(e.pts))}</small>` : '0';
+    return `<div class="res-row${e.win ? ' win' : ''}${e.top ? ' topbins' : ''}" style="--d:${(0.1 + i * 0.07).toFixed(2)}s">
+      ${crestHTML(e, 'crest-sm')}
+      <div class="res-main">
+        <div class="res-line"><b>${esc(e.name)}${e.id === you ? ` <span class="res-tag tag-you">${esc(t('g.you'))}</span>` : ''}</b>${tags.join('')}</div>
+        <div class="res-sub">${sub}</div>
+        <div class="res-comment">“${esc(TB.commentFor(e, rv.answer))}”</div>
+      </div>
+      <div class="res-pts">${pts}</div>
+    </div>`;
+  }).join('');
+  const standings = (s.players || []).slice().sort((a, b) => b.score - a.score).map(p =>
+    `<span class="qp-dot${p.id === you ? ' you' : ''}">${esc(p.name)} · <b>${p.score}</b></span>`).join('');
+
+  const connected = (s.players || []).filter(p => p.connected);
+  const ready = s.ready || [];
+  const isReady = (p) => ready.indexOf(p.id) !== -1 || (p.id === you && s.readyLocal);
+  const iReady = ready.indexOf(you) !== -1 || s.readyLocal;
+  const readyDots = connected.map(p => `<span class="qp-dot${isReady(p) ? ' done' : ''}${p.id === you ? ' you' : ''}">${isReady(p) ? '✓ ' : ''}${esc(p.name)}</span>`).join('');
+
+  return `<div class="reveal-head">
+      <p class="kicker">${esc(roundLabel + ' · ' + cat.emoji + ' ' + L(cat.name) + (rv.double ? ' · ' + t('quiz.doubleGoals') : ''))}</p>
+      <p class="reveal-q">${esc(isAr() ? r.q.qAr : r.q.qEn)}</p>
+      <div class="reveal-answer">
+        <span class="ans-num" id="oq-ans-num">${rv.answer}</span>
+        <span class="ans-unit">${esc(isAr() ? r.q.unitAr : r.q.unitEn)}</span>
+      </div>
+      <p class="reveal-fact">${esc(isAr() ? rv.factAr : rv.factEn)}</p>
+    </div>
+    <div class="panel gl-panel"><div class="gl" id="oq-goalline"></div></div>
+    <div class="results">${rows}</div>
+    <div class="panel quiz-standings">
+      <h3 class="panel-title">${esc(t('oq.liveTable'))}</h3>
+      <div class="quiz-progress">${standings}</div>
+    </div>
+    <div class="og-continue">
+      ${iReady ? `<p class="lobby-wait">${esc(t('oq.waitingReady'))}</p>` : `<button class="btn btn-primary btn-xl" data-act="qcontinue">${esc(t('oq.continue'))}</button>`}
+      <div class="quiz-progress">${readyDots}</div>
+    </div>`;
+}
+
+function awardCard(icon, label, names, sub){
+  const val = isAr() ? names.join(' و ') : names.join(' & ');
+  return `<div class="award-card"><span class="award-ico" aria-hidden="true">${icon}</span><div>
+    <div class="award-label">${esc(label)}</div>
+    <div class="award-value">${esc(val)}<small>${esc(sub)}</small></div>
+  </div></div>`;
+}
+
+function quizFinalHTML(){
+  const s = net.qz, f = s.final, you = net.you;
+  const st = f.standings || [];
+  const champ = st[0];
+  const ck = kitOf({ color: champ.color });
+  const rows = st.map((p, i) => {
+    const avg = p.avgMiss == null ? '—' : Math.round(p.avgMiss);
+    const shots = p.valid + ' ' + (p.valid === 1 ? t('quiz.shot') : t('quiz.shots'));
+    const sub = t('quiz.tableStats', { exact: p.exact, shots, avg });
+    return `<div class="ft-row${i === 0 ? ' first' : ''}">
+      <span class="ft-rank">${i + 1}</span>
+      ${crestHTML({ name: p.name, color: p.color }, 'crest-sm')}
+      <div class="ft-main">
+        <div class="ft-name">${esc(p.name)}${p.id === you ? ` <span class="res-tag tag-you">${esc(t('g.you'))}</span>` : ''}</div>
+        <div class="ft-stats">${esc(sub)}</div>
+      </div>
+      <div class="ft-goals">${p.score}<small>${esc(goalWord(p.score))}</small></div>
+    </div>`;
+  }).join('');
+
+  const cards = [];
+  const bestExact = Math.max(0, ...st.map(p => p.exact || 0));
+  if (bestExact > 0){
+    const names = st.filter(p => p.exact === bestExact).map(p => p.name);
+    cards.push(awardCard('🎯', t('quiz.awardSniper'), names, t('quiz.awardSniperSub', { n: bestExact })));
+  }
+  const bestCap = Math.max(0, ...st.map(p => p.capPts || 0));
+  if (bestCap > 0){
+    const names = st.filter(p => p.capPts === bestCap).map(p => p.name);
+    cards.push(awardCard('🎖️', t('quiz.awardCaptain'), names, t('quiz.awardCaptainSub', { n: bestCap })));
+  }
+  const bestRU = Math.max(0, ...st.map(p => p.runnerUps || 0));
+  if (bestRU > 0){
+    const names = st.filter(p => p.runnerUps === bestRU).map(p => p.name);
+    cards.push(awardCard('🥅', t('quiz.awardWoodwork'), names, t('quiz.awardWoodworkSub', { n: bestRU })));
+  }
+  const withValid = st.filter(p => p.valid > 0);
+  if (withValid.length >= 2){
+    const worst = Math.max(...withValid.map(p => p.avgMiss || 0));
+    if (worst > 0){
+      const names = withValid.filter(p => p.avgMiss === worst).map(p => p.name);
+      cards.push(awardCard('💨', t('quiz.awardSpray'), names, t('quiz.awardSpraySub', { n: Math.round(worst) })));
+    }
+  }
+
+  const host = net.you === net.hostId;
+  return `<div class="final-hero">
+      <p class="kicker">${esc(f.wentET ? t('oq.finalKickerET') : t('oq.finalKicker'))}</p>
+      <div class="trophy" aria-hidden="true">🏆</div>
+      <p class="final-label">${esc(t('oq.championLabel'))}</p>
+      <div class="crest crest-xl" style="--c:${ck.c};--ci:${ck.ci}">${esc(initials(champ.name))}</div>
+      <h1 class="final-name">${esc(champ.name)}</h1>
+      <p class="final-score">${esc(goalCount(champ.score))}</p>
+      <p class="final-quip">${esc(champ.id === you ? t('oq.youAreChampion') : t('oq.championIs', { name: champ.name }))}</p>
+    </div>
+    <div class="panel">
+      <h3 class="panel-title">${esc(t('quiz.finalTable'))}</h3>
+      <div class="final-table">${rows}</div>
+    </div>
+    <div class="awards">${cards.join('')}</div>
+    <div class="og-continue">
+      ${host ? `<button class="btn btn-primary btn-xl" data-act="rematch">${esc(t('oq.rematchHost'))}</button>` : `<p class="lobby-wait">${esc(t('on.rematchWaiting'))}</p>`}
+    </div>`;
+}
+
+/* ============================================================
+   EVENT DELEGATION
+   ============================================================ */
+function onRootClick(e){
+  const el = e.target.closest('[data-act]');
+  if (!el || el.disabled) return;
+  const act = el.dataset.act;
+
+  if (act === 'mpick'){
+    const ms = net.ms, pid = el.dataset.pid; if (!pid) return;
+    const guess = ms.guessOpen && ms.phase !== 'pick';
+    if (guess){ if (ms.guessSent) return; ms.guessSel = pid; }
+    else { if (ms.pickSent) return; ms.sel = pid; }
+    Sound.pop(); renderGame(); return;
+  }
+  if (act === 'mpos'){
+    const ms = net.ms, which = el.dataset.which, pos = el.dataset.pos;
+    if (which === 'guess') ms.guessPos = pos; else ms.pos = pos;
+    Sound.key(); renderGame(); return;
+  }
+  if (act === 'mpick-confirm'){
+    const ms = net.ms; if (ms.pickSent || !ms.sel) return;
+    ms.pickSent = true; Sound.lock();
+    sendMsg({ type: 'mysteryPick', pid: ms.sel });
+    renderGame(); return;
+  }
+  if (act === 'mcat'){
+    net.ms.turnCat = el.dataset.cat; Sound.key(); renderGame(); return;
+  }
+  if (act === 'mask'){
+    const ms = net.ms, qid = el.dataset.qid;
+    if (!qid || ms.askSent || ms.order.some(it => it.qid === qid)) return;
+    ms.askSent = true; Sound.key();
+    sendMsg({ type: 'mysteryAsk', qid });
+    return;
+  }
+  if (act === 'mguess-open'){
+    const ms = net.ms;
+    ms.guessOpen = true; ms.guessSel = null; ms.guessPos = 'all'; ms.guessQuery = ''; ms.guessSent = false;
+    Sound.pop(); renderGame(); return;
+  }
+  if (act === 'mguess-back'){
+    const ms = net.ms; if (ms.guessSent) return;
+    ms.guessOpen = false; ms.guessSel = null; Sound.pop(); renderGame(); return;
+  }
+  if (act === 'mguess-confirm'){
+    const ms = net.ms; if (ms.guessSent || !ms.guessSel) return;
+    ms.guessSent = true; Sound.lock();
+    sendMsg({ type: 'mysteryGuess', pid: ms.guessSel });
+    renderGame(); return;
+  }
+  if (act === 'mend-turn'){ Sound.pop(); sendMsg({ type: 'mysteryEndTurn' }); return; }
+
+  if (act === 'qkey'){ quizKey(el.dataset.key); return; }
+  if (act === 'qcaptain'){
+    const s = net.qz;
+    if (s.phase !== 'question' || s.locked || s.timeUpLocal || captainUsedByMe()) return;
+    s.captainArmed = !s.captainArmed; Sound.pop(); renderGame(); return;
+  }
+  if (act === 'qlockin'){ quizLockIn(); return; }
+  if (act === 'qcontinue'){
+    const s = net.qz; if (s.readyLocal) return;
+    s.readyLocal = true; Sound.pop();
+    sendMsg({ type: 'quizReady' });
+    renderGame(); return;
+  }
+  if (act === 'rematch'){ Sound.unlock(); sendMsg({ type: 'rematch' }); return; }
+}
+
+function onRootInput(e){
+  const tgt = e.target.closest('[data-ms-search]'); if (!tgt) return;
+  const which = tgt.dataset.msSearch;
+  if (which === 'pick') net.ms.query = tgt.value; else net.ms.guessQuery = tgt.value;
+  updateMysteryList();
+}
+
+function onOrLeave(){
+  if (!net.inRoom){ leaveRoom(); return; }
+  const ms = net.ms, qz = net.qz;
+  const inProgress = (net.game === 'mystery' && ms.phase && ms.phase !== 'over' && !ms.over)
+    || (net.game === 'quiz' && qz.phase && qz.phase !== 'final');
+  if (inProgress && !window.confirm(t('on.leaveConfirm'))) return;
+  leaveRoom();
+}
+
+async function copyLink(){
+  const url = net.lobby && net.lobby.joinUrl; if (!url) return;
+  try { await navigator.clipboard.writeText(url); toast(t('on.linkCopied')); }
+  catch (e){
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = url; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+      toast(t('on.linkCopied'));
+    } catch (e2){ toast(url); }
+  }
+}
+
+function bind(){
+  $('btn-create-room').addEventListener('click', doCreate);
+  $('btn-join-room').addEventListener('click', () => {
+    const name = ($('on-name').value || '').trim().slice(0, 14);
+    const code = ($('on-code').value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    doJoin(name, code);
+  });
+  $('on-code').addEventListener('input', (e) => {
+    e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  });
+  $('on-code').addEventListener('keydown', (e) => { if (e.key === 'Enter'){ e.preventDefault(); $('btn-join-room').click(); } });
+  $('on-name').addEventListener('keydown', (e) => { if (e.key === 'Enter'){ e.preventDefault(); doCreate(); } });
+
+  $('btn-lobby-start').addEventListener('click', () => {
+    if (!net.lobby) return;
+    Sound.unlock(); Sound.whistle('double');
+    sendMsg({ type: 'start' });
+  });
+  $('btn-lobby-leave').addEventListener('click', onOrLeave);
+  $('btn-online-back').addEventListener('click', onOrLeave);
+  $('btn-og-leave').addEventListener('click', onOrLeave);
+  $('btn-copy-link').addEventListener('click', copyLink);
+  $('lobby-options').addEventListener('click', onLobbyOptionsClick);
+  $('og-root').addEventListener('click', onRootClick);
+  $('og-root').addEventListener('input', onRootInput);
+
+  document.addEventListener('keydown', (e) => {
+    if (TB.screen() !== 'screen-online-game' || net.game !== 'quiz') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const s = net.qz;
+    if (s.phase !== 'question' || s.locked || s.timeUpLocal) return;
+    if (/^[0-9]$/.test(e.key)){ e.preventDefault(); quizKey(e.key); }
+    else if (e.key === 'Backspace'){ e.preventDefault(); quizKey('back'); }
+    else if (e.key === 'Delete' || e.key === 'Escape'){ quizKey('clear'); }
+    else if (e.key === 'Enter'){ e.preventDefault(); quizLockIn(); }
+  });
+}
+
+function rerender(){
+  const cur = TB.screen ? TB.screen() : '';
+  if (cur === 'screen-online'){
+    if (net.lobby && net.inRoom) showLobby();
+    else {
+      const err = $('on-error');
+      if (net.errorKey && err && !err.hidden) err.textContent = t(net.errorKey);
+    }
+  } else if (cur === 'screen-online-game'){
+    showGameScreen();
+  }
+}
+
+function init(){
+  bind();
+  $('btn-net-leave').addEventListener('click', () => { leaveRoom(); });
+  document.addEventListener('visibilitychange', onWake);
+  window.addEventListener('online', onWake);
+  setInterval(() => checkAlive(8000), 25000);         // also keeps a free host from going to sleep mid-match
+  const host = location.hostname;
+  if (host.indexOf('.') !== -1 && !/^\d+(\.\d+){3}$/.test(host)) $('on-hint').setAttribute('data-i18n', 'on.netHint');
+  /* QR deep link: /?code=ABCD → prefill the join form on the home screen */
+  try {
+    const params = new URLSearchParams(location.search);
+    const code = (params.get('code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    if (code){
+      const ci = $('home-join-code'); if (ci) ci.value = code;
+      const ni = $('home-join-name');
+      if (ni && !ni.value) setTimeout(() => { try { ni.focus({ preventScroll: true }); } catch (e) {} }, 350);
+    }
+    /* Page was refreshed mid-room: go straight back to our seat. */
+    const seat = readSeat(tabStore);
+    if (seat && (!code || code === seat.code)){ net.seat = seat; startReconnect(); }
+  } catch (e) { /* ignore */ }
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
+
+window.TB_ONLINE = { open, joinFromHome, rerender, leaveRoom };
+})();
