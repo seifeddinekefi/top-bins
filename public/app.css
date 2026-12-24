@@ -192,7 +192,6 @@ html[lang="ar"] .rule-list li{padding-inline-start:40px}
 .ms-pick:hover{background:rgba(255,255,255,.09)}
 .ms-pick:active{transform:scale(.98)}
 .ms-pick.sel{background:rgba(198,255,58,.12);border-color:var(--lime);box-shadow:0 0 0 3px rgba(198,255,58,.14)}
-.ms-pick .mp-flag{font-size:1.1rem;flex:0 0 auto;line-height:1}
 .ms-pick .mp-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .ms-pick .mp-name{font-weight:800;font-size:.86rem;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ms-pick .mp-pos{font-size:.68rem;font-weight:700;color:var(--ink-faint);line-height:1.2}
@@ -260,7 +259,6 @@ html[lang="ar"] .ms-answer-q{line-height:1.55;font-size:clamp(1.15rem,4.4vw,1.45
 .ms-secret-card.win{background:linear-gradient(180deg,rgba(255,211,77,.18),rgba(255,211,77,.03));border-color:rgba(255,211,77,.55);box-shadow:0 16px 34px -20px rgba(255,211,77,.6)}
 .msc-label{font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);line-height:1.3}
 html[lang="ar"] .msc-label{letter-spacing:0;text-transform:none;font-size:.75rem}
-.msc-flag{font-size:1.6rem;line-height:1}
 .msc-name{font-family:var(--font-d);font-weight:900;font-size:1.25rem;line-height:1.15}
 html[lang="ar"] .msc-name{font-size:1.1rem;line-height:1.4}
 .msc-sub{font-size:.78rem;color:var(--ink-dim);line-height:1.35}
@@ -373,7 +371,7 @@ html[lang="ar"] .msc-name{font-size:1.1rem;line-height:1.4}
 .lp-wins{font-weight:800;color:var(--gold);white-space:nowrap}
 .qp-dot.gone{opacity:.45;text-decoration:line-through}
 #om-clock{margin-inline-start:auto;font-variant-numeric:tabular-nums}
-#lobby-games .seg{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}
+#lobby-games .seg{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
 
 /* ---------------- Link-Up cards ---------------- */
 .cd-one{grid-template-columns:1fr}
@@ -400,6 +398,32 @@ button.fcard{cursor:pointer;transition:transform .12s ease,border-color .12s eas
 button.fcard:disabled{opacity:.42;cursor:default}
 button.fcard.fits{border-color:rgba(198,255,58,.6);border-top-color:var(--card)}
 button.fcard.sel{transform:translateY(-5px);border-color:var(--gold);background:#164a35;box-shadow:0 0 0 2px var(--gold)}
+.fc-init{font-family:var(--font-d);font-weight:900;letter-spacing:.03em;color:var(--card)}
+.fc-deck{--card:#c6ff3a;width:98px;border-style:dashed;border-top-style:solid}
+.fc-deck.must{border-color:var(--gold);animation:deckPulse 1.1s ease-in-out infinite alternate}
+@keyframes deckPulse{to{box-shadow:0 0 0 5px rgba(255,211,77,.35)}}
+@media (prefers-reduced-motion:reduce){.fc-deck.must{animation:none;box-shadow:0 0 0 3px var(--gold)}}
 .fcard.big{min-height:152px;width:136px}
 .fcard.big .fc-ico{font-size:2.6rem}
 .fcard.big .fc-name{font-size:1rem}
+
+/* ---------------- Football Impostor ---------------- */
+.im-card{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;min-height:120px;padding:16px;
+  border-radius:18px;border:2px dashed var(--line-strong);background:var(--panel-solid);color:var(--ink);text-align:center;cursor:pointer;
+}
+.im-card b{font-size:1.3rem;line-height:1.3}
+.im-card small{color:var(--ink-dim);font-size:.85rem;line-height:1.4}
+.im-card.open{border:2px solid var(--lime)}
+.im-card.open.bad{border-color:var(--red)}
+.im-say{display:flex;flex-direction:column;gap:12px}
+.im-clues{display:flex;flex-direction:column;gap:6px}
+.im-row{align-items:center}
+.im-row .note-q,.im-row .note-meta{display:block}
+.im-row .note-q{font-size:.98rem}
+.im-pick{width:100%;color:var(--ink);text-align:start;cursor:pointer;font:inherit}
+.lobby-player.im-sel{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.im-center{text-align:center;min-height:0}
+
+/* Messages sit at the top so they never cover the main button. */
+#toast{top:calc(12px + env(safe-area-inset-top));bottom:auto;transform:translateX(-50%) translateY(-18px)}

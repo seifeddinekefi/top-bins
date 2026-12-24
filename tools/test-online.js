@@ -74,7 +74,7 @@ async function httpGet(p){
 function startServer(){
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
-      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800', MYSTERY_TURN_MS: '2500', CARD_TURN_MS: '2500' }), stdio: ['ignore', 'pipe', 'pipe']
+      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800', MYSTERY_TURN_MS: '2500', CARD_TURN_MS: '2500', IMPOSTOR_PHASE_MS: '2500' }), stdio: ['ignore', 'pipe', 'pipe']
     });
     let out = '';
     const to = setTimeout(() => reject(new Error('server did not start:\n' + out)), 8000);
@@ -781,6 +781,54 @@ async function testCards(){
   ok(true, 'back to the room with the same settings');
   A.close(); B2.close();
 }
+async function testImpostor(){
+  console.log('\nFootball Impostor');
+  const { A, B, jA, jB, code } = await openRoom('impostor');
+  const st = (c, pred, from) => c.wait(m => m.type === 'impostorState' && (!pred || pred(m)), 4000, from);
+  ok((await A.wait(m => m.type === 'lobby')).minPlayers === 3, 'lobby says three players are needed');
+  A.send({ type: 'start' });
+  await sleep(120);
+  ok(!A.msgs.some(m => m.type === 'impostorState'), 'two players cannot start');
+  const C3 = new Client('Cat'); await C3.opened;
+  C3.send({ type: 'join', code, name: 'Cat' });
+  const jC = await C3.wait(m => m.type === 'joined');
+  A.send({ type: 'setOptions', options: { clues: 1 } });
+  await A.wait(m => m.type === 'lobby' && m.players.length === 3 && m.options.clues === 1);
+  A.send({ type: 'start' });
+  const by = { [jA.you]: A, [jB.you]: B, [jC.you]: C3 }, ids = Object.keys(by), v = {};
+  for (const id of ids) v[id] = await st(by[id]);
+  const imp = ids.find(id => v[id].role === 'impostor'), crew = ids.filter(id => id !== imp), star = v[crew[0]].star;
+  ok(imp && crew.every(id => v[id].role === 'crew' && v[id].star === star), 'one impostor, everyone else shares the footballer');
+  ok(!('star' in v[imp]) && v[imp].tip === MYSTERY.findPlayer(star).pos, 'impostor is only told the position');
+  ok(crew.every(id => v[id].impostorId === null) && v[crew[0]].turnId !== imp, 'crew is not told who it is, and the impostor is not first');
+  let s = v[crew[0]], from;
+  by[s.turnId].send({ type: 'impClue', text: MYSTERY.findPlayer(star).name.en });
+  ok(!!(await by[s.turnId].wait(m => m.code === 'CLUE_NAME')), 'naming the footballer is refused, privately');
+  for (let i = 0; i < 3; i++){
+    from = A.mark();
+    by[s.turnId].send({ type: 'impClue', text: 'hint ' + i });
+    s = await st(A, m => m.clues.length === i + 1, from);
+  }
+  ok(s.phase === 'vote', 'after the clues comes the vote');
+  from = by[imp].mark();
+  by[crew[0]].send({ type: 'impVote', target: imp });
+  s = await st(by[imp], m => m.voted.length === 1, from);
+  ok(s.votes === null && s.impostorId === null, 'votes stay secret until everyone has voted');
+  by[crew[1]].send({ type: 'impVote', target: imp });
+  by[imp].send({ type: 'impVote', target: crew[0] });
+  s = await st(by[imp], m => m.phase === 'guess', from);
+  ok(s.impostorId === imp && !('star' in s), 'caught impostor still is not told the footballer');
+  // the impostor drops and returns in time to guess
+  by[imp].close();
+  await st(by[crew[0]], m => m.phase === 'guess' && m.players.some(p => !p.connected));
+  const back = await resume(code, { [jA.you]: jA, [jB.you]: jB, [jC.you]: jC }[imp].token);
+  s = await st(back);
+  ok(s.role === 'impostor' && s.phase === 'guess' && !('star' in s), 'impostor who reconnects keeps the role, without a leak');
+  back.send({ type: 'impGuess', pid: star });
+  s = await st(back, m => m.phase === 'over');
+  ok(s.winner === 'impostor' && s.star === star && s.players.find(p => p.id === imp).wins === 2, 'right guess wins two trophies');
+  [A, B, C3, back].forEach(c => c.close());
+}
 async function testPublicUrl(){
   console.log('\nHosted on the internet');
   const h = await httpGet('/healthz');
@@ -801,7 +849,7 @@ async function testPublicUrl(){
     await testStatic();
     await testMystery();
     await testQuiz();
-    await Promise.all([testTimeoutAndDisconnect(), testRejoin(), testGroupRoom(), testCards(), testPublicUrl()]);   // separate rooms
+    await Promise.all([testTimeoutAndDisconnect(), testRejoin(), testGroupRoom(), testCards(), testImpostor(), testPublicUrl()]);   // separate rooms
     console.log(`\nAll ${passed} online checks passed.`);
   } catch (e) {
     console.error('\n' + (e && e.stack || e));

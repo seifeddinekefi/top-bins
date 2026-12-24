@@ -6,8 +6,8 @@ const { t, L, getLang } = I18N;
 const TB = window.TB;
 const M = window.TB_MYSTERY;
 const C = window.TB_CARDS;
-const GAME_TITLES = { mystery: 'home.msTitle', quiz: 'home.tbTitle', cards: 'home.cdTitle' };
-const GAME_LABELS = { mystery: 'on.gameMystery', quiz: 'on.gameQuiz', cards: 'on.gameCards' };
+const GAME_TITLES = { mystery: 'home.msTitle', quiz: 'home.tbTitle', cards: 'home.cdTitle', impostor: 'home.imTitle' };
+const GAME_LABELS = { mystery: 'on.gameMystery', quiz: 'on.gameQuiz', cards: 'on.gameCards', impostor: 'on.gameImpostor' };
 const { $, $$, esc, toast, Sound, Confetti, initials, crestHTML, kitOf } = TB;
 const { MYSTERY_PLAYERS, MYSTERY_QUESTIONS, MYSTERY_CATS, POSITIONS, NATIONS } = M;
 
@@ -42,9 +42,10 @@ function defaultQz(){
   };
 }
 function defaultCd(){ return { players: [], phase: null, hand: [], sel: null, sent: false, last: null, endsAt: null, offset: 0, overKey: '' }; }
+function defaultIm(){ return { players: [], clues: [], phase: null, text: '', peek: false, sel: null, sent: false, endsAt: null, offset: 0, overKey: '' }; }
 const net = {
   ws: null, you: null, code: null, game: null, hostId: null, inRoom: false,
-  lobby: null, ms: defaultMs(), qz: defaultQz(), cd: defaultCd(), errorKey: null,
+  lobby: null, ms: defaultMs(), qz: defaultQz(), cd: defaultCd(), im: defaultIm(), errorKey: null,
   seat: null, reconn: null, resumed: false, resumedGuess: null, lastRx: 0
 };
 let tickTimer = null;
@@ -174,7 +175,7 @@ function resetRoomState(){
   stopReconnect();
   net.resumed = false; net.resumedGuess = null;
   net.you = null; net.code = null; net.game = null; net.hostId = null; net.inRoom = false;
-  net.lobby = null; net.ms = defaultMs(); net.qz = defaultQz(); net.cd = defaultCd(); net.errorKey = null;
+  net.lobby = null; net.ms = defaultMs(); net.qz = defaultQz(); net.cd = defaultCd(); net.im = defaultIm(); net.errorKey = null;
   const root = $('og-root'); if (root) root.innerHTML = '';
   const og = $('og-room-chip'); if (og) og.textContent = '';
   const ogc = $('og-game-chip'); if (ogc) ogc.textContent = '';
@@ -267,15 +268,17 @@ function handleServer(m){
     case 'mysteryOver': handleMysteryOver(m); break;
     case 'quizState': handleQuizState(m); break;
     case 'cardsState': handleCardsState(m); break;
+    case 'impostorState': handleImpostorState(m); break;
     default: break;
   }
 }
 function handleServerError(m){
   if (m.code === 'SEAT_GONE'){ clearSeat(); giveUp('on.seatGone'); return; }
   if (m.code === 'REPLACED'){ clearSeat(true); giveUp('on.replaced'); return; }
-  const map = { ROOM_NOT_FOUND: 'on.errRoomNotFound', ROOM_FULL: 'on.errRoomFull', ROOM_STARTED: 'on.errStarted' };
+  const map = { ROOM_NOT_FOUND: 'on.errRoomNotFound', ROOM_FULL: 'on.errRoomFull', ROOM_STARTED: 'on.errStarted', CLUE_EMPTY: 'im.errEmpty', CLUE_USED: 'im.errUsed', CLUE_NAME: 'im.errName' };
   const key = map[m.code] || 'on.errGeneric';
   net.errorKey = key;
+  if (/^CLUE_/.test(m.code)){ net.im.sent = false; renderGame(); }
   const cb = $('btn-create-room'), jb = $('btn-join-room');
   if (cb) cb.disabled = false;
   if (jb) jb.disabled = false;
@@ -296,7 +299,7 @@ function handleLobby(m){
   stopTick();
   net.inRoom = true;
   net.lobby = m; net.game = m.game; net.code = m.code; net.hostId = m.hostId;
-  net.ms = defaultMs(); net.qz = defaultQz(); net.cd = defaultCd();
+  net.ms = defaultMs(); net.qz = defaultQz(); net.cd = defaultCd(); net.im = defaultIm();
   if (TB.screen() !== 'screen-online') TB.show('screen-online');
   showLobby();
 }
@@ -356,13 +359,15 @@ function showLobby(){
       optBox.innerHTML = `<p class="lobby-options-note">${esc(t('on.optionsSummary', { rounds: lb.options.rounds, clock: clockTxt }))}</p>`;
     }
   } else if (lb.game === 'cards') optBox.innerHTML = cardOptionsHTML(lb.options, host);
+  else if (lb.game === 'impostor') optBox.innerHTML = impostorOptionsHTML(lb.options, host);
   else optBox.innerHTML = `<p class="lobby-options-note">${esc(t(crowd ? 'on.huntNote' : 'on.duelNote'))}</p>`;
 
   const startBtn = $('btn-lobby-start'), wait = $('lobby-wait');
-  const min = lb.game === 'mystery' ? 2 : 2;
+  const min = lb.minPlayers || 2, ready = players.filter(p => p.connected).length;
   if (host){
-    startBtn.hidden = false; wait.hidden = true;
-    startBtn.disabled = players.filter(p => p.connected).length < min;
+    startBtn.hidden = false; wait.hidden = ready >= min;
+    wait.textContent = t('on.needMore', { n: min });
+    startBtn.disabled = ready < min;
     startBtn.textContent = t(lb.game !== 'mystery' ? 'on.startQuiz' : (crowd ? 'on.startHunt' : 'on.startDuel'));
   } else {
     startBtn.hidden = true; wait.hidden = false; wait.textContent = t('on.waitingHost');
@@ -374,7 +379,10 @@ function showLobby(){
 function onLobbyOptionsClick(e){
   const el = e.target.closest('button'); if (!el || !net.lobby) return;
   const cur = net.lobby.options;
-  if (el.dataset.lgame != null){
+  if (el.dataset.lclues != null || el.dataset.ltip != null){
+    Sound.pop();
+    sendMsg({ type: 'setOptions', options: el.dataset.lclues != null ? { clues: Number(el.dataset.lclues) } : { tip: el.dataset.ltip === '1' } });
+  } else if (el.dataset.lgame != null){
     if (el.dataset.lgame !== net.lobby.game){ Sound.pop(); sendMsg({ type: 'setGame', game: el.dataset.lgame }); }
   } else if (el.dataset.lrounds != null){
     Sound.pop();
@@ -403,6 +411,7 @@ function renderGame(){
   const root = $('og-root'); if (!root) return;
   const prevRoster = root.querySelector('.ms-roster');
   const rosterScroll = prevRoster ? prevRoster.scrollTop : 0;
+  const typing = document.activeElement && document.activeElement.id === 'im-clue';
   let html = '';
   if (net.game === 'mystery'){
     const opp = msOpp();
@@ -410,7 +419,10 @@ function renderGame(){
   }
   else if (net.game === 'quiz') html = quizViewHTML();
   else if (net.game === 'cards') html = cardsViewHTML();
+  else if (net.game === 'impostor') html = impostorViewHTML();
   root.innerHTML = html;
+  const clueBox = typing && $('im-clue');
+  if (clueBox){ clueBox.focus({ preventScroll: true }); clueBox.setSelectionRange(clueBox.value.length, clueBox.value.length); }
   const nextRoster = root.querySelector('.ms-roster');
   if (nextRoster && rosterScroll) nextRoster.scrollTop = rosterScroll;
   if (net.game === 'quiz'){
@@ -512,7 +524,6 @@ function mysteryRosterHTML(guess){
     const nat = NATIONS[p.nat];
     const posTxt = isAr() ? POSITIONS[p.pos].shortAr : POSITIONS[p.pos].shortEn;
     return `<button type="button" class="ms-pick${sel === p.id ? ' sel' : ''}" data-act="mpick" data-pid="${p.id}">
-      <span class="mp-flag" aria-hidden="true">${nat ? nat.flag : ''}</span>
       <span class="mp-main">
         <span class="mp-name">${esc(M.playerName(p, lang()))}</span>
         <span class="mp-pos">${esc(posTxt)} · ${esc(isAr() && nat ? nat.ar : (nat ? nat.en : p.nat))}</span>
@@ -785,8 +796,8 @@ function huntOverViewHTML(){
     </div>
     <div class="ms-secret-card win">
       <span class="msc-label">${esc(t('oh.starWas'))}</span>
-      <span class="msc-flag" aria-hidden="true">${nat ? nat.flag : '❓'}</span>
       <span class="msc-name">${esc(pName(o.star))}</span>
+      <span class="msc-sub">${esc(nat ? nat[lang()] : '')}</span>
     </div>
     ${scoreboardHTML(ms.players)}
     ${huntNotesHTML()}
@@ -818,7 +829,6 @@ function mysteryOverViewHTML(){
     const info = fp && nat ? (isAr() ? POSITIONS[fp.pos].ar + ' · ' + nat.ar : POSITIONS[fp.pos].en + ' · ' + nat.en) : '';
     return `<div class="ms-secret-card${p.id === o.winnerId ? ' win' : ''}">
       <span class="msc-label">${esc(t('om.secretOf') + ' · ' + owner)}</span>
-      <span class="msc-flag" aria-hidden="true">${nat ? nat.flag : '❓'}</span>
       <span class="msc-name">${esc(fp ? pName(fp.id) : '—')}</span>
       <span class="msc-sub">${esc(info)}</span>
     </div>`;
@@ -916,7 +926,7 @@ function captainUsedByMe(){
   return !!(me && me.captainUsed);
 }
 function huntTick(){
-  const ms = net.game === 'cards' ? net.cd : net.ms, el = document.getElementById('om-clock');
+  const ms = net.game === 'cards' ? net.cd : (net.game === 'impostor' ? net.im : net.ms), el = document.getElementById('om-clock');
   if (!el || !ms.endsAt) return;
   const left = Math.max(0, Math.ceil((ms.endsAt - (Date.now() + ms.offset)) / 1000));
   if (el.textContent !== left + 's') el.textContent = left + 's';
@@ -1213,6 +1223,10 @@ function handleCardsState(m){
   if (ev.kind === 'start')Sound.whistle('double');
   else if (ev.kind === 'play'){ if (mine) Sound.lock(); else Sound.pop(); if (ev.left === 1) toast(t(mine ? 'cd.lastCardYou' : 'cd.lastCard', { name: cdName(ev.by) })); }
   else if (ev.kind === 'wrong') Sound.ooh();
+  else if (ev.kind === 'draw' && mine && ev.drawn){
+    Sound.key();
+    toast(t(ev.passed ? 'cd.youDrewPass' : 'cd.youDrew', { card: cName(cd.hand[cd.hand.length - 1].id) }));
+  }
   else if (ev.kind) Sound.tick();
   showGameScreen();
   if (m.phase === 'over' && cd.overKey !== m.winnerId){
@@ -1224,7 +1238,7 @@ function handleCardsState(m){
 function cardHTML(id, extra){
   const c = C.CARDS[id], o = extra || {};
   const kit = c.kind === 'club' ? ` style="--card:${c.c}"` : '';
-  const inner = `<span class="fc-kind">${esc(t(KIND_KEY + c.kind))}</span><span class="fc-ico" aria-hidden="true">${c.icon}</span><span class="fc-name">${esc(cName(id))}</span>`;
+  const inner = `<span class="fc-kind">${esc(t(KIND_KEY + c.kind))}</span><span class="fc-ico${c.icon ? '' : ' fc-init'}" aria-hidden="true">${c.icon || esc(initials(c.en))}</span><span class="fc-name">${esc(cName(id))}</span>`;
   return o.uid == null ? `<div class="fcard fc-${c.kind}${o.cls || ''}"${kit}>${inner}</div>`
     : `<button type="button" class="fcard fc-${c.kind}${o.cls || ''}" data-act="cpick" data-uid="${o.uid}" aria-pressed="${!!o.sel}"${kit}${o.off ? ' disabled' : ''}>${inner}</button>`;
 }
@@ -1249,30 +1263,33 @@ function cardsViewHTML(){
   const ring = cd.dir === 1 ? cd.players : cd.players.slice().reverse();
   const strip = ring.map(p => `<span class="qp-dot${p.id === cd.turnId ? ' done' : ''}${p.id === net.you ? ' you' : ''}${p.out || !p.connected ? ' gone' : ''}">${esc(p.name)} <b>${p.cards}</b></span>`).join(`<span class="cd-arrow" aria-hidden="true">›</span>`);
   const special = C.isSpecial(cd.top) && cd.match !== cd.top;
+  const stuck = mine && !cd.drew && cd.hints && !cd.hand.some(c => C.link(cd.match, c.id));
   const hand = cd.hand.slice().sort((a, b) => a.uid - b.uid).map(c => {
     const fits = !!C.link(cd.match, c.id);
     return cardHTML(c.id, { uid: c.uid, sel: cd.sel === c.uid, off: !mine || (cd.hints && !fits), cls: (cd.sel === c.uid ? ' sel' : '') + (mine && cd.hints && fits ? ' fits' : '') });
   }).join('');
   const sel = cd.hand.find(c => c.uid === cd.sel);
-  const actions = !mine ? '' : `<div class="ms-sticky ms-sticky-pair cd-actions">
+  const actions = !mine ? '' : stuck ? `<div class="ms-sticky cd-actions"><button class="btn btn-gold" data-act="cdraw">${esc(t('cd.draw'))}</button></div>` : `<div class="ms-sticky ms-sticky-pair cd-actions">
       ${cd.drew ? `<button class="btn btn-ghost" data-act="cpass">${esc(t('cd.pass'))}</button>` : `<button class="btn btn-ghost" data-act="cdraw">${esc(t('cd.draw'))}</button>`}
       <button class="btn btn-gold" data-act="cplay" ${sel ? '' : 'disabled'}>${esc(sel ? t('cd.play', { card: cName(sel.id) }) : t('cd.pick'))}</button>
     </div>`;
-  const ending = cd.turnsLeft <= cd.players.length * 5 ? `<p class="away-note" role="status">${esc(cd.turnsLeft ? t('cd.ending', { n: cd.turnsLeft }) : t('cd.endingNow'))}</p>` : '';
   return `<div class="quiz-progress cd-strip">${strip}</div>
     <div class="turn-banner${mine ? '' : ' opp'}"><span class="turn-dot" aria-hidden="true"></span><span>${esc(mine ? t('om.yourTurn') : t('om.theirTurn', { name: cdName(cd.turnId) }))}</span> <b id="om-clock"></b></div>
-    ${ending}
     <div class="panel cd-table">
       <p class="kicker">${esc(t('cd.connectTo'))}</p>
-      <div class="cd-top">${cardHTML(cd.match, { cls: ' big' })}${special ? cardHTML(cd.top) : ''}</div>
+      <div class="cd-top">${cardHTML(cd.match, { cls: ' big' })}${special ? cardHTML(cd.top) : ''}
+        <button type="button" class="fcard fc-deck${stuck ? ' must' : ''}" data-act="cdraw" ${mine && !cd.drew ? '' : 'disabled'}>
+          <span class="fc-kind">${esc(t('cd.deck'))}</span><span class="fc-ico fc-init" aria-hidden="true">${cd.deck}</span><span class="fc-name">${esc(t('cd.draw'))}</span>
+        </button></div>
       <p class="cd-last" role="status">${esc(lastMoveText())}</p>
     </div>
+    ${stuck ? `<p class="away-note" role="status">${esc(t('cd.stuck'))}</p>` : ''}
     ${me.out ? `<p class="away-note">${esc(t('cd.youLeft'))}</p>` : `<div class="cd-hand">${hand}</div>`}
     ${actions}`;
 }
 function cardsOverHTML(){
   const cd = net.cd, w = cd.players.find(p => p.id === cd.winnerId) || { name: '?', color: 0 };
-  const reason = t({ empty: 'cd.overEmpty', fewest: 'cd.overFewest', left: 'cd.overLeft' }[cd.reason], { name: w.name });
+  const reason = t({ empty: 'cd.overEmpty', left: 'cd.overLeft' }[cd.reason], { name: w.name });
   return `<div class="final-hero">
       <p class="kicker">${esc(t('home.cdTitle'))}</p>
       <div class="trophy" aria-hidden="true">🏆</div>
@@ -1282,6 +1299,132 @@ function cardsOverHTML(){
       ${cd.reason === 'empty' ? `<p class="cd-last">${esc(lastMoveText())}</p>` : ''}
     </div>
     ${scoreboardHTML(cd.players)}
+    ${continueHTML()}`;
+}
+
+/* ============================================================
+   FOOTBALL IMPOSTOR
+   ============================================================ */
+function imName(id){ const p = net.im.players.find(x => x.id === id); return p ? (id === net.you ? t('g.you') : p.name) : ''; }
+function impostorOptionsHTML(o, host){
+  const note = `<p class="lobby-options-note">${esc(t('im.note'))}</p>`;
+  if (!host) return note + `<p class="lobby-options-note">${esc(t('im.optSummary', { n: o.clues }) + ' · ' + t(o.tip ? 'im.tipOn' : 'im.tipOff'))}</p>`;
+  return `${note}<h4 class="lobby-sub">${esc(t('im.clueRounds'))}</h4>
+    <div class="seg" role="group">${[1, 2, 3].map(n => `<button type="button" data-lclues="${n}" class="${o.clues === n ? 'active' : ''}"><span>${n}</span></button>`).join('')}</div>
+    <h4 class="lobby-sub">${esc(t('im.tip'))}</h4>
+    <div class="seg cd-seg2" role="group">${[[1, 'im.tipOn', 'im.tipOnSub'], [0, 'im.tipOff', 'im.tipOffSub']].map(([v, k, s]) =>
+      `<button type="button" data-ltip="${v}" class="${!!o.tip === !!v ? 'active' : ''}"><span>${esc(t(k))}</span><small>${esc(t(s))}</small></button>`).join('')}</div>`;
+}
+function sendClue(){
+  const im = net.im;
+  if (im.sent || im.phase !== 'clue' || im.turnId !== net.you) return;
+  if (!im.text.trim()){ toast(t('im.errEmpty')); return; }
+  im.sent = true; Sound.lock();
+  sendMsg({ type: 'impClue', text: im.text });
+}
+function handleImpostorState(m){
+  const im = net.im, ev = m.event || {}, was = im.phase, wasTurn = im.turnId;
+  notePresence(im.players, m.players);
+  net.hostId = m.hostId; net.game = 'impostor'; net.code = m.code; net.inRoom = true; net.resumed = false;
+  im.star = null; im.tip = null;
+  Object.assign(im, m, { sent: false, offset: (m.now || Date.now()) - Date.now() });
+  if (ev.kind === 'start'){ Object.assign(im, { text: '', peek: false, sel: null, overKey: '' }); Sound.whistle('double'); }
+  if (m.phase !== was || m.turnId !== wasTurn){
+    if (m.turnId !== net.you) im.text = '';
+    if (m.phase === 'clue' && m.turnId === net.you && ev.kind !== 'start') Sound.tick();
+    if (m.phase === 'vote' && was === 'clue') Sound.whistle('double');
+  }
+  if (m.phase === 'guess' && was !== 'guess'){ Object.assign(net.ms, { guessOpen: true, guessSel: null, guessPos: 'all', guessQuery: '', guessSent: false }); Sound.riser(); }
+  if (m.phase === 'over') stopTick(); else ensureTick();
+  showGameScreen();
+  if (m.phase === 'over' && !im.overKey){
+    im.overKey = m.reason;
+    if ((m.winner === 'impostor') === (m.role === 'impostor') && m.role !== 'watcher'){ Sound.win(); Confetti.burst({ count: 110, x: 0.5, y: 0.34, power: 13, life: 2.5 }); } else Sound.ooh();
+  }
+}
+function secretCardHTML(){
+  const im = net.im;
+  if (im.role === 'watcher') return `<p class="away-note">${esc(t('im.watching'))}</p>`;
+  if (!im.peek) return `<button type="button" class="im-card" data-act="ipeek"><b>${esc(t('im.showCard'))}</b><small>${esc(t('im.showCardSub'))}</small></button>`;
+  const fp = im.star ? M.findPlayer(im.star) : null;
+  const body = im.role === 'impostor'
+    ? `<b>${esc(t('im.youAre'))}</b><small>${esc(im.tip ? t('im.tipText', { pos: POSITIONS[im.tip][lang()] }) : t('im.youAreSub'))}</small>`
+    : `<b>${esc(pName(im.star))}</b><small>${esc(t('im.crewSub'))}</small>`;
+  return `<button type="button" class="im-card open${im.role === 'impostor' ? ' bad' : ''}" data-act="ipeek">${body}<small>${esc(t('im.hideCard'))}</small></button>`;
+}
+function cluesHTML(){
+  const im = net.im;
+  if (!im.clues.length) return '';
+  const rows = [];
+  im.players.forEach(p => {
+    const mine = im.clues.filter(c => c.by === p.id);
+    if (mine.length) rows.push(`<div class="note-row im-row">${crestHTML(p, 'crest-sm')}<span class="note-main"><span class="note-meta">${esc(imName(p.id))}</span>
+      <span class="note-q">${mine.map(c => esc(c.text || t('im.noClue'))).join(' · ')}</span></span></div>`);
+  });
+  return `<div class="panel ms-notes"><h3 class="panel-title">${esc(t('im.clues'))}</h3><div class="im-clues">${rows.join('')}</div></div>`;
+}
+function impostorViewHTML(){
+  const im = net.im, you = net.you, me = im.players.find(p => p.id === you) || {};
+  if (!im.phase) return '';
+  if (im.phase === 'over') return impostorOverHTML();
+  const mine = im.turnId === you, plays = im.role !== 'watcher' && !me.out;
+  const banner = (txt, on) => `<div class="turn-banner${on ? '' : ' opp'}"><span class="turn-dot" aria-hidden="true"></span><span>${esc(txt)}</span> <b id="om-clock"></b></div>`;
+  if (im.phase === 'clue'){
+    return `<div class="chip-row"><span class="chip chip-main">${esc(t('im.round', { n: im.round, total: im.rounds }))}</span></div>
+      ${banner(mine ? t('im.yourClue') : t('im.theirClue', { name: imName(im.turnId) }), mine)}
+      ${secretCardHTML()}
+      ${mine ? `<div class="panel im-say"><label class="field"><span>${esc(t(im.role === 'impostor' ? 'im.sayImpostor' : 'im.sayCrew'))}</span>
+          <input id="im-clue" type="text" maxlength="30" autocomplete="off" enterkeyhint="send" value="${esc(im.text)}" placeholder="${esc(t('im.cluePh'))}"></label>
+        <button class="btn btn-gold btn-xl" data-act="iclue">${esc(t('im.sendClue'))}</button></div>` : ''}
+      ${cluesHTML()}`;
+  }
+  if (im.phase === 'vote'){
+    const done = im.voted.indexOf(you) !== -1;
+    const list = im.players.filter(p => !p.out).map(p => {
+      const status = im.voted.indexOf(p.id) !== -1 ? ` <span class="lp-badge">${esc(t('im.voted'))}</span>` : '';
+      const picked = (done ? im.myVote : im.sel) === p.id;
+      return p.id === you || !plays || done
+        ? `<div class="lobby-player${picked ? ' im-sel' : ''}">${crestHTML(p, 'crest-sm')}<span class="lp-name">${esc(imName(p.id))}</span>${status}</div>`
+        : `<button type="button" class="lobby-player im-pick${picked ? ' im-sel' : ''}" data-act="ipick" data-id="${p.id}" aria-pressed="${picked}">${crestHTML(p, 'crest-sm')}<span class="lp-name">${esc(p.name)}</span>${status}</button>`;
+    }).join('');
+    return `${banner(t('im.voteTitle'), plays && !done)}
+      ${cluesHTML()}
+      <div class="panel"><h3 class="panel-title">${esc(t('im.whoIsIt'))}</h3><div class="lobby-players">${list}</div></div>
+      ${secretCardHTML()}
+      ${!plays ? '' : done ? `<p class="lobby-wait">${esc(t('im.waitVotes'))}</p>` : `<div class="ms-sticky"><button class="btn btn-gold" data-act="ivote" ${im.sel ? '' : 'disabled'}>${esc(im.sel ? t('im.voteFor', { name: imName(im.sel) }) : t('im.pickSomeone'))}</button></div>`}`;
+  }
+  // guess: the impostor was voted out and gets one shot at the name
+  if (!mine) return `${banner(t('im.caught', { name: imName(im.impostorId) }), false)}
+      <div class="panel wait-panel"><div class="wait-ico" aria-hidden="true">🕵️</div><h2 class="wait-title">${esc(t('im.lastChance', { name: imName(im.impostorId) }))}</h2></div>${cluesHTML()}`;
+  const ms = net.ms, sel = ms.guessSel ? M.findPlayer(ms.guessSel) : null;
+  return `${banner(t('im.youCaught'), true)}${cluesHTML()}
+    <div class="panel ms-pick-panel">
+      <div class="ms-tools">
+        <input id="om-search" data-ms-search="guess" type="search" value="${esc(ms.guessQuery)}" placeholder="${esc(t('ms.searchPlayer'))}" autocomplete="off" spellcheck="false" aria-label="${esc(t('ms.searchPlayer'))}">
+        <div class="pill-row">${posPillsHTML('guess')}</div>
+      </div>
+      <div class="ms-roster" id="om-roster">${mysteryRosterHTML(true)}</div>
+    </div>
+    <div class="ms-sticky"><button class="btn btn-gold" id="btn-om-confirm" data-act="mguess-confirm" ${(sel && !ms.guessSent) ? '' : 'disabled'}>${esc(ms.guessSent ? t('om.guessWait') : (sel ? t('om.guessConfirm', { name: pName(sel.id) }) : t('om.guessNeedPick')))}</button></div>`;
+}
+const IM_REASONS = { guessed: 'im.overGuessed', caught: 'im.overCaught', wrongVote: 'im.overWrongVote', tie: 'im.overTie', impostorLeft: 'im.overImpostorLeft', crewLeft: 'im.overCrewLeft' };
+function impostorOverHTML(){
+  const im = net.im, imp = im.players.find(p => p.id === im.impostorId) || { name: '?', color: 0 };
+  const votes = Object.entries(im.votes || {}).map(([from, to]) => `<div class="note-row"><span class="note-main"><span class="note-q">${esc(t('im.votedFor', { a: imName(from), b: imName(to) }))}</span></span></div>`).join('');
+  return `<div class="final-hero">
+      <p class="kicker">${esc(t('home.imTitle'))}</p>
+      <div class="trophy" aria-hidden="true">${im.winner === 'impostor' ? '🕵️' : '🏆'}</div>
+      <h1 class="final-name">${esc(t(im.winner === 'impostor' ? 'im.impostorWins' : 'im.crewWins'))}</h1>
+      <p class="final-quip">${esc(t(IM_REASONS[im.reason], { name: imName(im.accused) }))}</p>
+    </div>
+    <div class="ms-reveal-stars">
+      <div class="ms-secret-card"><span class="msc-label">${esc(t('im.theImpostor'))}</span>${crestHTML(imp)}<span class="msc-name">${esc(imName(im.impostorId))}</span></div>
+      <div class="ms-secret-card win"><span class="msc-label">${esc(t('im.thePlayer'))}</span><span class="msc-name">${esc(pName(im.star))}</span></div>
+    </div>
+    ${im.guess ? `<p class="cd-last im-center">${esc(t('im.guessedName', { x: pName(im.guess) }))}</p>` : ''}
+    ${scoreboardHTML(im.players)}
+    ${votes ? `<div class="panel ms-notes"><h3 class="panel-title">${esc(t('im.votes'))}</h3><div class="im-clues">${votes}</div></div>` : ''}
+    ${cluesHTML()}
     ${continueHTML()}`;
 }
 
@@ -1333,11 +1476,18 @@ function onRootClick(e){
   if (act === 'mguess-confirm'){
     const ms = net.ms; if (ms.guessSent || !ms.guessSel) return;
     ms.guessSent = true; Sound.lock();
-    sendMsg({ type: 'mysteryGuess', pid: ms.guessSel });
+    sendMsg({ type: net.game === 'impostor' ? 'impGuess' : 'mysteryGuess', pid: ms.guessSel });
     renderGame(); return;
   }
   if (act === 'mend-turn'){ Sound.pop(); sendMsg({ type: 'mysteryEndTurn' }); return; }
 
+  if (act === 'ipeek'){ net.im.peek = !net.im.peek; Sound.pop(); renderGame(); return; }
+  if (act === 'iclue'){ sendClue(); return; }
+  if (act === 'ipick'){ net.im.sel = el.dataset.id; Sound.pop(); renderGame(); return; }
+  if (act === 'ivote'){
+    const im = net.im; if (im.sent || !im.sel) return;
+    im.sent = true; Sound.lock(); sendMsg({ type: 'impVote', target: im.sel }); return;
+  }
   if (act === 'cpick'){
     const cd = net.cd, uid = Number(el.dataset.uid);
     cd.sel = cd.sel === uid ? null : uid; Sound.pop(); renderGame(); return;
@@ -1367,6 +1517,7 @@ function onRootClick(e){
 }
 
 function onRootInput(e){
+  if (e.target.id === 'im-clue'){ net.im.text = e.target.value; return; }
   const tgt = e.target.closest('[data-ms-search]'); if (!tgt) return;
   const which = tgt.dataset.msSearch;
   if (which === 'pick') net.ms.query = tgt.value; else net.ms.guessQuery = tgt.value;
@@ -1378,7 +1529,8 @@ function onOrLeave(){
   const ms = net.ms, qz = net.qz;
   const inProgress = (net.game === 'mystery' && ms.phase && ms.phase !== 'over' && !ms.over)
     || (net.game === 'quiz' && qz.phase && qz.phase !== 'final')
-    || (net.game === 'cards' && net.cd.phase === 'turn');
+    || (net.game === 'cards' && net.cd.phase === 'turn')
+    || (net.game === 'impostor' && net.im.phase && net.im.phase !== 'over');
   if (inProgress && !window.confirm(t('on.leaveConfirm'))) return;
   leaveRoom();
 }
@@ -1422,6 +1574,7 @@ function bind(){
   $('lobby-games').addEventListener('click', onLobbyOptionsClick);
   $('og-root').addEventListener('click', onRootClick);
   $('og-root').addEventListener('input', onRootInput);
+  $('og-root').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'im-clue'){ e.preventDefault(); sendClue(); } });
 
   document.addEventListener('keydown', (e) => {
     if (TB.screen() !== 'screen-online-game' || net.game !== 'quiz') return;

@@ -21,7 +21,7 @@ const how = (a, b) => (D.link(a, b) || {}).how || null;
 const deck = D.deckList(), ids = Object.keys(D.CARDS);
 ids.forEach(id => {
   const c = D.CARDS[id];
-  ok(c.en && /[\u0600-\u06FF]/.test(c.ar) && c.icon, 'card has both names and an icon: ' + id);
+  ok(c.en && /[\u0600-\u06FF]/.test(c.ar), 'card has both names: ' + id);
   const n = deck.filter(x => x !== id && D.link(id, x)).length;
   ok(n >= deck.length * 0.12, `card is not a dead end: ${id} (${n})`);
 });
@@ -52,8 +52,13 @@ g = rig(P3, { a: ['club:psg', 'club:real'], b: spare, c: spare }, 'club:barca');
 ok(G.play(g, 'a', g.hands.a[0].uid) === null && g.hands.a.length === 2, 'with hints on a card that does not fit is refused');
 ok(G.play(g, 'b', g.hands.b[0].uid) === null, 'cannot play out of turn');
 ok(G.pass(g, 'a') === null, 'cannot end the turn before drawing');
-ok(G.draw(g, 'a').drawn === 1 && G.draw(g, 'a') === null, 'one draw per turn');
+g.deck.push({ uid: 5000, id: 'player:messi' });
+ok(G.draw(g, 'a').drawn === 1 && g.turnId === 'a' && G.draw(g, 'a') === null, 'a drawn card that connects can be played; one draw per turn');
 ok(G.pass(g, 'a').kind === 'pass' && g.turnId === 'b', 'turn can end after drawing');
+g = rig(P3, { a: ['club:psg'], b: spare, c: spare }, 'club:barca');
+g.deck.push({ uid: 5000, id: 'player:pele' });
+ev = G.draw(g, 'a');
+ok(ev.passed && g.turnId === 'b' && g.hands.a.length === 2, 'no card connects even after drawing: the turn passes by itself');
 g = rig(P3, { a: ['club:psg', 'club:real'], b: spare, c: spare }, 'club:barca'); g.hints = false;
 ev = G.play(g, 'a', g.hands.a[0].uid);
 ok(ev.kind === 'wrong' && g.hands.a.length === 3 && g.turnId === 'b', 'with hints off a wrong card costs a card and the turn');
@@ -72,6 +77,7 @@ for (let k = 0; k < 300; k++){
   while (!g.winnerId && ++turns < 5000){
     const me = g.turnId, fit = () => g.hands[me].find(c => D.link(g.match, c.id));
     if (!fit()) G.draw(g, me);
+    if (g.turnId !== me) continue;
     if (k % 2 && turns % 11 === 0) G.play(g, me, g.hands[me][0].uid);
     else if (fit()) G.play(g, me, fit().uid);
     else G.pass(g, me);

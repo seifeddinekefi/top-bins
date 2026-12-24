@@ -5,6 +5,7 @@
    - WebSocket rooms for phone multiplayer:
        * Mystery Star: 1 v 1 duel, or a group hunt for one hidden star with 3-8 players
        * Link-Up: football card game for 2-8 players (rules in lib/cards-game.js)
+       * Football Impostor: hidden-role game for 3-8 players (rules in lib/impostor-game.js)
        * Top Bins Quiz 2–8 players (server-side timer, scoring, reveal, ET)
    Run:  node server.js        (PORT=3000 by default, HOST_IP override)
    ============================================================ */
@@ -22,8 +23,10 @@ require('./public/js/questions-ar.js');           // attaches .ar to every quest
 const MYSTERY = require('./public/js/mystery-data.js');
 const CARDS = require('./public/js/cards-data.js');
 const CardsGame = require('./lib/cards-game.js');
+const Impostor = require('./lib/impostor-game.js');
 
-const GAMES = ['mystery', 'quiz', 'cards'];
+const GAMES = ['mystery', 'quiz', 'cards', 'impostor'];
+const minPlayersOf = game => (game === 'impostor' ? Impostor.RULES.minPlayers : 2);
 
 const PORT = Math.max(1, Number(process.env.PORT) || 3000);
 const envMs = (key, dflt) => { const n = Number(process.env[key]); return n > 0 ? n : dflt; };
@@ -146,7 +149,9 @@ function sanitizeOptions(o, base){
   const clock = [0, 20, 45].includes(Number(o && o.clock)) ? Number(o.clock) : (b.clock != null ? b.clock : 20);
   const hand = CARDS.RULES.handSizes.includes(Number(o && o.hand)) ? Number(o.hand) : (b.hand || CARDS.RULES.handSize);
   const hints = o && typeof o.hints === 'boolean' ? o.hints : b.hints !== false;
-  return { rounds, clock, hand, hints };
+  const clues = Impostor.RULES.clueRounds.includes(Number(o && o.clues)) ? Number(o.clues) : (b.clues || Impostor.RULES.defaultClueRounds);
+  const tip = o && typeof o.tip === 'boolean' ? o.tip : b.tip !== false;
+  return { rounds, clock, hand, hints, clues, tip };
 }
 function shuffleArr(a){
   for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
@@ -182,7 +187,7 @@ function lobbyPayload(room){
     options: room.options,
     joinUrl: room.joinUrl,
     qr: room.qr || null,
-    minPlayers: 2,
+    minPlayers: minPlayersOf(room.game),
     maxPlayers: MAX_PLAYERS
   };
 }
@@ -209,7 +214,7 @@ function newRoom(game, options){
     code: makeCode(), game, hostId: null, players: [], state: 'lobby',
     options: sanitizeOptions(options || {}), createdAt: nowMs(), seq: 0,
     timer: null, qr: null, qrPromise: null, joinUrl: '',
-    quiz: null, mystery: null, cards: null,
+    quiz: null, mystery: null, cards: null, imp: null,
     past: new Map(),          // seat token -> { name, wins } of players whose seat ran out
     usedStars: new Set()      // group hunt: hidden stars already used tonight
   };
@@ -272,9 +277,9 @@ function restoreWins(room, player, token){
   player.wins = old.wins;
   room.past.delete(token);
 }
-function awardWin(room, id){
+function awardWin(room, id, trophies){
   const p = room.players.find(x => x.id === id);
-  if (p) p.wins++;
+  if (p) p.wins += trophies || 1;
 }
 function clearAway(player){
   clearTimeout(player.graceTimer); clearTimeout(player.holdTimer);
@@ -310,6 +315,7 @@ function resumeSeat(ws, room, player){
 function broadcastRoom(room){
   if (room.state === 'lobby') broadcastLobby(room);
   else if (room.game === 'cards') broadcastCards(room, null);
+  else if (room.game === 'impostor') broadcastImpostor(room, null);
   else if (room.game === 'mystery'){
     if (room.mystery.phase === 'over') broadcastMysteryOver(room);
     else broadcastMysteryState(room, null);
@@ -344,11 +350,10 @@ function handleStart(ws){
   const room = requireRoom(ws); const player = requirePlayer(room, ws);
   if (!room || !player || room.hostId !== player.id || room.state !== 'lobby') return;
   const players = connectedPlayers(room);
-  if (room.game === 'cards'){
-    if (players.length < 2) return;
-    startCards(room);
-  } else if (room.game === 'mystery'){
-    if (players.length < 2) return;
+  if (players.length < minPlayersOf(room.game)) return;
+  if (room.game === 'impostor') startImpostor(room);
+  else if (room.game === 'cards') startCards(room);
+  else if (room.game === 'mystery'){
     if (room.players.length > 2){ startHunt(room); return; }
     room.state = 'playing';
     room.mystery = {
@@ -382,7 +387,7 @@ function handleRematch(ws){
   room.players = presentPlayers(room);
   if (!room.players.length){ deleteRoom(room); return; }
   if (!room.players.some(p => p.id === room.hostId)) room.hostId = room.players[0].id;
-  room.state = 'lobby'; room.quiz = null; room.mystery = null; room.cards = null;
+  room.state = 'lobby'; room.quiz = null; room.mystery = null; room.cards = null; room.imp = null;
   broadcastLobby(room);
 }
 
@@ -401,6 +406,10 @@ function dropCurrent(ws){
     player.holdTimer = setTimeout(() => { player.holding = false; checkQuizProgress(room); }, REJOIN_HOLD_MS);
   }
   log(`${player.name} lost connection to room ${room.code}`);
+  if (room.imp && room.state === 'playing'){          // the vote does not wait for someone who dropped
+    const before = impostorStep(room.imp);
+    if (Impostor.closeVoteIfDone(room.imp, connectedIn(room))){ afterImpostorMove(room, null, before); return; }
+  }
   if (!checkQuizProgress(room)) broadcastRoom(room);
 }
 
@@ -429,6 +438,12 @@ function handlePlayerExit(room, player){
     rememberWins(room, player);
     room.players = room.players.filter(p => p.id !== player.id);
     broadcastLobby(room);
+    return;
+  }
+  if (room.game === 'impostor'){
+    const before = impostorStep(room.imp);
+    Impostor.remove(room.imp, player.id, connectedIn(room));
+    afterImpostorMove(room, null, before);
     return;
   }
   if (room.game === 'cards'){
@@ -500,12 +515,16 @@ function broadcastMysteryOver(room){ broadcast(room, mysteryOverPayload(room)); 
 
 /* ---- Group hunt (3-8 players): one hidden star picked by the server, everyone hears every
    answer, a wrong guess knocks you out, first correct guess or last one standing wins. ---- */
-function startHunt(room){
+function pickStar(room){                             // no repeats in one room until all have been used
   const all = MYSTERY.MYSTERY_PLAYERS.map(p => p.id);
   let pool = all.filter(id => !room.usedStars.has(id));
   if (!pool.length){ room.usedStars.clear(); pool = all; }
   const star = pool[randInt(0, pool.length - 1)];
   room.usedStars.add(star);
+  return star;
+}
+function startHunt(room){
+  const star = pickStar(room);
   room.state = 'playing';
   room.mystery = {
     mode: 'group', phase: 'turn', star, out: {}, misses: [], turnId: null, endsAt: null,
@@ -662,7 +681,6 @@ function broadcastCards(room, event){
     type: 'cardsState', game: 'cards', code: room.code, hostId: room.hostId,
     phase: g.winnerId ? 'over' : 'turn', turnId: g.turnId, dir: g.dir, drew: g.drew, hints: g.hints,
     top: g.pile[g.pile.length - 1].id, match: g.match, deck: g.deck.length,
-    turnsLeft: Math.max(0, g.maxTurns - g.turns),
     winnerId: g.winnerId, reason: g.reason, endsAt: g.winnerId ? null : g.endsAt, event: event || null, now: nowMs(),
     players: room.players.map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, wins: p.wins, cards: g.hands[p.id].length, out: !!g.out[p.id] }))
   };
@@ -683,9 +701,76 @@ function handleCards(ws, msg){
   if (!room || !player || room.game !== 'cards' || room.state !== 'playing' || !room.cards) return;
   const g = room.cards, ok = connectedIn(room);
   const event = msg.type === 'cardPlay' ? CardsGame.play(g, player.id, msg.uid, ok)
-    : msg.type === 'cardDraw' ? CardsGame.draw(g, player.id)
+    : msg.type === 'cardDraw' ? CardsGame.draw(g, player.id, ok)
     : CardsGame.pass(g, player.id, ok);
-  if (event) afterCardMove(room, event, event.kind !== 'draw');
+  if (event) afterCardMove(room, event, event.kind !== 'draw' || event.passed);
+}
+
+/* ============================================================
+   FOOTBALL IMPOSTOR (online)
+   ============================================================ */
+const impostorStep = g => [g.phase, g.round, g.pos].join(':');
+
+function startImpostor(room){
+  room.state = 'playing';
+  room.imp = Impostor.create(connectedPlayers(room).map(p => p.id), { star: pickStar(room), rounds: room.options.clues });
+  room.players.forEach(p => { if (!p.connected) room.imp.out[p.id] = true; });   // away at kick-off: watches this one
+  armImpostorTimer(room);
+  broadcastImpostor(room, { kind: 'start' });
+  log(`room ${room.code}: Football Impostor started with ${room.imp.order.length} players`);
+}
+function armImpostorTimer(room){
+  const g = room.imp;
+  const ms = envMs('IMPOSTOR_PHASE_MS', Impostor.RULES.seconds[g.phase] * 1000);
+  clearTimer(room);
+  g.endsAt = nowMs() + ms;
+  room.timer = setTimeout(() => {
+    if (room.imp !== g || g.phase === 'over') return;
+    const before = impostorStep(g);
+    afterImpostorMove(room, Impostor.timeUp(g, connectedIn(room)), before);
+  }, ms);
+}
+/* Each player gets their own view: only the crew is sent the footballer, and nobody is told who
+   the impostor is until the vote has settled it. */
+function broadcastImpostor(room, event){
+  const g = room.imp, over = g.phase === 'over', shown = over || g.phase === 'guess';
+  const base = {
+    type: 'impostorState', game: 'impostor', code: room.code, hostId: room.hostId,
+    phase: g.phase, round: g.round, rounds: g.rounds, turnId: g.turnId, clues: g.clues,
+    voted: Object.keys(g.votes), votes: shown ? g.votes : null, accused: shown ? g.accused : null,
+    impostorId: shown ? g.impostor : null, winner: g.winner, reason: g.reason, guess: g.guess,
+    endsAt: over ? null : g.endsAt, event: event || null, now: nowMs(),
+    players: room.players.map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, wins: p.wins, out: !!g.out[p.id] }))
+  };
+  const pos = MYSTERY.findPlayer(g.star).pos;
+  room.players.forEach(p => {
+    if (!p.connected) return;
+    const role = !g.order.includes(p.id) ? 'watcher' : (p.id === g.impostor ? 'impostor' : 'crew');
+    const mine = { role, myVote: g.votes[p.id] || null };
+    if (over || role === 'crew') mine.star = g.star;
+    if (role === 'impostor' && room.options.tip) mine.tip = pos;
+    send(p.ws, Object.assign(mine, base));
+  });
+}
+function afterImpostorMove(room, event, before){
+  const g = room.imp;
+  if (g.phase === 'over' && room.state !== 'over'){
+    clearTimer(room);
+    room.state = 'over';
+    Impostor.winners(g).forEach(id => awardWin(room, id, Impostor.RULES.trophies[g.winner]));
+    log(`room ${room.code}: Football Impostor over, ${g.winner} won (${g.reason})`);
+  } else if (g.phase !== 'over' && impostorStep(g) !== before) armImpostorTimer(room);
+  broadcastImpostor(room, event);
+}
+function handleImpostor(ws, msg){
+  const room = requireRoom(ws); const player = requirePlayer(room, ws);
+  if (!room || !player || room.game !== 'impostor' || room.state !== 'playing' || !room.imp) return;
+  const g = room.imp, ok = connectedIn(room), before = impostorStep(g);
+  const event = msg.type === 'impClue' ? Impostor.clue(g, player.id, msg.text, ok)
+    : msg.type === 'impVote' ? Impostor.vote(g, player.id, String(msg.target || ''), ok)
+    : Impostor.guess(g, player.id, String(msg.pid || ''));
+  if (event && event.error) sendErr(ws, event.error);
+  else if (event) afterImpostorMove(room, event, before);
 }
 
 /* ============================================================
@@ -937,6 +1022,7 @@ wss.on('connection', (ws, req) => {
         case 'mysteryEndTurn': handleMysteryEndTurn(ws); break;
         case 'mysteryGuess': handleMysteryGuess(ws, msg); break;
         case 'cardPlay': case 'cardDraw': case 'cardPass': handleCards(ws, msg); break;
+        case 'impClue': case 'impVote': case 'impGuess': handleImpostor(ws, msg); break;
         case 'quizSubmit': handleQuizSubmit(ws, msg); break;
         case 'quizReady': handleQuizReady(ws); break;
         default: break;

@@ -16,26 +16,26 @@ const POSITIONS = {
 };
 
 const NATIONS = {
-  AR: { en: 'Argentina', ar: 'الأرجنتين', flag: '🇦🇷' },
-  BR: { en: 'Brazil',    ar: 'البرازيل',  flag: '🇧🇷' },
-  FR: { en: 'France',    ar: 'فرنسا',     flag: '🇫🇷' },
-  EN: { en: 'England',   ar: 'إنجلترا',   flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿' },
-  ES: { en: 'Spain',     ar: 'إسبانيا',   flag: '🇪🇸' },
-  PT: { en: 'Portugal',  ar: 'البرتغال',  flag: '🇵🇹' },
-  DE: { en: 'Germany',   ar: 'ألمانيا',   flag: '🇩🇪' },
-  IT: { en: 'Italy',     ar: 'إيطاليا',   flag: '🇮🇹' },
-  BE: { en: 'Belgium',   ar: 'بلجيكا',    flag: '🇧🇪' },
-  NL: { en: 'Netherlands', ar: 'هولندا',  flag: '🇳🇱' },
-  CA: { en: 'Canada',    ar: 'كندا',      flag: '🇨🇦' },
-  SN: { en: 'Senegal',   ar: 'السنغال',   flag: '🇸🇳' },
-  CI: { en: 'Ivory Coast', ar: 'ساحل العاج', flag: '🇨🇮' },
-  CM: { en: 'Cameroon',  ar: 'الكاميرون', flag: '🇨🇲' },
-  HR: { en: 'Croatia',   ar: 'كرواتيا',   flag: '🇭🇷' },
-  NO: { en: 'Norway',    ar: 'النرويج',   flag: '🇳🇴' },
-  EG: { en: 'Egypt',     ar: 'مصر',       flag: '🇪🇬' },
-  PL: { en: 'Poland',    ar: 'بولندا',    flag: '🇵🇱' },
-  SE: { en: 'Sweden',    ar: 'السويد',    flag: '🇸🇪' },
-  DZ: { en: 'Algeria',   ar: 'الجزائر',   flag: '🇩🇿' }
+  AR: { en: 'Argentina', ar: 'الأرجنتين' },
+  BR: { en: 'Brazil',    ar: 'البرازيل' },
+  FR: { en: 'France',    ar: 'فرنسا' },
+  EN: { en: 'England',   ar: 'إنجلترا' },
+  ES: { en: 'Spain',     ar: 'إسبانيا' },
+  PT: { en: 'Portugal',  ar: 'البرتغال' },
+  DE: { en: 'Germany',   ar: 'ألمانيا' },
+  IT: { en: 'Italy',     ar: 'إيطاليا' },
+  BE: { en: 'Belgium',   ar: 'بلجيكا' },
+  NL: { en: 'Netherlands', ar: 'هولندا' },
+  CA: { en: 'Canada',    ar: 'كندا' },
+  SN: { en: 'Senegal',   ar: 'السنغال' },
+  CI: { en: 'Ivory Coast', ar: 'ساحل العاج' },
+  CM: { en: 'Cameroon',  ar: 'الكاميرون' },
+  HR: { en: 'Croatia',   ar: 'كرواتيا' },
+  NO: { en: 'Norway',    ar: 'النرويج' },
+  EG: { en: 'Egypt',     ar: 'مصر' },
+  PL: { en: 'Poland',    ar: 'بولندا' },
+  SE: { en: 'Sweden',    ar: 'السويد' },
+  DZ: { en: 'Algeria',   ar: 'الجزائر' }
 };
 
 const AFRICA = new Set(['SN', 'CI', 'CM', 'EG', 'GH', 'NG', 'DZ', 'MA', 'TN', 'LR', 'ZA', 'ML', 'BF', 'TZ', 'ZM']);

@@ -11,9 +11,8 @@ const RULES = {
   handSizes: [5, 7, 10],
   handSize: 7,
   turnSeconds: 45,
-  turnsPerPlayer: 30,           // after this many turns each, the fewest cards wins
   wrongCardPenalty: 1,          // cards drawn for a wrong card when hints are off
-  copies: { player: 1, club: 2, nation: 2, league: 2, honour: 2, red: 6, sub: 6, wild: 8 }
+  copies: { player: 1, club: 2, nation: 1, league: 3, honour: 2, red: 6, sub: 6, wild: 10 }
 };
 
 const CLUBS = {
@@ -66,11 +65,11 @@ function add(kind, key, card){
   CARDS[id] = Object.assign({ id, kind, key }, card);
 }
 M.MYSTERY_PLAYERS.forEach(p => add('player', p.id, {
-  en: p.name.en, ar: p.name.ar, icon: M.NATIONS[p.nat].flag, nation: p.nat, clubs: p.clubs, leagues: p.leagues,
+  en: p.name.en, ar: p.name.ar, nation: p.nat, clubs: p.clubs, leagues: p.leagues,
   won: p.honors.concat(UCL3_PLAYERS.has(p.id) ? ['ucl3'] : [])
 }));
 Object.keys(CLUBS).forEach(k => add('club', k, Object.assign({ icon: '🛡️', nation: LEAGUES[CLUBS[k].league].nation }, CLUBS[k])));
-Object.keys(NATION_WON).forEach(k => add('nation', k, { en: M.NATIONS[k].en, ar: M.NATIONS[k].ar, icon: M.NATIONS[k].flag, won: NATION_WON[k] }));
+Object.keys(NATION_WON).forEach(k => add('nation', k, { en: M.NATIONS[k].en, ar: M.NATIONS[k].ar, icon: '🎽', won: NATION_WON[k] }));
 Object.keys(LEAGUES).forEach(k => add('league', k, Object.assign({ icon: '🏟️' }, LEAGUES[k])));
 Object.keys(HONOURS).forEach(k => add('honour', k, HONOURS[k]));
 Object.keys(SPECIALS).forEach(k => add(k, '', SPECIALS[k]));

@@ -73,7 +73,7 @@ Object.keys(M.MYSTERY_CATS).forEach(c => {
   ok(cats[c] >= 2, 'category ' + c + ' has at least 2 questions');
 });
 Object.keys(M.POSITIONS).forEach(k => ok(M.POSITIONS[k].en && M.POSITIONS[k].ar && M.POSITIONS[k].shortEn && M.POSITIONS[k].shortAr, 'bilingual position ' + k));
-Object.keys(M.NATIONS).forEach(k => ok(M.NATIONS[k].en && M.NATIONS[k].ar && M.NATIONS[k].flag, 'bilingual nation ' + k));
+Object.keys(M.NATIONS).forEach(k => ok(M.NATIONS[k].en && M.NATIONS[k].ar && M.NATIONS[k].flag === undefined, 'bilingual nation ' + k));
 console.log('  question groups:', JSON.stringify(cats));
 
 // answerQuestion accepts player objects and ids, same result

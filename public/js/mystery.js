@@ -102,7 +102,6 @@ function rosterHTML(which){
     const nat = NATIONS[p.nat];
     const posTxt = isAr() ? POSITIONS[p.pos].shortAr : POSITIONS[p.pos].shortEn;
     return `<button type="button" class="ms-pick${sel === p.id ? ' sel' : ''}" data-pid="${p.id}">
-      <span class="mp-flag" aria-hidden="true">${nat ? nat.flag : ''}</span>
       <span class="mp-main">
         <span class="mp-name">${esc(pName(p))}</span>
         <span class="mp-pos">${esc(posTxt)} · ${esc(isAr() && nat ? nat.ar : (nat ? nat.en : p.nat))}</span>
@@ -326,7 +325,6 @@ function renderOver(){
     const posTxt = p ? (isAr() ? POSITIONS[p.pos].ar : POSITIONS[p.pos].en) : '';
     return `<div class="ms-secret-card${i === w ? ' win' : ''}">
       <span class="msc-label">${esc(t('ms.secretOf', { name: game.names[i] }))}</span>
-      <span class="msc-flag" aria-hidden="true">${nat ? nat.flag : ''}</span>
       <span class="msc-name">${esc(p ? pName(p) : '—')}</span>
       <span class="msc-sub">${esc(posTxt)}${p ? ` · ${esc(isAr() ? nat.ar : nat.en)}` : ''}</span>
     </div>`;
