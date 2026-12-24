@@ -261,7 +261,7 @@ function doCreate(){
   TB.savePlayerName(name);
   const btn = $('btn-create-room'); btn.disabled = true; btn.textContent = t('on.connecting');
   dial().then(() => {
-    if (!sendMsg({ type: 'create', game, name: name })) throw new Error('send');
+    if (!sendMsg({ type: 'create', game, name: name, seen: TB.seen.all() })) throw new Error('send');
   }).catch(dialFailed).finally(() => {
     btn.disabled = false; btn.textContent = t('on.createBtn');
   });
@@ -274,7 +274,7 @@ function doJoin(name, code){
   const btn = $('btn-join-room'); btn.disabled = true; btn.textContent = t('on.connecting');
   dial().then(() => {
     const seat = readSeat(deviceStore);
-    if (!sendMsg({ type: 'join', code: code, name: name, token: seat && seat.code === code ? seat.token : undefined })) throw new Error('send');
+    if (!sendMsg({ type: 'join', code: code, name: name, token: seat && seat.code === code ? seat.token : undefined, seen: TB.seen.all() })) throw new Error('send');
   }).catch(dialFailed).finally(() => {
     btn.disabled = false; btn.textContent = t('on.joinBtn');
   });
@@ -520,6 +520,7 @@ function handleMysteryState(m){
 function handleMysteryOver(m){
   stopTick();
   const ms = net.ms;
+  TB.seen.add('star', m.star);
   ms.players = m.players || [];
   ms.order = m.order || [];
   ms.mode = m.mode || 'duel'; ms.out = m.out || []; ms.misses = m.misses || [];
@@ -900,6 +901,7 @@ function handleQuizState(m){
   s.players = m.players || []; s.phase = m.phase;
   const resumed = net.resumed; net.resumed = false;
   if (resumed) s.readyLocal = false;
+  TB.seen.add('quiz', m.qid);                          // only known once the answer is out
   if (m.phase === 'question'){
     const r = m.round;
     const key = r.isET ? ('et' + r.etCount) : ('r' + r.no);
@@ -1360,6 +1362,7 @@ function handleImpostorState(m){
   notePresence(im.players, m.players);
   net.hostId = m.hostId; net.game = 'impostor'; net.code = m.code; net.inRoom = true; net.resumed = false;
   im.star = null; im.tip = null;
+  TB.seen.add('star', m.star);
   Object.assign(im, m, { sent: false, offset: (m.now || Date.now()) - Date.now() });
   if (ev.kind === 'start'){ Object.assign(im, { text: '', peek: false, sel: null, overKey: '' }); Sound.whistle('double'); }
   if (m.phase !== was || m.turnId !== wasTurn){
@@ -1475,6 +1478,7 @@ function handleCareerState(m){
   const cp = net.cp, ms = net.ms, ev = m.event || {}, newRound = m.round !== cp.round || !cp.phase;
   notePresence(cp.players, m.players);
   net.hostId = m.hostId; net.game = 'career'; net.code = m.code; net.inRoom = true; net.resumed = false;
+  TB.seen.add('career', m.star);
   Object.assign(cp, m, { offset: (m.now || Date.now()) - Date.now() });
   ms.guessOpen = true; ms.guessSent = false;
   if (newRound){ ms.guessSel = null; ms.guessPos = 'all'; ms.guessQuery = ''; }

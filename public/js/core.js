@@ -51,6 +51,24 @@ function saveJSON(key, val){
   try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* storage unavailable */ }
 }
 
+/* Questions and footballers this phone has already seen, oldest first, so games bring new ones first. */
+const STORE_SEEN = 'rakcha_seen_v1';
+const seen = {
+  all(){ return loadJSON(STORE_SEEN, null) || {}; },
+  add(kind, id){
+    if (!id) return;
+    const s = seen.all(), list = s[kind] || [];
+    if (list[list.length - 1] === id) return;
+    s[kind] = list.filter(x => x !== id).concat(id).slice(-200);
+    saveJSON(STORE_SEEN, s);
+  },
+  /* Never seen first, in random order, then the ones seen longest ago. */
+  order(kind, items){
+    const list = seen.all()[kind] || [];
+    return shuffle(items.slice()).sort((a, b) => list.indexOf(a.id) - list.indexOf(b.id));
+  }
+};
+
 let toastTimer = null;
 function toast(msg){
   const el = $('toast');
@@ -309,7 +327,7 @@ function recordMatchResult(players, winnerIds){
 
 window.TB = Object.assign(window.TB || {}, {
   KITS, $, $$, esc, shuffle, pick, randInt, kitOf, kitName, initials, crestHTML,
-  loadJSON, saveJSON, toast, Sound, Confetti, renderGoalLine, renderHallOfFame, recordMatchResult,
+  loadJSON, saveJSON, seen, toast, Sound, Confetti, renderGoalLine, renderHallOfFame, recordMatchResult,
   STORE_HOF
 });
 })();

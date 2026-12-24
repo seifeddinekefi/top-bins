@@ -224,7 +224,7 @@ function startMatch(){
   saveSetup();
   state.players.forEach(p => { p.score = 0; p.captainUsed = false; p.stats = newStats(); });
   state.roundIndex = 0; state.phase = 'main'; state.etCount = 0; state.turn = 0;
-  state.deck = shuffle(QUESTIONS.slice());
+  state.deck = TB.seen.order('quiz', QUESTIONS);
   state.twistRound = state.rounds >= 5 ? randInt(2, state.rounds - 2) : -1;
   state.round = null; state.input = ''; state.captainArmed = false;
   state.active = true;
@@ -234,8 +234,10 @@ function startMatch(){
   startRound();
 }
 function drawQuestion(){
-  if (!state.deck.length) state.deck = shuffle(QUESTIONS.slice());
-  return state.deck.pop();
+  if (!state.deck.length) state.deck = TB.seen.order('quiz', QUESTIONS);
+  const q = state.deck.shift();
+  TB.seen.add('quiz', q.id);
+  return q;
 }
 function clearTimer(){ if (state.timer){ clearInterval(state.timer); state.timer = null; } }
 function roundLabel(){

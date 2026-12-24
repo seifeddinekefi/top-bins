@@ -15,6 +15,7 @@ const URL_WS = `ws://127.0.0.1:${PORT}`;
 
 const { QUESTIONS } = require(path.join(ROOT, 'public/js/questions.js'));
 const MYSTERY = require(path.join(ROOT, 'public/js/mystery-data.js'));
+const { CAREERS } = require(path.join(ROOT, 'lib/career-data.js'));
 const ANSWER_BY_TEXT = {};
 QUESTIONS.forEach(q => { ANSWER_BY_TEXT[q.q] = q.a; });
 
@@ -74,7 +75,7 @@ async function httpGet(p, headers){
 function startServer(){
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
-      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800', MYSTERY_TURN_MS: '2500', CARD_TURN_MS: '2500', IMPOSTOR_PHASE_MS: '2500', CAREER_STEP_MS: '900' }), stdio: ['ignore', 'pipe', 'pipe']
+      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800', MYSTERY_TURN_MS: '2500', CARD_TURN_MS: '2500', IMPOSTOR_PHASE_MS: '2500', CAREER_STEP_MS: '900', LIVE_DATA: 'off' }), stdio: ['ignore', 'pipe', 'pipe']
     });
     let out = '';
     const to = setTimeout(() => reject(new Error('server did not start:\n' + out)), 8000);
@@ -842,7 +843,6 @@ async function testImpostor(){
 }
 async function testCareer(){
   console.log('\nCareer Path');
-  const { CAREERS } = require('../lib/career-data.js');
   const { A, B, jA, jB, code } = await openRoom('career', { rounds: 5 });
   const st = (c, pred, from) => c.wait(m => m.type === 'careerState' && (!pred || pred(m)), 4000, from);
   const solve = s => Object.keys(CAREERS).find(id => CAREERS[id].length === s.count && s.clubs.every((c, i) => c.en === CAREERS[id][i].en && c.loan === CAREERS[id][i].loan));
@@ -875,6 +875,23 @@ async function testCareer(){
   ok(!!(await A.wait(m => m.type === 'lobby', 3000, from)), 'back to the room afterwards');
   A.close(); B2.close();
 }
+async function testDaily(){
+  console.log('\nDaily games and no repeats');
+  const r = await httpGet('/daily.json'), d = JSON.parse(r.body);
+  ok(r.status === 200 && d.day >= 1 && d.endsIn > 0 && d.endsIn <= 86400000, 'today’s games are served');
+  ok(MYSTERY.findPlayer(d.star) && CAREERS[d.career] && d.star !== d.career && d.clubs.length === CAREERS[d.career].length, 'two different footballers, with the clubs');
+  const ids = QUESTIONS.map(q => q.id), S = new Client('S'); await S.opened;
+  S.send({ type: 'create', game: 'quiz', name: 'Sam', seen: { quiz: ids.slice(1) }, options: { rounds: 5 } });
+  const { code } = await S.wait(m => m.type === 'lobby');
+  const T = new Client('T'); await T.opened;
+  T.send({ type: 'join', code, name: 'Tia', seen: { quiz: ['nonsense'] } });
+  await T.wait(m => m.type === 'lobby');
+  S.send({ type: 'start' });
+  const q = await S.wait(m => m.type === 'quizState' && m.round);
+  ok(!('qid' in q), 'the question id is not sent before the answer');
+  ok(q.round.q.qEn === QUESTIONS[0].q, 'a question a phone in the room has seen waits for the unseen one');
+  S.send({ type: 'leave' }); T.send({ type: 'leave' }); S.close(); T.close();
+}
 async function testPublicUrl(){
   console.log('\nHosted on the internet');
   const h = await httpGet('/healthz');
@@ -895,7 +912,7 @@ async function testPublicUrl(){
     await testStatic();
     await testMystery();
     await testQuiz();
-    await Promise.all([testTimeoutAndDisconnect(), testRejoin(), testGroupRoom(), testCards(), testImpostor(), testCareer(), testPublicUrl()]);   // separate rooms
+    await Promise.all([testTimeoutAndDisconnect(), testRejoin(), testGroupRoom(), testCards(), testImpostor(), testCareer(), testDaily(), testPublicUrl()]);   // separate rooms
     console.log(`\nAll ${passed} online checks passed.`);
   } catch (e) {
     console.error('\n' + (e && e.stack || e));

@@ -25,6 +25,10 @@ const CARDS = require('./public/js/cards-data.js');
 const CardsGame = require('./lib/cards-game.js');
 const Impostor = require('./lib/impostor-game.js');
 const Career = require('./lib/career-game.js');
+const { CAREERS } = require('./lib/career-data.js');
+const Fresh = require('./lib/fresh.js');
+const Daily = require('./lib/daily.js');
+const LiveData = require('./lib/live-data.js');
 const { createSite } = require('./lib/site.js');
 
 const GAMES = ['mystery', 'quiz', 'cards', 'impostor', 'career'];
@@ -40,6 +44,8 @@ const MAX_PLAYERS = 8;
 const MAX_ROOMS = envMs('MAX_ROOMS', 500);
 const MAX_MSGS_PER_SEC = 100;
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const KNOWN = { quiz: new Set(QUESTIONS.map(q => q.id)), star: new Set(MYSTERY.MYSTERY_PLAYERS.map(p => p.id)), career: new Set(Career.STARS) };
+const daily = Daily.createDaily([...KNOWN.star], Career.STARS);
 const Q_BY_ID = {};
 QUESTIONS.forEach(q => { Q_BY_ID[q.id] = q; });
 const MYSTERY_Q_IDS = new Set(MYSTERY.MYSTERY_QUESTIONS.map(q => q.id));
@@ -89,8 +95,21 @@ function serveStatic(req, res){
   try { url = new URL(req.url, 'http://localhost'); pathname = decodeURIComponent(url.pathname); }
   catch (e) { res.writeHead(400); res.end('Bad request'); return; }
   if (pathname === '/healthz'){ res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end('ok'); return; }
+  if (pathname === '/daily.json'){ sendDaily(req, res); return; }
   if (serveFile(req, res, pathname, url.searchParams.get('v'))) return;
   res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Not found');
+}
+
+/* Today's two puzzles, and the transfers since the footballers were last checked by hand. */
+function sendDaily(req, res){
+  const now = Date.now(), day = Daily.dayOf(now), career = daily.careerOn(day);
+  const body = Buffer.from(JSON.stringify({
+    day, endsIn: Daily.endOf(day) - now, star: daily.starOn(day),
+    career, clubs: CAREERS[career].map(c => ({ en: c.en, ar: c.ar, loan: c.loan })),
+    transfers: LiveData.updates(), checkedAt: LiveData.state.checkedAt
+  }));
+  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': body.length });
+  res.end(req.method === 'HEAD' ? undefined : body);
 }
 
 const server = http.createServer((req, res) => {
@@ -130,10 +149,6 @@ function sanitizeOptions(o, base){
   const clues = Impostor.RULES.clueRounds.includes(Number(o && o.clues)) ? Number(o.clues) : (b.clues || Impostor.RULES.defaultClueRounds);
   const tip = o && typeof o.tip === 'boolean' ? o.tip : b.tip !== false;
   return { rounds, clock, hand, hints, clues, tip };
-}
-function shuffleArr(a){
-  for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-  return a;
 }
 function randInt(min, max){ return min + Math.floor(Math.random() * (max - min + 1)); }
 
@@ -202,7 +217,7 @@ function newRoom(game, options){
     timer: null, qr: null, qrPromise: null, joinUrl: '',
     quiz: null, mystery: null, cards: null, imp: null,
     past: new Map(),          // seat token -> { name, wins } of players whose seat ran out
-    usedStars: new Set()      // group hunt: hidden stars already used tonight
+    memory: Fresh.create()    // questions and footballers already seen by the people here
   };
 }
 function deleteRoom(room){
@@ -222,6 +237,7 @@ function handleCreate(ws, msg){
   const name = cleanName(msg.name);
   const room = newRoom(game, msg.options);
   room.joinUrl = `${ws.baseUrl}/?code=${room.code}`;
+  Fresh.learn(room.memory, msg.seen, KNOWN);
   const player = addPlayer(room, name, ws);
   room.hostId = player.id;
   rooms.set(room.code, room);
@@ -242,6 +258,7 @@ function handleJoin(ws, msg){
   if (presentPlayers(room).length >= MAX_PLAYERS){ sendErr(ws, 'ROOM_FULL', 'Room is full'); return; }
   const name = cleanName(msg.name);
   leaveCurrent(ws);
+  Fresh.learn(room.memory, msg.seen, KNOWN);
   const player = addPlayer(room, name, ws);
   restoreWins(room, player, msg.token);
   bindWs(ws, room, player);
@@ -358,7 +375,6 @@ function handleStart(ws){
     room.quiz = {
       isET: false, etCount: 0, roundIndex: 0,
       twistRound: rounds >= 5 ? randInt(2, rounds - 2) : -1,
-      deck: shuffleArr(QUESTIONS.map(q => q.id)),
       round: null, phase: 'question', ready: new Set(), reveal: null, final: null
     };
     room.players.forEach(p => { p.score = 0; p.captainUsed = false; p.stats = { exact: 0, valid: 0, totalDist: 0, runnerUps: 0, capPts: 0 }; });
@@ -514,14 +530,7 @@ function broadcastMysteryOver(room){ broadcast(room, mysteryOverPayload(room)); 
 
 /* ---- Group hunt (3-8 players): one hidden star picked by the server, everyone hears every
    answer, a wrong guess knocks you out, first correct guess or last one standing wins. ---- */
-function pickStar(room){                             // no repeats in one room until all have been used
-  const all = MYSTERY.MYSTERY_PLAYERS.map(p => p.id);
-  let pool = all.filter(id => !room.usedStars.has(id));
-  if (!pool.length){ room.usedStars.clear(); pool = all; }
-  const star = pool[randInt(0, pool.length - 1)];
-  room.usedStars.add(star);
-  return star;
-}
+function pickStar(room){ return Fresh.take(room.memory, 'star', [...KNOWN.star], 1)[0]; }
 function startHunt(room){
   const star = pickStar(room);
   room.state = 'playing';
@@ -776,11 +785,7 @@ function handleImpostor(ws, msg){
    CAREER PATH (online)
    ============================================================ */
 function startCareer(room){
-  room.usedCareers = room.usedCareers || new Set();         // no repeats in one room until all have been used
-  let pool = Career.STARS.filter(id => !room.usedCareers.has(id));
-  if (pool.length < room.options.rounds){ room.usedCareers.clear(); pool = Career.STARS.slice(); }
-  const stars = shuffleArr(pool).slice(0, room.options.rounds);
-  stars.forEach(id => room.usedCareers.add(id));
+  const stars = Fresh.take(room.memory, 'career', Career.STARS, room.options.rounds);
   room.state = 'playing';
   room.career = Career.create(connectedPlayers(room).map(p => p.id), stars);
   armCareerTimer(room);
@@ -859,7 +864,7 @@ function quizSnapshot(room){
     base.submitted = connectedPlayers(room).filter(p => qz.round.guesses[p.id]).map(p => p.id);
   } else if (qz.phase === 'reveal'){
     base.round = roundPayload(room, false);
-    base.reveal = qz.reveal;
+    base.reveal = qz.reveal; base.qid = qz.round.qid;
     base.ready = connectedPlayers(room).filter(p => qz.ready.has(p.id)).map(p => p.id);
   } else if (qz.phase === 'final'){
     base.final = qz.final;
@@ -867,15 +872,12 @@ function quizSnapshot(room){
   return base;
 }
 
-function drawQid(qz){
-  if (!qz.deck.length) qz.deck = shuffleArr(QUESTIONS.map(q => q.id));
-  return qz.deck.pop();
-}
+function drawQid(room){ return Fresh.take(room.memory, 'quiz', [...KNOWN.quiz], 1)[0]; }
 
 function startQuizRound(room){
   const qz = room.quiz;
   if (qz.isET) qz.etCount++;
-  const qid = drawQid(qz);
+  const qid = drawQid(room);
   const double = !qz.isET && qz.roundIndex === qz.twistRound;
   const clock = room.options.clock;
   const started = nowMs();
@@ -1124,6 +1126,7 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log('  Phones must be on the same Wi-Fi / LAN as this computer.');
   console.log('  Press Ctrl+C to stop.');
   console.log('');
+  if (process.env.LIVE_DATA !== 'off') LiveData.start(require('./lib/wiki.js'), log);
 });
 
 function shutdown(){

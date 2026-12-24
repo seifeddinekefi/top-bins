@@ -101,7 +101,7 @@ const MYSTERY_QUESTIONS = [
 ];
 
 /* Compact player records. clubs / leagues / honors / eras use the same ids as the question keys.
-   Honours and transfers reflect football history up to the end of 2025. */
+   Honours and transfers reflect football history up to December 2026. */
 const RAW = [
   // ---------- Goalkeepers ----------
   ['buffon', 'Gianluigi Buffon', 'جانلويجي بوفون', 'IT', 'GK', ['juventus', 'psg'], ['seriea', 'ligue1'], ['wc'], ['2000', '2010']],
@@ -112,7 +112,7 @@ const RAW = [
   ['donnarumma', 'Gianluigi Donnarumma', 'جانلويجي دوناروما', 'IT', 'GK', ['milan', 'psg', 'city'], ['ligue1', 'seriea', 'pl'], ['euro', 'ucl'], ['2010']],
 
   // ---------- Defenders ----------
-  ['beckenbauer', 'Franz Beckenbauer', 'فرانتس بيكنباور', 'DE', 'DF', ['bayern'], ['bundesliga'], ['wc', 'ucl', 'bdor'], []],
+  ['beckenbauer', 'Franz Beckenbauer', 'فرانتس بيكنباور', 'DE', 'DF', ['bayern'], ['bundesliga'], ['wc', 'ucl', 'bdor', 'euro'], []],
   ['maldini', 'Paolo Maldini', 'باولو مالديني', 'IT', 'DF', ['milan'], ['seriea'], ['ucl'], ['2000']],
   ['ramos', 'Sergio Ramos', 'سيرخيو راموس', 'ES', 'DF', ['real', 'psg'], ['laliga', 'ligue1'], ['wc', 'ucl', 'euro'], ['2000', '2010']],
   ['puyol', 'Carles Puyol', 'كارليس بويول', 'ES', 'DF', ['barca'], ['laliga'], ['wc', 'ucl', 'euro'], ['2000', '2010']],
@@ -128,7 +128,7 @@ const RAW = [
   ['koulibaly', 'Kalidou Koulibaly', 'كاليدو كوليبالي', 'SN', 'DF', ['chelsea'], ['pl', 'seriea', 'saudi'], ['afcon'], ['2010']],
   ['chiellini', 'Giorgio Chiellini', 'جورجيو كيليني', 'IT', 'DF', ['juventus'], ['seriea', 'mls'], ['euro'], ['2000', '2010']],
   ['zanetti', 'Javier Zanetti', 'خافيير زانيتي', 'AR', 'DF', ['inter'], ['seriea'], ['ucl'], ['2000', '2010']],
-  ['carvalho', 'Ricardo Carvalho', 'ريكاردو كارفاليو', 'PT', 'DF', ['real', 'chelsea'], ['pl', 'laliga', 'ligue1'], ['ucl'], ['2000', '2010']],
+  ['carvalho', 'Ricardo Carvalho', 'ريكاردو كارفاليو', 'PT', 'DF', ['real', 'chelsea'], ['pl', 'laliga', 'ligue1'], ['ucl', 'euro'], ['2000', '2010']],
 
   // ---------- Midfielders ----------
   ['maradona', 'Diego Maradona', 'دييغو مارادونا', 'AR', 'MF', ['barca'], ['laliga', 'seriea'], ['wc'], []],
@@ -141,7 +141,7 @@ const RAW = [
   ['kaka', 'Kaká', 'كاكا', 'BR', 'MF', ['milan', 'real'], ['seriea', 'laliga', 'mls'], ['wc', 'ucl', 'bdor'], ['2000', '2010']],
   ['modric', 'Luka Modrić', 'لوكا مودريتش', 'HR', 'MF', ['real', 'milan'], ['laliga', 'seriea', 'pl'], ['ucl', 'bdor'], ['2000', '2010']],
   ['debruyne', 'Kevin De Bruyne', 'كيفن دي بروين', 'BE', 'MF', ['chelsea', 'city'], ['pl', 'seriea', 'bundesliga'], ['ucl'], ['2000', '2010']],
-  ['rodri', 'Rodri', 'رودري', 'ES', 'MF', ['city'], ['pl', 'laliga'], ['ucl', 'bdor', 'euro'], ['2010']],
+  ['rodri', 'Rodri', 'رودري', 'ES', 'MF', ['barca', 'city'], ['pl', 'laliga'], ['wc', 'ucl', 'bdor', 'euro'], ['2010']],
   ['bellingham', 'Jude Bellingham', 'جود بيلينغهام', 'EN', 'MF', ['real'], ['laliga', 'bundesliga'], ['ucl'], ['2010']],
   ['yaya', 'Yaya Touré', 'يايا توريه', 'CI', 'MF', ['barca', 'city'], ['laliga', 'pl', 'ligue1'], ['ucl', 'afcon'], ['2000', '2010']],
   ['ronaldinho', 'Ronaldinho', 'رونالدينيو', 'BR', 'MF', ['psg', 'barca', 'milan'], ['ligue1', 'laliga', 'seriea'], ['wc', 'ucl', 'bdor', 'copa'], ['2000', '2010']],
@@ -161,9 +161,9 @@ const RAW = [
   ['lewandowski', 'Robert Lewandowski', 'روبرت ليفاندوفسكي', 'PL', 'FW', ['bayern', 'barca'], ['bundesliga', 'laliga', 'mls'], ['ucl'], ['2000', '2010']],
   ['benzema', 'Karim Benzema', 'كريم بنزيمة', 'FR', 'FW', ['real'], ['laliga', 'saudi'], ['ucl', 'bdor'], ['2000', '2010']],
   ['neymar', 'Neymar', 'نيمار', 'BR', 'FW', ['barca', 'psg'], ['laliga', 'ligue1', 'saudi'], ['ucl'], ['2000', '2010']],
-  ['kane', 'Harry Kane', 'هاري كين', 'EN', 'FW', ['bayern'], ['pl', 'bundesliga'], [], ['2010']],
+  ['kane', 'Harry Kane', 'هاري كين', 'EN', 'FW', ['bayern'], ['pl', 'bundesliga'], ['bdor'], ['2010']],
   ['vinicius', 'Vinícius Júnior', 'فينيسيوس جونيور', 'BR', 'FW', ['real'], ['laliga'], ['ucl'], ['2010']],
-  ['yamal', 'Lamine Yamal', 'لامين يامال', 'ES', 'FW', ['barca'], ['laliga'], ['euro'], []],
+  ['yamal', 'Lamine Yamal', 'لامين يامال', 'ES', 'FW', ['barca'], ['laliga'], ['wc', 'euro'], []],
   ['drogba', 'Didier Drogba', 'ديدييه دروغبا', 'CI', 'FW', ['chelsea'], ['pl', 'ligue1', 'mls'], ['ucl'], ['2000', '2010']],
   ['etoo', "Samuel Eto'o", 'صامويل إيتو', 'CM', 'FW', ['real', 'barca', 'inter', 'chelsea'], ['laliga', 'seriea', 'pl'], ['ucl', 'afcon'], ['2000', '2010']],
   ['zlatan', 'Zlatan Ibrahimović', 'زلاتان إبراهيموفيتش', 'SE', 'FW', ['juventus', 'inter', 'milan', 'barca', 'psg', 'utd'], ['seriea', 'laliga', 'ligue1', 'pl', 'mls'], [], ['2000', '2010']],
@@ -203,6 +203,21 @@ MYSTERY_PLAYERS.forEach(p => { BY_ID[p.id] = p; });
 const Q_BY_ID = {};
 MYSTERY_QUESTIONS.forEach(q => { Q_BY_ID[q.id] = q; });
 
+/* Clubs a footballer joined after this file was checked: [{ key, leagues }]. Replaces the last call's. */
+const CHECKED = {};
+function setNewClubs(id, list){
+  const p = BY_ID[id];
+  if (!p) return;
+  const base = CHECKED[id] = CHECKED[id] || { clubs: p.clubs.slice(), leagues: p.leagues.slice() };
+  const put = (now, was, prefix, extra) => {              // same arrays: the cards share them
+    now.forEach(k => { delete p.attrs[prefix + k]; });
+    now.splice(0, now.length, ...new Set(was.concat(extra.filter(k => Q_BY_ID[prefix + k]))));
+    now.forEach(k => { p.attrs[prefix + k] = true; });
+  };
+  put(p.clubs, base.clubs, 'club_', list.map(c => c.key));
+  put(p.leagues, base.leagues, 'league_', [].concat(...list.map(c => c.leagues)));
+}
+
 function findPlayer(id){ return BY_ID[id] || null; }
 function findQuestion(id){ return Q_BY_ID[id] || null; }
 /* The engine's source of truth: true/false for a given secret player. */
@@ -216,6 +231,6 @@ function questionText(q, lang){ return lang === 'ar' ? q.ar : q.en; }
 
 return {
   POSITIONS, NATIONS, MYSTERY_CATS, MYSTERY_QUESTIONS, MYSTERY_PLAYERS,
-  findPlayer, findQuestion, answerQuestion, playerName, questionText
+  findPlayer, findQuestion, answerQuestion, setNewClubs, playerName, questionText
 };
 });

@@ -426,3 +426,22 @@ button.fcard.sel{transform:translateY(-5px);border-color:var(--gold);background:
 .cp-club small{font-weight:700;color:var(--ink-dim)}
 .cp-club.new{border-color:var(--gold);background:rgba(255,211,77,.14);animation:popIn .35s ease both}
 .cp-club.hid{color:var(--ink-faint);border-style:dashed}
+
+/* ---------- Daily games ---------- */
+.dy-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.dy-next{font-size:.85rem;font-weight:700;color:var(--ink-dim)}
+.dy-root{display:flex;flex-direction:column;gap:14px}
+.dy-root[hidden]{display:none}
+.dy-guesses{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.dy-guess{padding:14px}
+.dy-name{font-size:1.05rem}
+.dy-cells{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.dy-cell{padding:8px 10px;border-radius:10px;border:1px solid;font-weight:700;font-size:.86rem;line-height:1.35}
+.dy-cell:last-child{grid-column:1/-1}
+.dy-cell small{display:flex;justify-content:space-between;font-size:.74rem;color:var(--ink-dim)}
+.dy-cell.yes{background:rgba(56,211,159,.18);border-color:#38d39f}
+.dy-cell.part{background:rgba(255,211,77,.14);border-color:#ffd34d}
+.dy-cell.no{background:rgba(255,95,95,.1);border-color:rgba(255,122,107,.45)}
+.dy-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.dy-actions .btn{min-height:52px;padding:12px 20px;font-size:1.1rem}
+.dy-root .btn[hidden]{display:none}
