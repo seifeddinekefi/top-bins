@@ -3,7 +3,7 @@
    TOP BINS v2 — LAN party server
    - Serves the static client from ./public
    - WebSocket rooms for phone multiplayer:
-       * Mystery Star 1 v 1 duel (server keeps both secret stars)
+       * Mystery Star: 1 v 1 duel, or a group hunt for one hidden star with 3-8 players
        * Top Bins Quiz 2–8 players (server-side timer, scoring, reveal, ET)
    Run:  node server.js        (PORT=3000 by default, HOST_IP override)
    ============================================================ */
@@ -24,6 +24,8 @@ const PORT = Math.max(1, Number(process.env.PORT) || 3000);
 const envMs = (key, dflt) => { const n = Number(process.env[key]); return n > 0 ? n : dflt; };
 const REJOIN_GRACE_MS = envMs('REJOIN_GRACE_MS', 60000);  // how long a dropped player's seat is kept
 const REJOIN_HOLD_MS = envMs('REJOIN_HOLD_MS', 15000);    // how long a quiz question waits for a dropped player
+const TURN_MS = envMs('MYSTERY_TURN_MS', 60000);          // group hunt: time for one turn
+const MAX_PLAYERS = 8;
 const MAX_ROOMS = envMs('MAX_ROOMS', 500);
 const MAX_MSGS_PER_SEC = 100;
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -168,12 +170,12 @@ function log(msg){ console.log(`[${new Date().toLocaleTimeString()}] ${msg}`); }
 function lobbyPayload(room){
   return {
     type: 'lobby', game: room.game, code: room.code, hostId: room.hostId, state: 'lobby',
-    players: presentPlayers(room).map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected })),
+    players: presentPlayers(room).map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, wins: p.wins })),
     options: room.options,
     joinUrl: room.joinUrl,
     qr: room.qr || null,
-    minPlayers: room.game === 'mystery' ? 2 : 2,
-    maxPlayers: room.game === 'mystery' ? 2 : 8
+    minPlayers: 2,
+    maxPlayers: MAX_PLAYERS
   };
 }
 function broadcastLobby(room){ broadcast(room, lobbyPayload(room)); }
@@ -190,7 +192,7 @@ function addPlayer(room, name, ws){
   let color = 0;
   while (used.has(color) && color < 10) color++;
   const id = 'p' + (++room.seq);
-  const player = { id, name, color: color % 10, ws, connected: true, token: crypto.randomBytes(16).toString('hex'), away: false, holding: false, graceTimer: null, holdTimer: null, score: 0, captainUsed: false, stats: { exact: 0, valid: 0, totalDist: 0, runnerUps: 0, capPts: 0 } };
+  const player = { id, name, color: color % 10, ws, connected: true, token: crypto.randomBytes(16).toString('hex'), away: false, holding: false, graceTimer: null, holdTimer: null, wins: 0, score: 0, captainUsed: false, stats: { exact: 0, valid: 0, totalDist: 0, runnerUps: 0, capPts: 0 } };
   room.players.push(player);
   return player;
 }
@@ -199,7 +201,9 @@ function newRoom(game, options){
     code: makeCode(), game, hostId: null, players: [], state: 'lobby',
     options: sanitizeOptions(options || {}), createdAt: nowMs(), seq: 0,
     timer: null, qr: null, qrPromise: null, joinUrl: '',
-    quiz: null, mystery: null
+    quiz: null, mystery: null,
+    past: new Map(),          // seat token -> { name, wins } of players whose seat ran out
+    usedStars: new Set()      // group hunt: hidden stars already used tonight
   };
 }
 function deleteRoom(room){
@@ -236,20 +240,33 @@ function handleJoin(ws, msg){
   const seat = seatByToken(room, msg.token);
   if (seat && !seat.connected){ resumeSeat(ws, room, seat); return; }
   if (room.state !== 'lobby'){ sendErr(ws, 'ROOM_STARTED', 'Match already started'); return; }
-  const max = room.game === 'mystery' ? 2 : 8;
-  if (presentPlayers(room).length >= max){ sendErr(ws, 'ROOM_FULL', 'Room is full'); return; }
+  if (presentPlayers(room).length >= MAX_PLAYERS){ sendErr(ws, 'ROOM_FULL', 'Room is full'); return; }
   const name = cleanName(msg.name);
   leaveCurrent(ws);
   const player = addPlayer(room, name, ws);
+  restoreWins(room, player, msg.token);
   bindWs(ws, room, player);
   send(ws, { type: 'joined', you: player.id, code: room.code, game: room.game, hostId: room.hostId, token: player.token });
   broadcastLobby(room);
-  log(`${name} joined room ${room.code} [${connectedPlayers(room).length}/${max}]`);
+  log(`${name} joined room ${room.code} [${connectedPlayers(room).length}/${MAX_PLAYERS}]`);
 }
 
 /* ---------------- Rejoining after a lost connection ---------------- */
 function seatByToken(room, token){
   return (typeof token === 'string' && token && room.players.find(p => p.token === token)) || null;
+}
+function rememberWins(room, player){
+  if (player.token) room.past.set(player.token, { name: player.name, wins: player.wins });
+}
+function restoreWins(room, player, token){
+  const old = typeof token === 'string' ? room.past.get(token) : null;
+  if (!old) return;
+  player.wins = old.wins;
+  room.past.delete(token);
+}
+function awardWin(room, id){
+  const p = room.players.find(x => x.id === id);
+  if (p) p.wins++;
 }
 function clearAway(player){
   clearTimeout(player.graceTimer); clearTimeout(player.holdTimer);
@@ -258,6 +275,10 @@ function clearAway(player){
 function handleResume(ws, msg){
   const room = rooms.get(String(msg.code || '').trim().toUpperCase());
   const player = room ? seatByToken(room, msg.token) : null;
+  if (!player && room && room.state === 'lobby' && room.past.has(msg.token)){   // seat ran out, but the room is still open
+    handleJoin(ws, { code: room.code, name: room.past.get(msg.token).name, token: msg.token });
+    return;
+  }
   if (!player){ sendErr(ws, 'SEAT_GONE', 'That seat is no longer available'); return; }
   resumeSeat(ws, room, player);
 }
@@ -301,12 +322,22 @@ function handleSetOptions(ws, msg){
   broadcastLobby(room);
 }
 
+/* The host can change game between matches; everyone stays in the room. */
+function handleSetGame(ws, msg){
+  const room = requireRoom(ws); const player = requirePlayer(room, ws);
+  if (!room || !player || room.hostId !== player.id || room.state !== 'lobby') return;
+  if (msg.game !== 'quiz' && msg.game !== 'mystery') return;
+  room.game = msg.game;
+  broadcastLobby(room);
+}
+
 function handleStart(ws){
   const room = requireRoom(ws); const player = requirePlayer(room, ws);
   if (!room || !player || room.hostId !== player.id || room.state !== 'lobby') return;
   const players = connectedPlayers(room);
   if (room.game === 'mystery'){
-    if (players.length !== 2) return;
+    if (players.length < 2) return;
+    if (room.players.length > 2){ startHunt(room); return; }
     room.state = 'playing';
     room.mystery = {
       phase: 'pick', secrets: {}, picked: {}, turnId: null,
@@ -335,6 +366,7 @@ function handleRematch(ws){
   const room = requireRoom(ws); const player = requirePlayer(room, ws);
   if (!room || !player || room.hostId !== player.id || room.state !== 'over') return;
   clearTimer(room);
+  room.players.forEach(p => { if (!p.connected && !p.away) rememberWins(room, p); });
   room.players = presentPlayers(room);
   if (!room.players.length){ deleteRoom(room); return; }
   if (!room.players.some(p => p.id === room.hostId)) room.hostId = room.players[0].id;
@@ -381,18 +413,29 @@ function handlePlayerExit(room, player){
   if (!remaining.length){ deleteRoom(room); return; }
   if (room.hostId === player.id) room.hostId = (remaining.find(p => p.connected) || remaining[0]).id;
 
+  if (room.state === 'lobby'){
+    rememberWins(room, player);
+    room.players = room.players.filter(p => p.id !== player.id);
+    broadcastLobby(room);
+    return;
+  }
   if (room.game === 'mystery'){
-    if (room.state === 'lobby'){
-      room.players = room.players.filter(p => p.id !== player.id);
-      broadcastLobby(room);
+    const m = room.mystery;
+    if (m && m.mode === 'group'){
+      if (m.phase === 'over'){ broadcastMysteryOver(room); return; }
+      m.out[player.id] = true;
+      if (!endHuntIfDecided(room, 'left')){
+        if (m.turnId === player.id) nextHuntTurn(room, { kind: 'endTurn', by: player.id });
+        else broadcastMysteryState(room, null);
+      }
       return;
     }
-    const m = room.mystery;
     if (m && m.phase !== 'over'){
       clearTimer(room);
       const other = remaining[0];
       m.phase = 'over';
       m.winnerId = other.id; m.loserId = player.id; m.reason = 'left'; m.guessId = null;
+      awardWin(room, other.id);
       room.state = 'over';
     }
     broadcastMysteryOver(room);
@@ -400,11 +443,6 @@ function handlePlayerExit(room, player){
   }
 
   /* quiz */
-  if (room.state === 'lobby'){
-    room.players = room.players.filter(p => p.id !== player.id);
-    broadcastLobby(room);
-    return;
-  }
   if (room.quiz && !checkQuizProgress(room)) broadcast(room, quizSnapshot(room));
 }
 
@@ -412,13 +450,14 @@ function handlePlayerExit(room, player){
    MYSTERY STAR (online)
    ============================================================ */
 function mysteryPlayers(room){
-  return room.players.map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected }));
+  return room.players.map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, wins: p.wins }));
 }
 function mysteryStatePayload(room, event){
   const m = room.mystery;
   return {
     type: 'mysteryState', game: 'mystery', code: room.code, hostId: room.hostId,
     players: mysteryPlayers(room),
+    mode: m.mode || 'duel', out: Object.keys(m.out || {}), misses: m.misses || [], endsAt: m.endsAt || null,
     phase: m.phase, turnId: m.turnId,
     picked: Object.keys(m.picked),
     order: m.order, pending: m.pending,
@@ -433,12 +472,74 @@ function mysteryOverPayload(room){
     players: mysteryPlayers(room),
     order: m.order,
     winnerId: m.winnerId, loserId: m.loserId, reason: m.reason, guessId: m.guessId,
-    secrets: m.secrets,
+    mode: m.mode || 'duel', out: Object.keys(m.out || {}), misses: m.misses || [], star: m.star || null,
+    secrets: m.secrets || {},
     now: nowMs()
   };
 }
 function broadcastMysteryState(room, event){ broadcast(room, mysteryStatePayload(room, event)); }
 function broadcastMysteryOver(room){ broadcast(room, mysteryOverPayload(room)); }
+
+/* ---- Group hunt (3-8 players): one hidden star picked by the server, everyone hears every
+   answer, a wrong guess knocks you out, first correct guess or last one standing wins. ---- */
+function startHunt(room){
+  const all = MYSTERY.MYSTERY_PLAYERS.map(p => p.id);
+  let pool = all.filter(id => !room.usedStars.has(id));
+  if (!pool.length){ room.usedStars.clear(); pool = all; }
+  const star = pool[randInt(0, pool.length - 1)];
+  room.usedStars.add(star);
+  room.state = 'playing';
+  room.mystery = {
+    mode: 'group', phase: 'turn', star, out: {}, misses: [], turnId: null, endsAt: null,
+    picked: {}, used: {}, order: [], pending: null,
+    winnerId: null, loserId: null, reason: null, guessId: null
+  };
+  const first = connectedPlayers(room);
+  room.mystery.turnId = first[randInt(0, first.length - 1)].id;
+  armHuntTurn(room);
+  broadcastMysteryState(room, { kind: 'huntStart', first: room.mystery.turnId });
+  log(`room ${room.code}: Mystery Star hunt started with ${room.players.length} players`);
+}
+function armHuntTurn(room){
+  const m = room.mystery;
+  clearTimer(room);
+  m.endsAt = nowMs() + TURN_MS;
+  room.timer = setTimeout(() => {
+    if (room.mystery === m && m.phase !== 'over') nextHuntTurn(room, { kind: 'endTurn', by: m.turnId, timeUp: true });
+  }, TURN_MS);
+}
+function nextHuntTurn(room, event){
+  const m = room.mystery, ps = room.players;
+  const from = ps.findIndex(p => p.id === m.turnId);
+  const ring = ps.map((_, i) => ps[(from + 1 + i) % ps.length]).filter(p => !m.out[p.id]);
+  m.turnId = (ring.find(p => p.connected) || ring[0]).id;
+  m.pending = null; m.phase = 'turn';
+  armHuntTurn(room);
+  broadcastMysteryState(room, event);
+}
+function endHunt(room, winnerId, reason){
+  const m = room.mystery;
+  clearTimer(room);
+  m.phase = 'over'; m.winnerId = winnerId; m.reason = reason; m.endsAt = null;
+  room.state = 'over';
+  awardWin(room, winnerId);
+  broadcastMysteryOver(room);
+  log(`room ${room.code}: hunt over, winner ${winnerId} (${reason})`);
+}
+function endHuntIfDecided(room, reason){
+  const left = room.players.filter(p => !room.mystery.out[p.id]);
+  if (left.length > 1) return false;
+  endHunt(room, left[0].id, reason);
+  return true;
+}
+function guessHunt(room, player, fpid){
+  const m = room.mystery;
+  m.guessId = fpid;
+  if (fpid === m.star){ endHunt(room, player.id, 'correct'); return; }
+  m.out[player.id] = true;
+  m.misses.push({ by: player.id, pid: fpid });
+  if (!endHuntIfDecided(room, 'last')) nextHuntTurn(room, { kind: 'miss', by: player.id, pid: fpid });
+}
 
 function handleMysteryPick(ws, msg){
   const room = requireRoom(ws); const player = requirePlayer(room, ws);
@@ -467,12 +568,14 @@ function handleMysteryAsk(ws, msg){
   const qid = String(msg.qid || '');
   if (!MYSTERY_Q_IDS.has(qid) || m.used[qid]) return;
   const opponent = otherPlayer(room, player.id);
-  if (!opponent || !m.secrets[opponent.id]) return;
-  const yes = MYSTERY.answerQuestion(qid, m.secrets[opponent.id]);
+  const about = m.mode === 'group' ? m.star : opponent && m.secrets[opponent.id];
+  if (!about) return;
+  const yes = MYSTERY.answerQuestion(qid, about);
   m.used[qid] = { by: player.id, yes };
   m.order.push({ qid, by: player.id, yes });
   m.pending = qid;
   m.phase = 'answer';
+  if (m.mode === 'group') armHuntTurn(room);         // fresh time to think about the answer
   broadcastMysteryState(room, { kind: 'ask', qid, by: player.id, yes });
 }
 
@@ -481,6 +584,7 @@ function handleMysteryEndTurn(ws){
   if (!room || !player || room.game !== 'mystery' || !room.mystery) return;
   const m = room.mystery;
   if (m.turnId !== player.id || (m.phase !== 'answer' && m.phase !== 'turn')) return;
+  if (m.mode === 'group'){ nextHuntTurn(room, { kind: 'endTurn', by: player.id }); return; }
   const opponent = otherPlayer(room, player.id);
   if (!opponent) return;
   m.turnId = opponent.id;
@@ -496,6 +600,7 @@ function handleMysteryGuess(ws, msg){
   if (m.turnId !== player.id || (m.phase !== 'answer' && m.phase !== 'turn')) return;
   const fpid = String(msg.pid || '');
   if (!MYSTERY.findPlayer(fpid)) return;
+  if (m.mode === 'group'){ guessHunt(room, player, fpid); return; }
   const opponent = otherPlayer(room, player.id);
   if (!opponent) return;
   if (fpid === m.secrets[opponent.id]){
@@ -503,6 +608,7 @@ function handleMysteryGuess(ws, msg){
   } else {
     m.winnerId = opponent.id; m.loserId = player.id; m.reason = 'wrong';
   }
+  awardWin(room, m.winnerId);
   m.guessId = fpid;
   m.phase = 'over';
   room.state = 'over';
@@ -531,7 +637,7 @@ function quizSnapshot(room){
   const base = {
     type: 'quizState', game: 'quiz', code: room.code, hostId: room.hostId,
     options: { rounds: room.options.rounds, clock: room.options.clock },
-    players: room.players.map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, score: p.score, captainUsed: p.captainUsed })),
+    players: room.players.map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, score: p.score, captainUsed: p.captainUsed, wins: p.wins })),
     phase: qz.phase,
     now: nowMs()
   };
@@ -681,6 +787,7 @@ function finalizeQuiz(room){
   );
   qz.phase = 'final'; qz.ready = new Set(); qz.reveal = null;
   room.state = 'over';
+  awardWin(room, sorted[0].id);
   qz.final = {
     wentET: qz.isET,
     championId: sorted[0].id,
@@ -750,6 +857,7 @@ wss.on('connection', (ws, req) => {
         case 'hb': send(ws, { type: 'hb' }); break;
         case 'leave': handleLeave(ws); break;
         case 'setOptions': handleSetOptions(ws, msg); break;
+        case 'setGame': handleSetGame(ws, msg); break;
         case 'start': handleStart(ws); break;
         case 'rematch': handleRematch(ws); break;
         case 'mysteryPick': handleMysteryPick(ws, msg); break;

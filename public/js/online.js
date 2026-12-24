@@ -26,7 +26,8 @@ function defaultMs(){
     players: [], phase: null, turnId: null, picked: [], order: [], pending: null,
     sel: null, pos: 'all', query: '', pickSent: false, askSent: false, turnCat: 'all',
     guessOpen: false, guessSel: null, guessPos: 'all', guessQuery: '', guessSent: false,
-    over: null, overKey: ''
+    over: null, overKey: '',
+    mode: 'duel', out: [], misses: [], endsAt: null, offset: 0
   };
 }
 function defaultQz(){
@@ -315,11 +316,12 @@ function showLobby(){
   $('online-lobby').hidden = false;
   const host = net.you === lb.hostId;
   $('lobby-code').textContent = lb.code;
+  const crowd = (lb.players || []).length > 2;
   $('lobby-game').textContent = lb.game === 'mystery' ? t('on.gameMystery') : t('on.gameQuiz');
   const qr = $('lobby-qr');
   if (host && lb.qr){ qr.src = lb.qr; qr.hidden = false; } else { qr.hidden = true; qr.removeAttribute('src'); }
   $('lobby-scan').hidden = !host;
-  $('lobby-scan').textContent = t(lb.game === 'mystery' ? 'on.shareHintDuel' : 'on.shareHintQuiz');
+  $('lobby-scan').textContent = t('on.shareHintQuiz');
   $('lobby-url').textContent = lb.joinUrl || '';
   $('btn-copy-link').textContent = t('on.copyLink');
 
@@ -333,24 +335,29 @@ function showLobby(){
       ${p.connected ? '' : `<span class="lp-badge">${esc(t('on.away'))}</span>`}
       ${p.id === lb.hostId ? `<span class="lp-badge">${esc(t('on.host'))}</span>` : ''}
       ${p.id === net.you ? `<span class="lp-badge you">${esc(t('on.you'))}</span>` : ''}
+      ${p.wins ? `<span class="lp-wins">🏆 ${p.wins}</span>` : ''}
     </div>`;
   }).join('');
 
   const optBox = $('lobby-options');
+  const gameBox = $('lobby-games');
+  gameBox.innerHTML = host ? `<h3 class="panel-title">${esc(t('on.nextGame'))}</h3><div class="seg" role="group">${
+    [['mystery', 'home.msTitle'], ['quiz', 'home.tbTitle']].map(([g, k]) => `<button type="button" data-lgame="${g}" class="${lb.game === g ? 'active' : ''}" aria-pressed="${lb.game === g}"><span>${esc(t(k))}</span></button>`).join('')
+  }</div>` : '';
   if (lb.game === 'quiz'){
     if (host) optBox.innerHTML = optionsEditorHTML(lb.options);
     else {
       const clockTxt = lb.options.clock > 0 ? t('on.seconds', { n: lb.options.clock }) : t('on.noClock');
       optBox.innerHTML = `<p class="lobby-options-note">${esc(t('on.optionsSummary', { rounds: lb.options.rounds, clock: clockTxt }))}</p>`;
     }
-  } else optBox.innerHTML = '';
+  } else optBox.innerHTML = `<p class="lobby-options-note">${esc(t(crowd ? 'on.huntNote' : 'on.duelNote'))}</p>`;
 
   const startBtn = $('btn-lobby-start'), wait = $('lobby-wait');
   const min = lb.game === 'mystery' ? 2 : 2;
   if (host){
     startBtn.hidden = false; wait.hidden = true;
     startBtn.disabled = players.filter(p => p.connected).length < min;
-    startBtn.textContent = lb.game === 'mystery' ? t('on.startDuel') : t('on.startQuiz');
+    startBtn.textContent = t(lb.game === 'quiz' ? 'on.startQuiz' : (crowd ? 'on.startHunt' : 'on.startDuel'));
   } else {
     startBtn.hidden = true; wait.hidden = false; wait.textContent = t('on.waitingHost');
   }
@@ -361,7 +368,9 @@ function showLobby(){
 function onLobbyOptionsClick(e){
   const el = e.target.closest('button'); if (!el || !net.lobby) return;
   const cur = net.lobby.options;
-  if (el.dataset.lrounds != null){
+  if (el.dataset.lgame != null){
+    if (el.dataset.lgame !== net.lobby.game){ Sound.pop(); sendMsg({ type: 'setGame', game: el.dataset.lgame }); }
+  } else if (el.dataset.lrounds != null){
     Sound.pop();
     sendMsg({ type: 'setOptions', options: { rounds: Number(el.dataset.lrounds), clock: cur.clock } });
   } else if (el.dataset.lclock != null){
@@ -388,7 +397,7 @@ function renderGame(){
   let html = '';
   if (net.game === 'mystery'){
     const opp = msOpp();
-    html = (opp.connected === false && !net.ms.over ? `<p class="away-note" role="status">${esc(t('on.waitingBack', { name: opp.name }))}</p>` : '') + mysteryViewHTML();
+    html = (net.ms.mode === 'duel' && opp.connected === false && !net.ms.over ? `<p class="away-note" role="status">${esc(t('on.waitingBack', { name: opp.name }))}</p>` : '') + mysteryViewHTML();
   }
   else if (net.game === 'quiz') html = quizViewHTML();
   root.innerHTML = html;
@@ -419,6 +428,9 @@ function handleMysteryState(m){
   const ev = m.event || {};
   notePresence(ms.players, m.players);
   ms.players = m.players || [];
+  ms.mode = m.mode || 'duel'; ms.out = m.out || []; ms.misses = m.misses || [];
+  ms.endsAt = m.endsAt || null; ms.offset = (m.now || Date.now()) - Date.now();
+  if (ms.endsAt) ensureTick();
   ms.phase = m.phase; ms.turnId = m.turnId; ms.picked = m.picked || [];
   ms.order = m.order || []; ms.pending = m.pending || null; ms.over = null;
   ms.pickSent = false; ms.askSent = false; ms.guessSent = false;
@@ -438,7 +450,14 @@ function handleMysteryState(m){
   } else if (ev.kind === 'ask'){
     if (ev.by === net.you) Sound.pop(); else Sound.key();
   } else if (ev.kind === 'endTurn'){
+    if (ev.timeUp && ev.by === net.you) toast(t('oh.timeUp'));
     if (ev.by !== net.you) Sound.tick();
+  } else if (ev.kind === 'huntStart'){
+    Sound.whistle('double');
+    toast(t('oh.begin', { name: msName(ev.first) }));
+  } else if (ev.kind === 'miss'){
+    Sound.ooh();
+    toast(t('oh.missToast', { name: msName(ev.by), guess: pName(ev.pid) }));
   }
   showGameScreen();
 }
@@ -448,6 +467,7 @@ function handleMysteryOver(m){
   const ms = net.ms;
   ms.players = m.players || [];
   ms.order = m.order || [];
+  ms.mode = m.mode || 'duel'; ms.out = m.out || []; ms.misses = m.misses || [];
   ms.over = m; ms.phase = 'over'; ms.pending = null; ms.guessOpen = false; ms.guessSent = false;
   net.hostId = m.hostId; net.game = 'mystery'; net.code = m.code; net.inRoom = true;
   showGameScreen();
@@ -509,7 +529,8 @@ function updateMysteryList(){
 }
 function mysteryViewHTML(){
   const ms = net.ms;
-  if (ms.over) return mysteryOverViewHTML();
+  if (ms.over) return ms.mode === 'group' ? huntOverViewHTML() : mysteryOverViewHTML();
+  if (ms.mode === 'group') return huntViewHTML();
   if (ms.phase === 'pick') return mysteryPickViewHTML();
   if (ms.phase === 'turn' || ms.phase === 'answer') return mysteryTurnViewHTML();
   return `<div class="panel wait-panel"><div class="wait-ico" aria-hidden="true">⏳</div><p class="wait-note">${esc(t('g.waiting'))}</p></div>`;
@@ -654,6 +675,119 @@ function mysteryTurnViewHTML(){
   return banner + notes + body;
 }
 
+/* ---- Group hunt: 3-8 players, one hidden star ---- */
+function scoreboardHTML(players){
+  const rows = (players || []).slice().sort((a, b) => (b.wins || 0) - (a.wins || 0)).map(p => `<div class="lobby-player">
+      ${crestHTML(p, 'crest-sm')}<span class="lp-name">${esc(p.name)}</span><span class="lp-wins">🏆 ${p.wins || 0}</span></div>`).join('');
+  return `<div class="panel"><h3 class="panel-title">${esc(t('on.scoreboard'))}</h3><div class="lobby-players">${rows}</div></div>`;
+}
+function huntPlayersHTML(){
+  const ms = net.ms;
+  return `<div class="quiz-progress">${ms.players.map(p => {
+    const out = ms.out.indexOf(p.id) !== -1;
+    return `<span class="qp-dot${p.id === ms.turnId ? ' done' : ''}${p.id === net.you ? ' you' : ''}${out || !p.connected ? ' gone' : ''}">${out ? '✕ ' : ''}${esc(p.name)}</span>`;
+  }).join('')}</div>`;
+}
+function missesHTML(){
+  return net.ms.misses.map(x => `<div class="note-row"><span class="note-ans no">✕</span><span class="note-main">
+      <span class="note-q">${esc(pName(x.pid))}</span> <span class="note-meta">${esc(t('oh.guessedBy', { name: x.by === net.you ? t('om.youAsked') : msName(x.by) }))}</span></span></div>`).join('');
+}
+function huntNotesHTML(){
+  const ms = net.ms, n = ms.order.length + ms.misses.length;
+  return n ? `<div class="panel ms-notes">
+      <h3 class="panel-title"><span>${esc(t('oh.clues'))}</span> <span class="count-pill">${n}</span></h3>
+      <div class="ms-notes-list">${missesHTML()}${ms.order.length ? orderHTML() : ''}</div>
+    </div>` : '';
+}
+function huntViewHTML(){
+  const ms = net.ms, mine = ms.turnId === net.you, out = ms.out.indexOf(net.you) !== -1;
+  const who = msName(ms.turnId);
+  const usedMap = {};
+  ms.order.forEach(it => { usedMap[it.qid] = it; });
+  const head = `${huntPlayersHTML()}
+    <div class="turn-banner${mine ? '' : ' opp'}"><span class="turn-dot" aria-hidden="true"></span><span>${esc(mine ? t('om.yourTurn') + ' — ' + t('om.yourTurnSub') : t('om.theirTurn', { name: who }))}</span> <b id="om-clock"></b></div>`;
+  if (mine && ms.guessOpen){
+    const sel = ms.guessSel ? M.findPlayer(ms.guessSel) : null;
+    return `${head}<div class="ms-pick-head">
+        <p class="kicker">${esc(t('ms.guessKicker'))}</p>
+        <h2 class="ms-title">${esc(t('oh.guessTitle'))}</h2>
+        <p class="ms-warn">${esc(t('oh.guessWarn'))}</p>
+      </div>
+      <div class="panel ms-pick-panel">
+        <div class="ms-tools">
+          <input id="om-search" data-ms-search="guess" type="search" value="${esc(ms.guessQuery)}" placeholder="${esc(t('ms.searchPlayer'))}" autocomplete="off" spellcheck="false" aria-label="${esc(t('ms.searchPlayer'))}">
+          <div class="pill-row">${posPillsHTML('guess')}</div>
+        </div>
+        <div class="ms-roster" id="om-roster">${mysteryRosterHTML(true)}</div>
+      </div>
+      <div class="ms-sticky ms-sticky-pair">
+        <button class="btn btn-ghost" data-act="mguess-back" ${ms.guessSent ? 'disabled' : ''}>${esc(t('om.guessBack'))}</button>
+        <button class="btn btn-gold" id="btn-om-confirm" data-act="mguess-confirm" ${(sel && !ms.guessSent) ? '' : 'disabled'}>${esc(ms.guessSent ? t('om.guessWait') : (sel ? t('om.guessConfirm', { name: pName(sel.id) }) : t('om.guessNeedPick')))}</button>
+      </div>`;
+  }
+  let body = '';
+  if (ms.pending){
+    const u = usedMap[ms.pending] || { yes: false };
+    body = `<div class="panel ms-answer-panel">
+        <p class="kicker">${esc(t('ms.answerTitle'))}</p>
+        <p class="ms-answer-q">${esc(qTextOf(ms.pending))}</p>
+        <div class="ms-answer-badge ${u.yes ? 'yes' : 'no'}">${esc(u.yes ? t('ms.answerYes') : t('ms.answerNo'))}</div>
+        ${mine ? `<p class="ms-note">${esc(t('om.afterAskYou'))}</p>
+        <div class="ms-answer-actions">
+          <button class="btn btn-gold" data-act="mguess-open">${esc(t('om.makeGuess'))}</button>
+          <button class="btn btn-ghost" data-act="mend-turn">${esc(t('om.endTurn'))}</button>
+        </div>` : `<p class="wait-note">${esc(t('om.waitingGuess', { name: who }))}</p>`}
+      </div>`;
+  } else if (mine){
+    body = `<div class="panel ms-ask-panel">
+        <div class="ms-ask-head">
+          <h3 class="panel-title">${esc(t('om.askTitle'))}</h3>
+          <p class="ms-ask-sub">${esc(t('oh.askSub'))}</p>
+        </div>
+        <div class="pill-row">${catPillsHTML()}</div>
+        <div class="ms-qgrid">${askOptionsHTML(usedMap)}</div>
+      </div>
+      <div class="ms-answer-actions">
+        <button class="btn btn-gold" data-act="mguess-open">${esc(t('om.makeGuess'))}</button>
+        <button class="btn btn-ghost" data-act="mend-turn">${esc(t('om.endTurn'))}</button>
+      </div>`;
+  } else {
+    body = `<div class="panel wait-panel">
+        <div class="wait-ico" aria-hidden="true">⏳</div>
+        <h2 class="wait-title">${esc(t('om.theirTurn', { name: who }))}</h2>
+        <p class="wait-note">${esc(t('om.theirTurnSub', { name: who }))}</p>
+      </div>`;
+  }
+  return head + (out ? `<p class="away-note" role="status">${esc(t('oh.youAreOut'))}</p>` : '') + huntNotesHTML() + body;
+}
+function huntOverViewHTML(){
+  const ms = net.ms, o = ms.over;
+  const winner = ms.players.find(p => p.id === o.winnerId) || { id: o.winnerId, name: '?', color: 0 };
+  const fp = o.star ? M.findPlayer(o.star) : null;
+  const nat = fp ? NATIONS[fp.nat] : null;
+  const reason = t(o.reason === 'correct' ? 'oh.overCorrect' : (o.reason === 'last' ? 'oh.overLast' : 'oh.overLeft'), { name: winner.name, star: pName(o.star) });
+  return `<div class="final-hero">
+      <p class="kicker">${esc(t('home.msTitle'))}</p>
+      <div class="trophy" aria-hidden="true">🏆</div>
+      ${crestHTML(winner, 'crest-xl')}
+      <h1 class="final-name">${esc(o.winnerId === net.you ? t('oh.youWin') : t('oh.wins', { name: winner.name }))}</h1>
+      <p class="final-quip">${esc(reason)}</p>
+    </div>
+    <div class="ms-secret-card win">
+      <span class="msc-label">${esc(t('oh.starWas'))}</span>
+      <span class="msc-flag" aria-hidden="true">${nat ? nat.flag : '❓'}</span>
+      <span class="msc-name">${esc(pName(o.star))}</span>
+    </div>
+    ${scoreboardHTML(ms.players)}
+    ${huntNotesHTML()}
+    ${continueHTML()}`;
+}
+function continueHTML(){
+  return `<div class="og-continue">
+      ${net.you === net.hostId ? `<button class="btn btn-primary btn-xl" data-act="rematch">${esc(t('on.nextMatch'))}</button>` : `<p class="lobby-wait">${esc(t('on.nextMatchWaiting'))}</p>`}
+    </div>`;
+}
+
 function mysteryOverViewHTML(){
   const ms = net.ms, o = ms.over, you = net.you;
   const players = ms.players || [];
@@ -680,7 +814,6 @@ function mysteryOverViewHTML(){
     </div>`;
   }).join('');
 
-  const host = net.you === net.hostId;
   return `<div class="final-hero">
       <p class="kicker">${esc(t('home.msTitle'))}</p>
       <div class="trophy" aria-hidden="true">🏆</div>
@@ -689,13 +822,12 @@ function mysteryOverViewHTML(){
       <p class="final-quip">${esc(reason)}</p>
     </div>
     <div class="ms-reveal-stars">${stars}</div>
+    ${scoreboardHTML(players)}
     <div class="panel">
       <h3 class="panel-title">${esc(t('om.notes'))} <span class="count-pill">${ms.order.length}</span></h3>
       <div class="ms-notes-list">${orderHTML()}</div>
     </div>
-    <div class="og-continue">
-      ${host ? `<button class="btn btn-primary btn-xl" data-act="rematch">${esc(t('on.rematch'))}</button>` : `<p class="lobby-wait">${esc(t('on.rematchWaiting'))}</p>`}
-    </div>`;
+    ${continueHTML()}`;
 }
 
 /* ============================================================
@@ -773,7 +905,14 @@ function captainUsedByMe(){
   const s = net.qz; const me = (s.players || []).find(p => p.id === net.you);
   return !!(me && me.captainUsed);
 }
+function huntTick(){
+  const ms = net.ms, el = document.getElementById('om-clock');
+  if (!el || !ms.endsAt) return;
+  const left = Math.max(0, Math.ceil((ms.endsAt - (Date.now() + ms.offset)) / 1000));
+  if (el.textContent !== left + 's') el.textContent = left + 's';
+}
 function tick(){
+  if (net.game === 'mystery'){ huntTick(); return; }
   const s = net.qz;
   if (TB.screen() !== 'screen-online-game' || net.game !== 'quiz' || s.phase !== 'question' || !s.round || !s.round.endsAt) return;
   const left = Math.max(0, (s.round.endsAt - (Date.now() + s.offset)) / 1000);
@@ -1016,7 +1155,6 @@ function quizFinalHTML(){
     }
   }
 
-  const host = net.you === net.hostId;
   return `<div class="final-hero">
       <p class="kicker">${esc(f.wentET ? t('oq.finalKickerET') : t('oq.finalKicker'))}</p>
       <div class="trophy" aria-hidden="true">🏆</div>
@@ -1031,9 +1169,8 @@ function quizFinalHTML(){
       <div class="final-table">${rows}</div>
     </div>
     <div class="awards">${cards.join('')}</div>
-    <div class="og-continue">
-      ${host ? `<button class="btn btn-primary btn-xl" data-act="rematch">${esc(t('oq.rematchHost'))}</button>` : `<p class="lobby-wait">${esc(t('on.rematchWaiting'))}</p>`}
-    </div>`;
+    ${scoreboardHTML(s.players)}
+    ${continueHTML()}`;
 }
 
 /* ============================================================
@@ -1157,6 +1294,7 @@ function bind(){
   $('btn-og-leave').addEventListener('click', onOrLeave);
   $('btn-copy-link').addEventListener('click', copyLink);
   $('lobby-options').addEventListener('click', onLobbyOptionsClick);
+  $('lobby-games').addEventListener('click', onLobbyOptionsClick);
   $('og-root').addEventListener('click', onRootClick);
   $('og-root').addEventListener('input', onRootInput);
 

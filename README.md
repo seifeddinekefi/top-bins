@@ -4,7 +4,7 @@ A bilingual (English / العربية) football party game site with two games a
 
 | Game | Local (pass one device) | Online (everyone on their own phone) |
 |---|---|---|
-| **⭐ Mystery Star** — the main game. 1 v 1 "guess my secret footballer" duel. | ✅ | ✅ 2 players, room + QR code |
+| **⭐ Mystery Star** — the main game. 1 v 1 "guess my secret footballer" duel. | ✅ 2 players | ✅ 2–8 players, room + QR code |
 | **🎯 Top Bins Quiz** — numeric football quiz with nearest-guess scoring. | ✅ 1–8 players | ✅ 2–8 players, room + QR code |
 
 No build step, no framework: a zero-dependency browser client (plain HTML/CSS/JS) served by a small Node server (`ws` for realtime rooms, `qrcode` for lobby QR codes).
@@ -54,6 +54,10 @@ Notes:
 - If phones can't connect, allow Node through Windows Firewall (private networks) for the port shown (default `3000`).
 - `PORT` changes the HTTP/WebSocket port; `HOST_IP` only changes the address written into the QR/link when you opened the site as `localhost`. `PUBLIC_URL` forces the address used in every invite.
 
+### One room for the whole night
+
+A room holds up to 8 players. After each match the host opens the room again and can switch between Mystery Star and the quiz; nobody needs a new code. Each match won adds a 🏆 to the room's scoreboard, which lasts as long as the room.
+
 ### Losing connection
 
 If a phone locks, changes network or refreshes, it returns to its seat by itself. The seat is held for 60 seconds. In a duel, not returning in time is a forfeit. In the quiz, a question waits up to 15 seconds, then the match goes on, and the player can still come back later by typing the room code on the same device. Pressing **Leave** gives the seat up.
@@ -83,7 +87,9 @@ A 1 v 1 duel. Each player secretly picks a footballer from the 64-star roster; t
 4. After seeing the answer you either **make a guess** or **end your turn** (passing the turn to your rival). You can also guess before asking.
 5. **Correct guess → you win immediately.** **Wrong guess → you lose immediately.** The game-over screen reveals both secret stars and the full question history.
 
-**Online:** exactly 2 players per room. The host can hit **Rematch** after a game (both players stay in the room). If a player leaves mid-duel, the other wins.
+**Online with 2 players:** the duel above. If a player leaves mid-duel, the other wins.
+
+**Online with 3 to 8 players (group hunt):** the server hides one star and everyone hunts it. Players take turns (60 seconds each) to ask one question, and everybody sees the answers. A wrong guess knocks you out. The first correct guess wins, or the last player standing.
 
 **Question categories (42 questions):** Position (4), Nationality (10), Honours (7), Leagues played in (7), Clubs played for (12), Era (2). Questions are static historical facts about the 64 included players (e.g. "Has he won the World Cup?", "Has he scored in a World Cup final?"), each balanced to have at least 4 YES and 4 NO answers and every player has a unique answer fingerprint.
 
@@ -139,7 +145,7 @@ E:\footballgame
 └─ tools/
    ├─ test-data.js           Data validation (bilingual coverage, balances, duplicates)
    ├─ test-logic.js          Logic + i18n + HTML shell checks
-   ├─ test-online.js         End-to-end protocol tests against a spawned server (141 checks)
+   ├─ test-online.js         End-to-end protocol tests against a spawned server (157 checks)
    ├─ check-keys.js          Every data-i18n key used exists in i18n.js
    └─ check-ids.js           Every getElementById target exists in index.html
 ```
@@ -164,8 +170,8 @@ E:\footballgame
 ```bat
 set "PATH=E:\node;%PATH%"
 E:\node\node.exe tools\test-data.js      :: data integrity (bilingual, balances, no duplicates)
-E:\node\node.exe tools\test-logic.js     :: 2754 checks: bank, roster, i18n, shell
-E:\node\node.exe tools\test-online.js    :: 141 checks: static server + full online protocol (≈25s, includes a real 20s clock test)
+E:\node\node.exe tools\test-logic.js     ::  bank, roster, i18n, shell
+E:\node\node.exe tools\test-online.js    :: 157 checks: static server + full online protocol (≈25s, includes a real 20s clock test)
 E:\node\node.exe tools\check-keys.js     :: i18n key audit
 E:\node\node.exe tools\check-ids.js      :: DOM id audit 
 ```
@@ -178,6 +184,6 @@ E:\node\node.exe tools\check-ids.js      :: DOM id audit
 
 WebSocket JSON messages on the same port as the site.
 
-- Client → server: `create {game:'mystery'|'quiz', name}`, `join {code, name, token?}`, `resume {code, token}`, `hb`, `leave`, `setOptions {options:{rounds,clock}}` (host, quiz, lobby), `start` (host), `rematch` (host, after game over), `mysteryPick {pid}`, `mysteryAsk {qid}`, `mysteryEndTurn`, `mysteryGuess {pid}`, `quizSubmit {value,captain}`, `quizReady`.
+- Client → server: `create {game:'mystery'|'quiz', name}`, `join {code, name, token?}`, `resume {code, token}`, `hb`, `leave`, `setGame {game}` (host, lobby), `setOptions {options:{rounds,clock}}` (host, quiz, lobby), `start` (host), `rematch` (host, after game over), `mysteryPick {pid}`, `mysteryAsk {qid}`, `mysteryEndTurn`, `mysteryGuess {pid}`, `quizSubmit {value,captain}`, `quizReady`.
 - Server → client: `joined`, `lobby` (players, options, `joinUrl`, QR data URL), `error` (`ROOM_NOT_FOUND`, `ROOM_FULL`, `ROOM_STARTED`, `SEAT_GONE`, `REPLACED`, `SERVER_BUSY`), `mysteryState` (never contains secrets), `mysteryOver` (reveals both secrets), `quizState` (question/ reveal /final; answers and other players' guesses are never sent during a question).
 - Rooms are 4-character codes (unambiguous alphabet), in-memory only, and are deleted when the last player leaves or stays away for 60 seconds. `joined` carries a private seat `token` used by `resume`. Server pings clients every 25s to drop dead sockets.

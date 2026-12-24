@@ -368,3 +368,9 @@ html[lang="ar"] .msc-name{font-size:1.1rem;line-height:1.4}
 .net-box{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;max-width:340px;background:var(--panel-solid)}
 .away-note{margin:0;padding:10px 14px;border:1px solid var(--gold);border-radius:12px;color:var(--gold);text-align:center;font-weight:700;font-size:.9rem}
 .lobby-player.away{opacity:.55}
+
+/* ---------------- Group rooms ---------------- */
+.lp-wins{font-weight:800;color:var(--gold);white-space:nowrap}
+.qp-dot.gone{opacity:.45;text-decoration:line-through}
+#om-clock{margin-inline-start:auto;font-variant-numeric:tabular-nums}
+#lobby-games .seg{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}

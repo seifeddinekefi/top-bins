@@ -74,7 +74,7 @@ async function httpGet(p){
 function startServer(){
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
-      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800' }), stdio: ['ignore', 'pipe', 'pipe']
+      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800', MYSTERY_TURN_MS: '2500' }), stdio: ['ignore', 'pipe', 'pipe']
     });
     let out = '';
     const to = setTimeout(() => reject(new Error('server did not start:\n' + out)), 8000);
@@ -138,11 +138,14 @@ async function testMystery(){
   const lobbyB = await B.wait(m => m.type === 'lobby' && m.players.length === 2, 3000, mB);
   ok(lobbyB.players.length === 2 && lobbyB.hostId === joinedA.you, 'B sees 2 players, A is host');
 
-  // C rejected: full
+  // a third player may join (group hunt); here C leaves again so A and B can duel
   mC = C.mark();
   C.send({ type: 'join', code, name: 'Carol' });
-  const e2 = await C.wait(m => m.type === 'error', 3000, mC);
-  ok(e2.code === 'ROOM_FULL', 'third player → ROOM_FULL');
+  await A.wait(m => m.type === 'lobby' && m.players.length === 3, 3000, m0);
+  let mLeft = A.mark();
+  C.send({ type: 'leave' });
+  await A.wait(m => m.type === 'lobby' && m.players.length === 2, 3000, mLeft);
+  ok(true, 'third player can join and leave the lobby');
 
   // non-host cannot start
   mB = B.mark();
@@ -538,15 +541,22 @@ async function testRejoin(){
   A.close();
   const away = await B.wait(m => m.type === 'lobby' && m.players.some(p => !p.connected), 3000, mB);
   ok(away.hostId === jA.you && away.players.length === 2, 'host keeps seat and host role while away in the lobby');
+  const fill = [];
+  for (let i = 0; i < 6; i++){
+    const f = new Client('F' + i); await f.opened; fill.push(f);
+    f.send({ type: 'join', code, name: 'F' + i });
+    await f.wait(m => m.type === 'joined');
+  }
   const X = new Client('X'); await X.opened;
   X.send({ type: 'join', code, name: 'Xen' });
   ok((await X.wait(m => m.type === 'error')).code === 'ROOM_FULL', 'a held seat cannot be taken by someone else');
+  fill.forEach(f => f.send({ type: 'leave' }));
   X.send({ type: 'resume', code, token: 'nope' });
   ok(!!(await X.wait(m => m.code === 'SEAT_GONE')), 'wrong token is refused');
   A = await resume(code, jA.token);
   const back = await A.wait(m => m.type === 'joined');
   ok(back.you === jA.you && back.resumed === true, 'token returns the same seat');
-  await A.wait(m => m.type === 'lobby' && m.players.every(p => p.connected));
+  await A.wait(m => m.type === 'lobby' && m.players.length === 2 && m.players.every(p => p.connected));
   A.send({ type: 'start' });
   await B.wait(m => m.type === 'mysteryState' && m.phase === 'pick');
   B.send({ type: 'mysteryPick', pid: 'henry' });
@@ -574,7 +584,7 @@ async function testRejoin(){
   await X.wait(m => m.code === 'ROOM_STARTED');
   ok(true, 'a seat left on purpose cannot be reclaimed');
   A.send({ type: 'leave' });
-  [A, B, B2, X].forEach(c => c.close());
+  [A, B, B2, X].concat(fill).forEach(c => c.close());
 
   // Quiz: question is held briefly, then goes on; late return works
   ({ A, B, jA, jB, code } = await openRoom('quiz', { rounds: 5, clock: 0 }));
@@ -609,6 +619,118 @@ async function testRejoin(){
   ok((await Z.wait(m => m.type === 'error')).code === 'SEAT_GONE', 'room closes once everyone has been gone too long');
   Z.close();
 }
+async function testGroupRoom(){
+  console.log('\nGroup room: hunt, scoreboard, switching games');
+  const cs = [], ids = [], tokens = [];
+  let code = null;
+  for (const n of ['Ann', 'Ben', 'Cat', 'Dan']){
+    const c = new Client(n); await c.opened;
+    c.send(code ? { type: 'join', code, name: n } : { type: 'create', game: 'quiz', name: n });
+    const j = await c.wait(m => m.type === 'joined');
+    code = j.code; cs.push(c); ids.push(j.you); tokens.push(j.token);
+  }
+  const A = cs[0];
+  const state = (c, pred, from) => c.wait(m => m.type === 'mysteryState' && (!pred || pred(m)), 4000, from);
+  const by = id => cs[ids.indexOf(id)];
+  const solve = notes => MYSTERY.MYSTERY_PLAYERS.map(p => p.id).filter(p => notes.every(n => MYSTERY.answerQuestion(n.qid, p) === n.yes));
+
+  cs[1].send({ type: 'setGame', game: 'mystery' });
+  await sleep(150);
+  ok(!A.msgs.some(m => m.type === 'lobby' && m.game === 'mystery'), 'only the host can change game');
+  A.send({ type: 'setGame', game: 'mystery' });
+  await cs[3].wait(m => m.type === 'lobby' && m.game === 'mystery');
+  ok(true, 'host switches game without a new code');
+
+  let k = A.mark();
+  A.send({ type: 'start' });
+  let st = await state(A, null, k);
+  ok(st.mode === 'group' && st.phase === 'turn' && st.players.length === 4, 'four players start a hunt with no pick phase');
+  ok(!('star' in st) && !('secrets' in st), 'hidden star is not sent during play');
+  // ask every question until the star is certain
+  let cand = solve([]), order = [], turns = [];
+  for (const q of MYSTERY.MYSTERY_QUESTIONS){
+    if (cand.length === 1) break;
+    const yes = cand.filter(p => MYSTERY.answerQuestion(q.id, p)).length;
+    if (!yes || yes === cand.length) continue;
+    const cur = by(st.turnId); turns.push(st.turnId);
+    k = A.mark();
+    if (turns.length === 1){
+      by(ids.find(i => i !== st.turnId)).send({ type: 'mysteryAsk', qid: q.id });
+      await sleep(100);
+      ok(A.mark() === k, 'asking out of turn is ignored');
+    }
+    cur.send({ type: 'mysteryAsk', qid: q.id });
+    st = await state(A, m => m.pending === q.id, k);
+    order = st.order; cand = solve(order);
+    if (cand.length === 1) break;
+    k = A.mark();
+    cur.send({ type: 'mysteryEndTurn' });
+    st = await state(A, m => m.phase === 'turn', k);
+  }
+  ok(cand.length === 1, 'answers lead to a single star');
+  ok(new Set(turns.slice(0, 4)).size === Math.min(4, turns.length), 'turns go round the whole group');
+  // a wrong guess knocks out, and that player is skipped from then on
+  const loser = st.turnId, wrong = cand[0] === 'zidane' ? 'henry' : 'zidane';
+  k = A.mark();
+  by(loser).send({ type: 'mysteryGuess', pid: wrong });
+  st = await state(A, m => m.event && m.event.kind === 'miss', k);
+  ok(st.out.includes(loser) && st.turnId !== loser && st.misses[0].pid === wrong, 'wrong guess knocks the player out and the hunt goes on');
+  k = A.mark();
+  const slow = st.turnId;
+  st = await state(A, m => m.event && m.event.timeUp, k);
+  ok(st.turnId !== slow && st.turnId !== loser, 'turn passes when time runs out, skipping knocked-out players');
+  const winner = st.turnId;
+  k = A.mark();
+  by(winner).send({ type: 'mysteryGuess', pid: cand[0] });
+  const over = await A.wait(m => m.type === 'mysteryOver', 3000, k);
+  ok(over.reason === 'correct' && over.winnerId === winner && over.star === cand[0], 'correct guess wins the hunt');
+  ok(over.players.find(p => p.id === winner).wins === 1, 'winner gets a point on the scoreboard');
+
+  // scoreboard survives going back to the room and changing game
+  k = A.mark();
+  A.send({ type: 'rematch' });
+  let lb = await A.wait(m => m.type === 'lobby', 3000, k);
+  ok(lb.players.length === 4 && lb.players.find(p => p.id === winner).wins === 1, 'scoreboard is kept in the lobby');
+  k = A.mark();
+  A.send({ type: 'setGame', game: 'quiz' });
+  lb = await A.wait(m => m.type === 'lobby' && m.game === 'quiz', 3000, k);
+  ok(lb.players.find(p => p.id === winner).wins === 1, 'scoreboard is kept when the game changes');
+  k = A.mark();
+  A.send({ type: 'setGame', game: 'mystery' });
+  await A.wait(m => m.type === 'lobby' && m.game === 'mystery', 3000, k);
+
+  // last one standing
+  k = A.mark();
+  A.send({ type: 'start' });
+  st = await state(A, null, k);
+  const goneId = ids[3];
+  cs[3].send({ type: 'leave' });
+  st = await state(A, m => m.out.includes(goneId), k);
+  ok(st.turnId !== goneId, 'leaving player is out and never holds the turn');
+  let end = null;
+  for (let i = 0; i < 2 && !end; i++){
+    k = A.mark();
+    by(st.turnId).send({ type: 'mysteryGuess', pid: i ? 'henry' : 'zidane' });
+    const r = await A.wait(m => m.type === 'mysteryOver' || (m.type === 'mysteryState' && m.event && m.event.kind === 'miss'), 3000, k);
+    if (r.type === 'mysteryOver') end = r; else st = r;
+  }
+  ok(end && (end.reason === 'last' || end.reason === 'correct') && end.winnerId !== goneId, 'last one standing wins');
+
+  // someone gone longer than the grace period gets their points back with their token
+  k = A.mark();
+  A.send({ type: 'rematch' });
+  lb = await A.wait(m => m.type === 'lobby', 3000, k);
+  const best = lb.players.slice(1).sort((a, b) => b.wins - a.wins)[0];
+  const i = ids.indexOf(best.id);
+  k = A.mark();
+  cs[i].close();
+  await A.wait(m => m.type === 'lobby' && m.players.length === 2, 4000, k);
+  const back = await resume(code, tokens[i]);
+  lb = await back.wait(m => m.type === 'lobby');
+  const me = (await back.wait(m => m.type === 'joined')).you;
+  ok(lb.players.length === 3 && lb.players.find(p => p.id === me).wins === best.wins, 'late return to the lobby restores name and points');
+  cs.concat(back).forEach(c => c.close());
+}
 async function testPublicUrl(){
   console.log('\nHosted on the internet');
   const h = await httpGet('/healthz');
@@ -629,9 +751,7 @@ async function testPublicUrl(){
     await testStatic();
     await testMystery();
     await testQuiz();
-    await testTimeoutAndDisconnect();
-    await testRejoin();
-    await testPublicUrl();
+    await Promise.all([testTimeoutAndDisconnect(), testRejoin(), testGroupRoom(), testPublicUrl()]);   // separate rooms
     console.log(`\nAll ${passed} online checks passed.`);
   } catch (e) {
     console.error('\n' + (e && e.stack || e));
