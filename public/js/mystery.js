@@ -7,7 +7,7 @@ const M = window.TB_MYSTERY;
 const { $, $$, esc, toast, Sound, Confetti } = TB;
 const { MYSTERY_PLAYERS, MYSTERY_QUESTIONS, MYSTERY_CATS, POSITIONS, NATIONS } = M;
 
-const STORE_NAMES = 'topbins_ms_names_v1';
+const STORE_NAMES = 'rakcha_ms_names_v1';
 const POS_LIST = ['all', 'GK', 'DF', 'MF', 'FW'];
 const CAT_LIST = ['all', 'pos', 'nat', 'honors', 'league', 'club', 'era'];
 const KIT_C = [

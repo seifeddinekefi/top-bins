@@ -1,4 +1,4 @@
-/* TOP BINS — shared browser core: helpers, sound synthesis, confetti, goal line. */
+/* RAKCHA KOURAA — shared browser core: helpers, sound synthesis, confetti, goal line. */
 (function(){
 'use strict';
 const { t, L } = window.TB_I18N;
@@ -277,7 +277,7 @@ function renderGoalLine(container, ans, entries){
 }
 
 /* ---------------- Club Legends (local hall of fame) ---------------- */
-const STORE_HOF = 'topbins_hof_v1';
+const STORE_HOF = 'rakcha_hof_v1';
 function renderHallOfFame(){
   const hof = loadJSON(STORE_HOF, {});
   const rows = Object.keys(hof).map(k => hof[k]).filter(e => e && e.name && e.wins > 0);

@@ -172,7 +172,7 @@ ok(sandbox.document.documentElement.dir === 'rtl' && sandbox.document.documentEl
 ok(I18N.t('home.msTitle') === 'النجم الغامض', 't() arabic');
 ok(I18N.t('om.pickTitle', { name: 'علي' }) === 'علي، اختر نجمك السري', 't() arabic interpolation');
 ok(I18N.L({ en: 'Hello', ar: 'مرحبا' }) === 'مرحبا', 'L() arabic');
-ok(sandbox.localStorage.getItem('topbins_lang_v1') === 'ar', 'language persisted');
+ok(sandbox.localStorage.getItem('rakcha_lang_v1') === 'ar', 'language persisted');
 ok(I18N.pickLine({ en: ['a'], ar: ['ب'] }) === 'ب', 'pickLine arabic');
 I18N.setLang('xx');
 ok(I18N.getLang() === 'en', 'invalid lang falls back to en');

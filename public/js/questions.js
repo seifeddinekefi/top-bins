@@ -1,4 +1,4 @@
-/* TOP BINS — bilingual question bank (English source + Arabic overlay in questions-ar.js)
+/* RAKCHA KOURAA — bilingual question bank (English source + Arabic overlay in questions-ar.js)
    Each question: id, cat, q (English), a (numeric answer), unit (English label), fact (English reveal line)
    Order must stay stable: questions-ar.js is keyed by id. */
 (function(root, factory){
@@ -7,7 +7,7 @@
   else { root.CATEGORIES = data.CATEGORIES; root.QUESTIONS = data.QUESTIONS; }
 })(typeof self !== 'undefined' ? self : this, function(){
 'use strict';
-/* TOP BINS — question bank
+/* RAKCHA KOURAA — question bank
    Each question: cat (category key), q (question), a (numeric answer), unit (label), fact (reveal line) */
 const CATEGORIES = {
   wc:  { name: { en: 'World Cup',        ar: 'كأس العالم' },        emoji: '🌍' },

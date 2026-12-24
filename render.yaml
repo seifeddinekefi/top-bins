@@ -1,7 +1,7 @@
 # Render Blueprint: hosts the site and redeploys after every push to main whose tests pass.
 services:
   - type: web
-    name: top-bins
+    name: top-bins   # the site's old name. Changing it makes Render create a second service at a new address
     runtime: node
     plan: free
     region: frankfurt

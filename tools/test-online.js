@@ -2,7 +2,7 @@
 /* End-to-end test of the LAN server over real WebSocket connections.
    Spawns server.js on a test port, then drives scripted clients through
    static files, lobby errors, Mystery Star (ask / no-repeat / wrong guess / right guess / leave),
-   Top Bins Quiz (scoring, captain, Derby Day, reveal, ET, final, rematch, timeout, disconnect). */
+   Numbers Quiz (scoring, captain, Derby Day, reveal, ET, final, rematch, timeout, disconnect). */
 const path = require('path');
 const http = require('http');
 const { spawn } = require('child_process');
@@ -62,9 +62,9 @@ class Client {
   close(){ try { this.ws.close(); } catch (e) {} }
 }
 
-async function httpGet(p){
+async function httpGet(p, headers){
   return new Promise((resolve, reject) => {
-    const req = http.get(URL_HTTP + p, res => {
+    const req = http.get(URL_HTTP + p, { headers: headers || {} }, res => {
       let body = ''; res.on('data', c => body += c); res.on('end', () => resolve({ status: res.statusCode, body, headers: res.headers }));
     });
     req.on('error', reject);
@@ -92,12 +92,23 @@ function startServer(){
 async function testStatic(){
   console.log('\nStatic server');
   const home = await httpGet('/');
-  ok(home.status === 200 && /TOP BINS/.test(home.body) && /id="screen-home"/.test(home.body), 'GET / serves index.html');
+  ok(home.status === 200 && /RAKCHA KOURAA/.test(home.body) && /id="screen-home"/.test(home.body), 'GET / serves index.html');
   ok(/text\/html/.test(home.headers['content-type']), 'index has text/html content type');
   const js = await httpGet('/js/online.js');
   ok(js.status === 200 && /javascript/.test(js.headers['content-type']) && /TB_ONLINE/.test(js.body), 'GET /js/online.js served');
   const css = await httpGet('/app.css');
   ok(css.status === 200 && /text\/css/.test(css.headers['content-type']), 'GET /app.css served');
+  /* quick on slow connections */
+  ok(/data-i18n="home.pickGame">Pick a game</.test(home.body) && !/__\w+__/.test(home.body), 'the page arrives with its text already in it');
+  const arHome = await httpGet('/', { Cookie: 'rk_lang=ar' });
+  ok(/<html lang="ar" dir="rtl">/.test(arHome.body) && /اختر لعبة/.test(arHome.body), 'the page arrives in Arabic for people who chose Arabic');
+  const link = /js\/online\.js\?v=\w+/.exec(home.body)[0];
+  const packed = await httpGet('/' + link, { 'Accept-Encoding': 'gzip, br' });
+  ok(packed.headers['content-encoding'] === 'br' && Number(packed.headers['content-length']) < js.body.length / 3, 'scripts are compressed');
+  ok(/immutable/.test(packed.headers['cache-control']) && /no-cache/.test(js.headers['cache-control']), 'versioned files are kept, plain ones are checked again');
+  ok((await httpGet('/', { 'If-None-Match': home.headers.etag })).status === 304, 'an unchanged page is not sent twice');
+  const sw = await httpGet('/sw.js');
+  ok(sw.status === 200 && sw.body.includes(link) && !/__\w+__/.test(sw.body), 'the offline copy lists the current files');
   const miss = await httpGet('/nope.html');
   ok(miss.status === 404, 'unknown file → 404');
   const trav = await httpGet('/..%2fserver.js');
@@ -289,7 +300,7 @@ async function testMystery(){
 
 /* ============================================================ */
 async function testQuiz(){
-  console.log('\nTop Bins Quiz online');
+  console.log('\nNumbers Quiz online');
   const A = new Client('A'); await A.opened;
   const B = new Client('B'); await B.opened;
   const C = new Client('C'); await C.opened;
@@ -762,7 +773,7 @@ async function testCards(){
   ok(b.hand.map(c => c.uid).sort().join() === mine || b.hand.length === mine.split(',').length + 1, 'coming back restores the same hand');
   // play to the end
   let s = b, over = null;
-  for (let i = 0; i < 400 && !over; i++){
+  for (let i = 0; i < 4000 && !over; i++){     // most matches take under 100 turns, a few take several hundred
     const c = by[s.turnId];
     let v = c.msgs.filter(m => m.type === 'cardsState').pop();
     if (v.phase === 'over'){ over = v; break; }
@@ -833,10 +844,10 @@ async function testPublicUrl(){
   console.log('\nHosted on the internet');
   const h = await httpGet('/healthz');
   ok(h.status === 200 && h.body === 'ok', 'health check answers');
-  const P = new Client('P', { Host: 'topbins.example.com', 'X-Forwarded-Proto': 'https' }); await P.opened;
+  const P = new Client('P', { Host: 'rakcha.example.com', 'X-Forwarded-Proto': 'https' }); await P.opened;
   P.send({ type: 'create', game: 'quiz', name: 'Pat' });
   const lb = await P.wait(m => m.type === 'lobby');
-  ok(lb.joinUrl === `https://topbins.example.com/?code=${lb.code}`, 'invite link uses the public address', lb.joinUrl);
+  ok(lb.joinUrl === `https://rakcha.example.com/?code=${lb.code}`, 'invite link uses the public address', lb.joinUrl);
   P.send({ type: 'leave' }); P.close();
 }
 

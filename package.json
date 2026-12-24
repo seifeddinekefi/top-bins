@@ -1,7 +1,7 @@
 {
-  "name": "footballgame",
+  "name": "rakcha-kouraa",
   "version": "2.0.0",
-  "description": "TOP BINS — bilingual football party games: Mystery Star (1v1 guess-who duel) + Top Bins quiz. Local pass-and-play and online rooms (phones join by QR/code).",
+  "description": "RAKCHA KOURAA — bilingual football party games: Mystery Star (1v1 guess-who duel) + Numbers Quiz. Local pass-and-play and online rooms (phones join by QR/code).",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

@@ -1,12 +1,12 @@
-/* TOP BINS — app shell: navigation, language, sound, home screen wiring. */
+/* RAKCHA KOURAA — app shell: navigation, language, sound, home screen wiring. */
 (function(){
 'use strict';
 const I18N = window.TB_I18N;
 const { t, getLang, setLang, onLangChange } = I18N;
 const TB = window.TB;
 const { $, $$, toast, loadJSON, saveJSON, Sound } = TB;
-const STORE_SOUND = 'topbins_sound_v1';
-const STORE_PNAME = 'topbins_player_name_v1';
+const STORE_SOUND = 'rakcha_sound_v1';
+const STORE_PNAME = 'rakcha_player_name_v1';
 
 let currentScreen = 'screen-home';
 let soundOn = true;
@@ -112,6 +112,8 @@ function init(){
   if (nameIn) nameIn.value = savedPlayerName();
   TB.renderHallOfFame();
   currentScreen = 'screen-home';
+  if ('serviceWorker' in navigator && window.isSecureContext)
+    window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
 }
 
 TB.show = showScreen;

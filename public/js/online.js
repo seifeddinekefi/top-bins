@@ -1,4 +1,4 @@
-/* TOP BINS — online multiplayer client (WebSocket): lobby + QR, online Mystery Star, online Top Bins quiz. */
+/* RAKCHA KOURAA — online multiplayer client (WebSocket): lobby + QR, online Mystery Star, online Numbers Quiz. */
 (function(){
 'use strict';
 const I18N = window.TB_I18N;
@@ -52,7 +52,7 @@ let tickTimer = null;
 
 /* Our seat {code, token}: sessionStorage brings this tab back by itself after a refresh or a lost
    connection; the localStorage copy lets a closed tab get back in by typing the code again. */
-const SEAT_KEY = 'topbins_seat_v1';
+const SEAT_KEY = 'rakcha_seat_v1';
 function readSeat(store){
   try { const s = JSON.parse(store().getItem(SEAT_KEY)); return s && s.code && s.token ? s : null; } catch (e) { return null; }
 }
@@ -69,12 +69,40 @@ function clearSeat(tabOnly){
 /* ============================================================
    SOCKET
    ============================================================ */
+const CONNECT_WAIT_MS = 15000;      // opening a connection takes several round trips, slow on a weak signal
+const WAKE_FOR_MS = 90000;          // a sleeping server needs about a minute
+/* Connect for a person who is waiting: keep trying while the server wakes up. */
+function dial(){
+  const id = net.dial = (net.dial || 0) + 1, since = Date.now();
+  const note = $('on-waking'), say = setTimeout(() => { if (net.dial === id) note.hidden = false; }, 4000);
+  const done = () => { clearTimeout(say); if (net.dial === id) note.hidden = true; };
+  const attempt = () => ensureSocket().catch(e => {
+    if (net.dial !== id) throw new Error('cancelled');
+    if (navigator.onLine === false) throw new Error('offline');
+    if (Date.now() - since > WAKE_FOR_MS) throw e;
+    return new Promise(r => setTimeout(r, 2000)).then(attempt);
+  });
+  return attempt().then(() => { if (net.dial !== id) throw new Error('cancelled'); }).finally(done);
+}
+function dialFailed(e){
+  if (e.message !== 'cancelled') showError(t(e.message === 'offline' ? 'on.offline' : 'on.noServer'));
+}
+/* A thin bar while the server has not answered yet, so a slow signal never looks like a dead button. */
+let slowTimer = null;
+function waitForReply(){
+  clearTimeout(slowTimer);
+  slowTimer = setTimeout(() => {
+    $('net-bar').hidden = false;
+    slowTimer = setTimeout(gotReply, 12000);
+  }, 900);
+}
+function gotReply(){ clearTimeout(slowTimer); slowTimer = null; $('net-bar').hidden = true; }
 function ensureSocket(){
   return new Promise((resolve, reject) => {
     if (net.ws && net.ws.readyState === 1) return resolve();
     if (net.ws && net.ws.readyState === 0){
       const ws0 = net.ws;
-      const to = setTimeout(() => reject(new Error('timeout')), 7000);
+      const to = setTimeout(() => reject(new Error('timeout')), CONNECT_WAIT_MS);
       ws0.addEventListener('open', () => { clearTimeout(to); resolve(); }, { once: true });
       ws0.addEventListener('error', () => { clearTimeout(to); reject(new Error('connect')); }, { once: true });
       return;
@@ -89,12 +117,13 @@ function ensureSocket(){
       settled = true;
       try { ws.close(); } catch (e) {}
       reject(new Error('timeout'));
-    }, 7000);
+    }, CONNECT_WAIT_MS);
     ws.onopen = () => { if (settled) return; settled = true; clearTimeout(to); resolve(); };
     ws.onerror = () => { if (settled) return; settled = true; clearTimeout(to); reject(new Error('connect')); };
     ws.onmessage = (ev) => {
       if (net.ws !== ws) return;
       net.lastRx = Date.now();
+      gotReply();
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m && typeof m.type === 'string') handleServer(m);
     };
@@ -106,10 +135,11 @@ function ensureSocket(){
 }
 function sendMsg(obj){
   if (!net.ws || net.ws.readyState !== 1) return false;
-  try { net.ws.send(JSON.stringify(obj)); return true; } catch (e) { return false; }
+  try { net.ws.send(JSON.stringify(obj)); if (obj.type !== 'hb' && obj.type !== 'leave') waitForReply(); return true; } catch (e) { return false; }
 }
 function onSocketClosed(){
   stopTick();
+  gotReply();
   if (net.reconn) scheduleReconnect();
   else if (net.inRoom) startReconnect();
 }
@@ -164,7 +194,7 @@ function checkAlive(waitMs){
 function onWake(){
   if (document.visibilityState === 'hidden') return;
   if (net.reconn){ net.reconn.since = Date.now(); net.reconn.tries = 0; tryReconnect(); }
-  else checkAlive(4000);
+  else checkAlive(9000);
 }
 
 /* ============================================================
@@ -173,7 +203,9 @@ function onWake(){
 function resetRoomState(){
   stopTick();
   stopReconnect();
-  net.resumed = false; net.resumedGuess = null;
+  net.dial = (net.dial || 0) + 1;          // stop any attempt still waiting to connect
+  { const note = $('on-waking'); if (note) note.hidden = true; }
+  net.resumed = false; net.resumedGuess = null; net.qr = null;
   net.you = null; net.code = null; net.game = null; net.hostId = null; net.inRoom = false;
   net.lobby = null; net.ms = defaultMs(); net.qz = defaultQz(); net.cd = defaultCd(); net.im = defaultIm(); net.errorKey = null;
   const root = $('og-root'); if (root) root.innerHTML = '';
@@ -227,11 +259,9 @@ function doCreate(){
   if (!name){ showError(t('on.badName')); $('on-name').focus(); return; }
   TB.savePlayerName(name);
   const btn = $('btn-create-room'); btn.disabled = true; btn.textContent = t('on.connecting');
-  ensureSocket().then(() => {
+  dial().then(() => {
     if (!sendMsg({ type: 'create', game, name: name })) throw new Error('send');
-  }).catch(() => {
-    showError(t('on.errGeneric'));
-  }).finally(() => {
+  }).catch(dialFailed).finally(() => {
     btn.disabled = false; btn.textContent = t('on.createBtn');
   });
 }
@@ -241,12 +271,10 @@ function doJoin(name, code){
   if (!code){ showError(t('on.errRoomNotFound')); return; }
   TB.savePlayerName(name);
   const btn = $('btn-join-room'); btn.disabled = true; btn.textContent = t('on.connecting');
-  ensureSocket().then(() => {
+  dial().then(() => {
     const seat = readSeat(deviceStore);
     if (!sendMsg({ type: 'join', code: code, name: name, token: seat && seat.code === code ? seat.token : undefined })) throw new Error('send');
-  }).catch(() => {
-    showError(t('on.errGeneric'));
-  }).finally(() => {
+  }).catch(dialFailed).finally(() => {
     btn.disabled = false; btn.textContent = t('on.joinBtn');
   });
 }
@@ -298,6 +326,7 @@ function notePresence(before, after){
 function handleLobby(m){
   stopTick();
   net.inRoom = true;
+  if (m.qr) net.qr = m.qr;
   net.lobby = m; net.game = m.game; net.code = m.code; net.hostId = m.hostId;
   net.ms = defaultMs(); net.qz = defaultQz(); net.cd = defaultCd(); net.im = defaultIm();
   if (TB.screen() !== 'screen-online') TB.show('screen-online');
@@ -327,7 +356,7 @@ function showLobby(){
   const crowd = (lb.players || []).length > 2;
   $('lobby-game').textContent = t(GAME_LABELS[lb.game]);
   const qr = $('lobby-qr');
-  if (host && lb.qr){ qr.src = lb.qr; qr.hidden = false; } else { qr.hidden = true; qr.removeAttribute('src'); }
+  if (host && net.qr){ if (qr.getAttribute('src') !== net.qr) qr.src = net.qr; qr.hidden = false; } else { qr.hidden = true; qr.removeAttribute('src'); }
   $('lobby-scan').hidden = !host;
   $('lobby-scan').textContent = t('on.shareHintQuiz');
   $('lobby-url').textContent = lb.joinUrl || '';
@@ -851,7 +880,7 @@ function mysteryOverViewHTML(){
 }
 
 /* ============================================================
-   ONLINE TOP BINS QUIZ
+   ONLINE NUMBERS QUIZ
    ============================================================ */
 function ensureTick(){
   if (tickTimer) return;
@@ -1076,13 +1105,13 @@ function quizRevealHTML(){
   });
   const rows = sorted.map((e, i) => {
     const tags = [];
-    if (e.top) tags.push(`<span class="res-tag tag-top">${esc(t('quiz.topBinsTag'))}</span>`);
+    if (e.top) tags.push(`<span class="res-tag tag-top">${esc(t('quiz.exactTag'))}</span>`);
     else if (e.win) tags.push(`<span class="res-tag tag-win">${esc(t('quiz.closest'))}</span>`);
     if (e.captain) tags.push(`<span class="res-tag tag-cap">${e.win ? esc(t('quiz.captainTagWin')) : esc(t('quiz.captainTagUsed'))}</span>`);
     if (rv.double && e.win) tags.push(`<span class="res-tag tag-dbl">${esc(t('quiz.doubleTag'))}</span>`);
     const sub = e.value === null ? esc(t('quiz.noGuessShort')) : (e.top ? t('quiz.guessedExact', { v: e.value }) : t('quiz.guessedOff', { v: e.value, d: e.dist }));
     const pts = e.win ? `+${e.pts}<small>${esc(goalWord(e.pts))}</small>` : '0';
-    return `<div class="res-row${e.win ? ' win' : ''}${e.top ? ' topbins' : ''}" style="--d:${(0.1 + i * 0.07).toFixed(2)}s">
+    return `<div class="res-row${e.win ? ' win' : ''}${e.top ? ' exact' : ''}" style="--d:${(0.1 + i * 0.07).toFixed(2)}s">
       ${crestHTML(e, 'crest-sm')}
       <div class="res-main">
         <div class="res-line"><b>${esc(e.name)}${e.id === you ? ` <span class="res-tag tag-you">${esc(t('g.you'))}</span>` : ''}</b>${tags.join('')}</div>
@@ -1570,6 +1599,12 @@ function bind(){
   $('btn-online-back').addEventListener('click', onOrLeave);
   $('btn-og-leave').addEventListener('click', onOrLeave);
   $('btn-copy-link').addEventListener('click', copyLink);
+  $('btn-share-link').hidden = !navigator.share;
+  $('btn-share-link').addEventListener('click', () => {
+    if (!net.lobby) return;
+    navigator.share({ title: 'RAKCHA KOURAA', text: t('on.shareText', { code: net.lobby.code }), url: net.lobby.joinUrl })
+      .catch(e => { if (e.name !== 'AbortError') copyLink(); });
+  });
   $('lobby-options').addEventListener('click', onLobbyOptionsClick);
   $('lobby-games').addEventListener('click', onLobbyOptionsClick);
   $('og-root').addEventListener('click', onRootClick);
@@ -1588,7 +1623,17 @@ function bind(){
   });
 }
 
+/* Opened from a friend's link: say so, and ask only for a name. */
+let invitedTo = '';
+function showInvite(){
+  if (!invitedTo) return;
+  $('home-join').classList.add('invited');
+  $('home-join-title').removeAttribute('data-i18n');
+  $('home-join-title').textContent = t('home.invited', { code: invitedTo });
+  $('home-join-sub').hidden = true;
+}
 function rerender(){
+  showInvite();
   const cur = TB.screen ? TB.screen() : '';
   if (cur === 'screen-online'){
     if (net.lobby && net.inRoom) showLobby();
@@ -1606,7 +1651,7 @@ function init(){
   $('btn-net-leave').addEventListener('click', () => { leaveRoom(); });
   document.addEventListener('visibilitychange', onWake);
   window.addEventListener('online', onWake);
-  setInterval(() => checkAlive(8000), 25000);         // also keeps a free host from going to sleep mid-match
+  setInterval(() => checkAlive(12000), 25000);         // also keeps a free host from going to sleep mid-match
   const host = location.hostname;
   if (host.indexOf('.') !== -1 && !/^\d+(\.\d+){3}$/.test(host)) $('on-hint').setAttribute('data-i18n', 'on.netHint');
   /* QR deep link: /?code=ABCD → prefill the join form on the home screen */
@@ -1615,6 +1660,7 @@ function init(){
     const code = (params.get('code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
     if (code){
       const ci = $('home-join-code'); if (ci) ci.value = code;
+      invitedTo = code; showInvite();
       const ni = $('home-join-name');
       if (ni && !ni.value) setTimeout(() => { try { ni.focus({ preventScroll: true }); } catch (e) {} }, 350);
     }

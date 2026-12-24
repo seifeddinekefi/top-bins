@@ -1,4 +1,4 @@
-/* TOP BINS — local pass-and-play quiz (bilingual EN/AR).
+/* RAKCHA KOURAA — local pass-and-play quiz (bilingual EN/AR).
    Setup, round flow, shot clock, captain, Derby Day, extra time, awards. */
 (function(){
 'use strict';
@@ -7,13 +7,13 @@ const TB = window.TB;
 const { $, $$, esc, shuffle, pick, randInt, kitOf, initials, crestHTML, loadJSON, saveJSON, toast, Sound, Confetti } = TB;
 
 const MAX_PLAYERS = 8;
-const STORE_SETUP = 'topbins_setup_v1';
+const STORE_SETUP = 'rakcha_setup_v1';
 
 /* ---------------- Bilingual commentary ---------------- */
 const LINES = {
-  topbins: {
-    en: ['TOP BINS! Postage stamp into the top corner.', 'Unstoppable! It nearly rips the net off the frame.', 'Puskás-worthy. The keeper didn’t even move.', 'BANG! Right in the top corner — the crowd goes wild!', 'Surgical. You could thread a needle with that guess.'],
-    ar: ['توب بنز! في الزاوية العلوية تمامًا كطابع بريد.', 'لا يمكن إيقافها! كادت تمزّق الشباك.', 'تستحق جائزة بوشكاش. الحارس لم يتحرك أصلًا.', 'بانغ! في الزاوية العلوية مباشرة — الجماهير تشتعل!', 'دقة جراحية. تخمين يمرّ من ثقب الإبرة.']
+  exact: {
+    en: ['TOP CORNER! Placed like a postage stamp.', 'Unstoppable! It nearly rips the net off the frame.', 'Puskás-worthy. The keeper didn’t even move.', 'BANG! Right in the top corner — the crowd goes wild!', 'Surgical. You could thread a needle with that guess.'],
+    ar: ['في المقص! في الزاوية العلوية تمامًا كطابع بريد.', 'لا يمكن إيقافها! كادت تمزّق الشباك.', 'تستحق جائزة بوشكاش. الحارس لم يتحرك أصلًا.', 'بانغ! في الزاوية العلوية مباشرة — الجماهير تشتعل!', 'دقة جراحية. تخمين يمرّ من ثقب الإبرة.']
   },
   winner: {
     en: ['Clinical! Right place, right time.', 'Tap-in! Cool as you like.', 'Buried it! Low and hard into the bottom corner.', 'Scruffy… but they all count! It’s a goal.', 'Nerves of steel — rolled into the corner.', 'First to the ball! A striker’s finish.'],
@@ -53,7 +53,7 @@ function line(kind){
 /* Works for local entries and online entries: {value, top, win, dist, ans?} */
 function commentFor(e, ans){
   if (e.value === null || e.value === undefined) return line('noguess');
-  if (e.top) return line('topbins');
+  if (e.top) return line('exact');
   if (e.win) return line('winner');
   const dist = e.dist != null ? e.dist : Math.abs(e.value - ans);
   const a = ans != null ? ans : (e.ans != null ? e.ans : 100);
@@ -86,7 +86,7 @@ function goalCount(n){
 }
 
 /* ---------------- State ---------------- */
-function newStats(){ return { exact: 0, valid: 0, totalDist: 0, runnerUps: 0, capPts: 0, topbinsWins: 0 }; }
+function newStats(){ return { exact: 0, valid: 0, totalDist: 0, runnerUps: 0, capPts: 0, exactWins: 0 }; }
 function makePlayer(name, color, id){
   return { id: id || ('p' + Math.random().toString(36).slice(2, 8)), name, color, score: 0, captainUsed: false, stats: newStats() };
 }
@@ -433,7 +433,7 @@ function renderResults(entries){
   });
   $('qz-reveal-results').innerHTML = sorted.map((e, i) => {
     const tags = [];
-    if (e.top) tags.push(`<span class="res-tag tag-top">${esc(t('quiz.topBinsTag'))}</span>`);
+    if (e.top) tags.push(`<span class="res-tag tag-top">${esc(t('quiz.exactTag'))}</span>`);
     else if (e.win) tags.push(`<span class="res-tag tag-win">${esc(t('quiz.closest'))}</span>`);
     if (e.captain) tags.push(`<span class="res-tag tag-cap">${e.win ? esc(t('quiz.captainTagWin')) : esc(t('quiz.captainTagUsed'))}</span>`);
     if (r.double && e.win) tags.push(`<span class="res-tag tag-dbl">${esc(t('quiz.doubleTag'))}</span>`);
@@ -441,7 +441,7 @@ function renderResults(entries){
       ? esc(t('quiz.noGuessShort'))
       : (e.top ? t('quiz.guessedExact', { v: e.value }) : t('quiz.guessedOff', { v: e.value, d: e.dist }));
     const pts = e.win ? `+${e.pts}<small>${esc(goalWord(e.pts))}</small>` : '0';
-    return `<div class="res-row${e.win ? ' win' : ''}${e.top ? ' topbins' : ''}" style="--d:${(0.1 + i * 0.07).toFixed(2)}s">
+    return `<div class="res-row${e.win ? ' win' : ''}${e.top ? ' exact' : ''}" style="--d:${(0.1 + i * 0.07).toFixed(2)}s">
       ${crestHTML(e.p, 'crest-sm')}
       <div class="res-main">
         <div class="res-line"><b>${esc(e.p.name)}</b>${tags.join('')}</div>

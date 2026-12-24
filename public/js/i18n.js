@@ -1,11 +1,25 @@
-/* TOP BINS — UI strings (English + Arabic) and language helpers. */
+/* RAKCHA KOURAA — UI strings (English + Arabic) and language helpers. */
 (function(){
 'use strict';
-const STORE_LANG = 'topbins_lang_v1';
+const STORE_LANG = 'rakcha_lang_v1';
+/* The site used to be called Top Bins: carry saved names, language and results over once. */
+(function(){
+  ['localStorage', 'sessionStorage'].forEach(kind => {
+    try {
+      const st = window[kind], old = [];
+      for (let i = 0; i < st.length; i++) if (/^topbins_/.test(st.key(i))) old.push(st.key(i));
+      old.forEach(k => {
+        const now = k.replace('topbins_', 'rakcha_');
+        if (st.getItem(now) == null) st.setItem(now, st.getItem(k));
+        st.removeItem(k);
+      });
+    } catch (e) { /* storage blocked */ }
+  });
+})();
 
 const STR = {
   /* ---------- global ---------- */
-  'app.title': ['TOP BINS — Football Party Games', 'توب بنز — ألعاب كرة القدم'],
+  'app.title': ['RAKCHA KOURAA — Football Party Games', 'ركشة كورة — ألعاب كرة القدم'],
   'g.back': ['Back', 'رجوع'],
   'g.home': ['Home', 'الرئيسية'],
   'g.cancel': ['Cancel', 'إلغاء'],
@@ -18,42 +32,33 @@ const STR = {
   'g.remove': ['Remove', 'إزالة'],
 
   /* ---------- home ---------- */
-  'home.chipMain': ['⭐ Main game', '⭐ اللعبة الرئيسية'],
-  'home.chipDuel': ['⚔️ 1 v 1 duel', '⚔️ مبارزة ١ ضد ١'],
-  'home.chipSecret': ['🕵️ Guess the secret star', '🕵️ خمّن النجم السري'],
-  'home.chipOnline': ['📱 Friends join by QR', '📱 الأصدقاء ينضمون عبر QR'],
   'home.tagline': ['Four football party games for you and your mates.', 'أربع ألعاب كرة قدم حماسية لك ولأصدقائك.'],
-  'home.subtag': ['The main event is <b>Mystery Star</b> — a head-to-head guessing duel. Or try the <b>Link-Up</b> card game and the classic <b>Top Bins</b> number quiz.', 'اللعبة الرئيسية هي <b>النجم الغامض</b> — مبارزة تخمين وجهاً لوجه. أو جرّب لعبة البطاقات <b>لينك أب</b> واختبار الأرقام الكلاسيكي <b>توب بنز</b>.'],
-  'home.mainBadge': ['MAIN GAME', 'اللعبة الرئيسية'],
+  'home.subtag': ['Pass one phone around, or play together from anywhere. No download, no sign-up.', 'العبوا على هاتف واحد أو معًا من أي مكان. بلا تحميل وبلا تسجيل.'],
+  'home.pickGame': ['Pick a game', 'اختر لعبة'],
+  'home.badge': ['Start here', 'ابدأ من هنا'],
+  'home.p2to8': ['2–8 players', 'من 2 إلى 8 لاعبين'],
+  'home.p1to8': ['1–8 players', 'من 1 إلى 8 لاعبين'],
+  'home.p3to8': ['3–8 players', 'من 3 إلى 8 لاعبين'],
+  'home.howPlay': ['How to play', 'كيف تلعب؟'],
+  'home.tbHow': ['Every answer is a number. Type your guess before the clock runs out. The closest guess scores 1 goal and an exact guess scores 2. Once a match, play your Captain to double your goals.', 'كل إجابة رقم. اكتب تخمينك قبل انتهاء الوقت. الأقرب يسجّل هدفًا، والتخمين المضبوط يساوي هدفين. ومرة واحدة في المباراة، استخدم القائد لمضاعفة أهدافك.'],
+  'home.invited': ['You’re invited! Room {code}', 'أنت مدعو! الغرفة {code}'],
   'home.msTitle': ['MYSTERY STAR', 'النجم الغامض'],
-  'home.msSub': ['Pick a secret footballer. Ask one yes/no question per turn. Guess your rival’s star before they guess yours.', 'اختر نجمًا سريًا، واسأل سؤالًا واحدًا بنعم أو لا في كل دور، ثم خمّن نجم خصمك قبل أن يخمّن نجمك.'],
-  'home.msRule': ['One question per turn · once a question is asked, neither player can ask it again', 'سؤال واحد لكل دور · السؤال المطروح لا يمكن لأي لاعب تكراره'],
-  'home.msLocal': ['Pass & play', 'لعب على جهاز واحد'],
-  'home.msLocalSub': ['2 players · one device', 'لاعبان · جهاز واحد'],
+  'home.msSub': ['Ask yes or no questions and work out the secret footballer first.', 'اسأل بنعم أو لا واكتشف اللاعب السري قبل الجميع.'],
+  'home.msLocal': ['One phone', 'هاتف واحد'],
   'home.msOnline': ['Play online', 'العب أونلاين'],
-  'home.msOnlineSub': ['2 to 8 players · each on their phone', '2 إلى 8 لاعبين · كل واحد على هاتفه'],
-  'home.tbTitle': ['TOP BINS Quiz', 'اختبار توب بنز'],
-  'home.tbSub': ['The football number quiz for 2–8 players. Closest guess scores 1 goal, an exact guess is a TOP BINS and scores 2.', 'اختبار الأرقام الكروي من 2 إلى 8 لاعبين. الأقرب يسجّل هدفًا، والتخمين المضبوط «توب بنز» بهدفين.'],
-  'home.tbLocal': ['Pass & play', 'لعب بالتناوب'],
+  'home.tbTitle': ['NUMBERS QUIZ', 'اختبار الأرقام'],
+  'home.tbSub': ['How many goals? What year? The closest guess scores.', 'كم هدفًا؟ في أي سنة؟ التخمين الأقرب يسجّل.'],
+  'home.tbLocal': ['One phone', 'هاتف واحد'],
   'home.tbOnline': ['Play online', 'العب أونلاين'],
   'home.cdTitle': ['LINK-UP Cards', 'بطاقات لينك أب'],
-  'home.cdSub': ['The football card game for 2–8 players. Every card must connect to the last one: a player to his club, a club to its trophies. First to empty their hand wins.', 'لعبة بطاقات كروية من 2 إلى 8 لاعبين. كل بطاقة يجب أن ترتبط بالتي قبلها: لاعب بناديه، ونادٍ بألقابه. أول من ينهي بطاقاته يفوز.'],
+  'home.cdSub': ['Drop a card that connects to the last one. First empty hand wins.', 'العب بطاقة ترتبط بالأخيرة. أول من ينهي بطاقاته يفوز.'],
   'home.imTitle': ['FOOTBALL IMPOSTOR', 'الدخيل الكروي'],
-  'home.imSub': ['For 3–8 players. Everyone knows the secret footballer except one. Give a clue, spot who is bluffing, and vote them out.', 'من 3 إلى 8 لاعبين. الجميع يعرف اللاعب السري إلا واحدًا. أعطِ تلميحًا، واكشف من يخادع، وصوّتوا ضده.'],
+  'home.imSub': ['Everyone knows the footballer except one. Find who is bluffing.', 'الجميع يعرف اللاعب إلا واحدًا. اكشف من يخادع.'],
   'home.joinTitle': ['Joining a room?', 'لديك رمز غرفة؟'],
-  'home.joinSub': ['Enter the code from the host — you’ll play on your own phone against everyone else.', 'أدخل الرمز من المضيف — ستلعب على هاتفك ضد الجميع.'],
+  'home.joinSub': ['Type the code your friend sent you.', 'اكتب الرمز الذي أرسله لك صديقك.'],
   'home.joinName': ['Your name', 'اسمك'],
   'home.joinCode': ['Room code', 'رمز الغرفة'],
   'home.joinBtn': ['Join room', 'انضم للغرفة'],
-  'home.howTitle': ['How Mystery Star works', 'كيف تلعب النجم الغامض؟'],
-  'home.step1Title': ['Pick secretly', 'اختر سرًا'],
-  'home.step1': ['Both players choose a secret star from 64 footballers. Don’t let your rival see!', 'يختار كل لاعب نجمًا سريًا من 64 لاعبًا. لا تدع خصمك يراه!'],
-  'home.step2Title': ['Ask one question', 'اسأل سؤالًا واحدًا'],
-  'home.step2': ['In your turn ask one yes/no question: position, nationality, club, honours, era and more.', 'في دورك اسأل سؤالًا واحدًا بنعم أو لا: المركز، الجنسية، النادي، الألقاب، الحقبة وغيرها.'],
-  'home.step3Title': ['No repeats', 'لا تكرار'],
-  'home.step3': ['A question is crossed off for both players once it has been asked — your rival can’t ask it again, and neither can you.', 'السؤال يُشطب للاعبين معًا بمجرد طرحه — لا يستطيع خصمك تكراره ولا أنت.'],
-  'home.step4Title': ['Guess to win', 'خمّن لتفوز'],
-  'home.step4': ['After the answer, guess your rival’s star or end your turn. Correct guess wins. Wrong guess loses!', 'بعد سماع الإجابة، خمّن نجم خصمك أو أنهِ دورك. التخمين الصحيح يفوز، والخاطئ يخسر فورًا!'],
   'home.hofTitle': ['🏆 Club Legends', '🏆 أساطير النادي'],
   'home.footNote': ['No downloads · local play works offline', 'بدون تحميل · اللعب المحلي يعمل دون إنترنت'],
   'home.needName': ['Enter your name first.', 'أدخل اسمك أولًا.'],
@@ -184,7 +189,7 @@ const STR = {
   'quiz.revealAnswer': ['Reveal the answer 👀', 'اكشف الإجابة 👀'],
   'quiz.revealWhoWins': ['Reveal — who wins it? 👀', 'اكشف — من يحسمها؟ 👀'],
   'quiz.doubleGoals': ['🔥 Double goals', '🔥 نقاط مضاعفة'],
-  'quiz.topBinsTag': ['TOP BINS', 'توب بنز'],
+  'quiz.exactTag': ['TOP CORNER', 'في المقص'],
   'quiz.closest': ['Closest', 'الأقرب'],
   'quiz.captainTagWin': ['🎖 Captain ×2', '🎖 القائد ×2'],
   'quiz.captainTagUsed': ['🎖 Captain used', '🎖 القائد مستخدم'],
@@ -203,14 +208,14 @@ const STR = {
   'quiz.rematch': ['Rematch 🔁', 'إعادة المباراة 🔁'],
   'quiz.changePlayers': ['Change players', 'تغيير اللاعبين'],
   'quiz.awardSniper': ['Sniper', 'القنّاص'],
-  'quiz.awardSniperSub': ['{n} Top Bins exact hits', '{n} إصابات دقيقة في توب بنز'],
+  'quiz.awardSniperSub': ['{n} exact guesses', '{n} تخمينات مضبوطة'],
   'quiz.awardCaptain': ['Captain Fantastic', 'القائد الخارق'],
   'quiz.awardCaptainSub': ['{n} goals with the armband on', '{n} أهداف بشريط القائد'],
   'quiz.awardWoodwork': ['Woodwork', 'قائم المرمى'],
   'quiz.awardWoodworkSub': ['Closest without winning the round ×{n}', 'الأقرب دون فوز بالجولة ×{n}'],
   'quiz.awardSpray': ['Spray & Pray', 'تسديد عشوائي'],
   'quiz.awardSpraySub': ['Biggest average miss: {n}', 'أكبر متوسط خطأ: {n}'],
-  'quiz.tableStats': ['{exact} Top Bins · {shots} · avg miss {avg}', '{exact} توب بنز · {shots} · متوسط الخطأ {avg}'],
+  'quiz.tableStats': ['{exact} exact · {shots} · avg miss {avg}', '{exact} مضبوطة · {shots} · متوسط الخطأ {avg}'],
   'quiz.shot': ['shot', 'تسديدة'], 'quiz.shots': ['shots', 'تسديدات'],
   'quiz.win': ['win', 'فوز'], 'quiz.wins': ['wins', 'فوز'],
   'quiz.etToast': ['Extra Time! Sudden death — next goal wins.', 'الوقت الإضافي! الموت المفاجئ — الهدف القادم يحسمها.'],
@@ -225,7 +230,7 @@ const STR = {
   'on.nameLabel': ['Your name', 'اسمك'],
   'on.gameLabel': ['Game', 'اللعبة'],
   'on.gameMystery': ['Mystery Star — 2 to 8 players', 'النجم الغامض — 2 إلى 8 لاعبين'],
-  'on.gameQuiz': ['Top Bins Quiz — 2 to 8 players', 'اختبار توب بنز — 2 إلى 8 لاعبين'],
+  'on.gameQuiz': ['Numbers Quiz — 2 to 8 players', 'اختبار الأرقام — 2 إلى 8 لاعبين'],
   'on.gameCards': ['Link-Up Cards — 2 to 8 players', 'بطاقات لينك أب — 2 إلى 8 لاعبين'],
   'on.gameImpostor': ['Football Impostor — 3 to 8 players', 'الدخيل الكروي — 3 إلى 8 لاعبين'],
   'on.createBtn': ['Create room', 'إنشاء الغرفة'],
@@ -238,6 +243,12 @@ const STR = {
   'on.roomCode': ['Room code', 'رمز الغرفة'],
   'on.scanQr': ['Scan to join', 'امسح الرمز للانضمام'],
   'on.copyLink': ['Copy link', 'نسخ الرابط'],
+  'on.share': ['Invite friends', 'ادعُ أصدقاءك'],
+  'on.shareText': ['Join my room on RAKCHA KOURAA. Code: {code}', 'انضم إلى غرفتي في ركشة كورة. الرمز: {code}'],
+  'on.waking': ['Still connecting. If nobody has played for a while, the server needs up to a minute to wake up.', 'ما زلنا نتصل. إذا لم يلعب أحد منذ فترة، يحتاج الخادم إلى دقيقة ليستيقظ.'],
+  'on.offline': ['You are offline. You can still play the one-phone games.', 'أنت غير متصل بالإنترنت. ما زال بإمكانك اللعب على هاتف واحد.'],
+  'on.noServer': ['We couldn’t reach the server. Check your internet and try again.', 'تعذّر الوصول إلى الخادم. تحقق من الإنترنت وحاول مجددًا.'],
+  'on.slow': ['Slow connection', 'اتصال بطيء'],
   'on.linkCopied': ['Link copied!', 'تم نسخ الرابط!'],
   'on.linkLabel': ['Or type this address in the phone browser', 'أو اكتب هذا العنوان في متصفح الهاتف'],
   'on.players': ['Players', 'اللاعبون'],
@@ -495,6 +506,7 @@ function setLang(next, silent){
   if (next !== 'ar' && next !== 'en') next = 'en';
   lang = next;
   try { localStorage.setItem(STORE_LANG, lang); } catch (e) {}
+  try { document.cookie = 'rk_lang=' + lang + ';path=/;max-age=31536000;SameSite=Lax'; } catch (e) {}   // the server sends the page in this language
   try {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';

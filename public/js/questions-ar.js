@@ -1,4 +1,4 @@
-/* TOP BINS — Arabic overlay for the question bank (keyed by question id).
+/* RAKCHA KOURAA — Arabic overlay for the question bank (keyed by question id).
    Loaded after questions.js in the browser, or required after it in Node. */
 (function(root, factory){
   const ar = factory();

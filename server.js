@@ -1,18 +1,17 @@
 'use strict';
 /* ============================================================
-   TOP BINS v2 — LAN party server
+   RAKCHA KOURAA — party game server
    - Serves the static client from ./public
    - WebSocket rooms for phone multiplayer:
        * Mystery Star: 1 v 1 duel, or a group hunt for one hidden star with 3-8 players
        * Link-Up: football card game for 2-8 players (rules in lib/cards-game.js)
        * Football Impostor: hidden-role game for 3-8 players (rules in lib/impostor-game.js)
-       * Top Bins Quiz 2–8 players (server-side timer, scoring, reveal, ET)
+       * Numbers Quiz 2–8 players (server-side timer, scoring, reveal, ET)
    Run:  node server.js        (PORT=3000 by default, HOST_IP override)
    ============================================================ */
 
 const http = require('http');
 const crypto = require('crypto');
-const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { WebSocketServer } = require('ws');
@@ -24,6 +23,7 @@ const MYSTERY = require('./public/js/mystery-data.js');
 const CARDS = require('./public/js/cards-data.js');
 const CardsGame = require('./lib/cards-game.js');
 const Impostor = require('./lib/impostor-game.js');
+const { createSite } = require('./lib/site.js');
 
 const GAMES = ['mystery', 'quiz', 'cards', 'impostor'];
 const minPlayersOf = game => (game === 'impostor' ? Impostor.RULES.minPlayers : 2);
@@ -80,42 +80,15 @@ function baseUrlFor(req){
 }
 
 /* ---------------- Static file server ---------------- */
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.ico': 'image/x-icon',
-  '.webmanifest': 'application/manifest+json',
-  '.woff2': 'font/woff2',
-  '.txt': 'text/plain; charset=utf-8'
-};
+const serveFile = createSite(PUBLIC_DIR, (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, ''));
 
 function serveStatic(req, res){
-  let pathname;
-  try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); }
+  let url, pathname;
+  try { url = new URL(req.url, 'http://localhost'); pathname = decodeURIComponent(url.pathname); }
   catch (e) { res.writeHead(400); res.end('Bad request'); return; }
   if (pathname === '/healthz'){ res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end('ok'); return; }
-  if (pathname === '/favicon.ico'){ res.writeHead(204); res.end(); return; }
-  if (pathname === '/') pathname = '/index.html';
-  const filePath = path.join(PUBLIC_DIR, path.normalize(pathname).replace(/^([/\\])+/, ''));
-  if (!filePath.startsWith(PUBLIC_DIR + path.sep) && filePath !== PUBLIC_DIR){ res.writeHead(403); res.end('Forbidden'); return; }
-  fs.stat(filePath, (err, st) => {
-    if (err || !st.isFile()){ res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Not found'); return; }
-    const ext = path.extname(filePath).toLowerCase();
-    res.writeHead(200, {
-      'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Content-Length': st.size,
-      'Cache-Control': 'no-cache',
-      'X-Content-Type-Options': 'nosniff'
-    });
-    if (req.method === 'HEAD'){ res.end(); return; }
-    fs.createReadStream(filePath).pipe(res);
-  });
+  if (serveFile(req, res, pathname, url.searchParams.get('v'))) return;
+  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Not found');
 }
 
 const server = http.createServer((req, res) => {
@@ -127,7 +100,10 @@ const server = http.createServer((req, res) => {
    ROOM ENGINE
    ============================================================ */
 const rooms = new Map();
-const wss = new WebSocketServer({ server, maxPayload: 16 * 1024 });
+const wss = new WebSocketServer({
+  server, maxPayload: 16 * 1024,
+  perMessageDeflate: { threshold: 400, serverNoContextTakeover: true, clientNoContextTakeover: true }   // smaller updates on slow connections
+});
 
 function nowMs(){ return Date.now(); }
 function makeCode(){
@@ -186,12 +162,20 @@ function lobbyPayload(room){
     players: presentPlayers(room).map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, wins: p.wins })),
     options: room.options,
     joinUrl: room.joinUrl,
-    qr: room.qr || null,
     minPlayers: minPlayersOf(room.game),
     maxPlayers: MAX_PLAYERS
   };
 }
-function broadcastLobby(room){ broadcast(room, lobbyPayload(room)); }
+/* Only the host shows the QR picture, so only the host downloads it, and only once. */
+function broadcastLobby(room){
+  const lobby = lobbyPayload(room);
+  room.players.forEach(p => {
+    if (!p.connected || !p.ws) return;
+    const withQr = p.id === room.hostId && room.qr && p.ws.qrFor !== room;
+    if (withQr) p.ws.qrFor = room;
+    send(p.ws, withQr ? { ...lobby, qr: room.qr } : lobby);
+  });
+}
 
 function ensureQr(room){
   if (room.qr || room.qrPromise) return;
@@ -375,7 +359,7 @@ function handleStart(ws){
     };
     room.players.forEach(p => { p.score = 0; p.captainUsed = false; p.stats = { exact: 0, valid: 0, totalDist: 0, runnerUps: 0, capPts: 0 }; });
     startQuizRound(room);
-    log(`room ${room.code}: Top Bins started with ${players.length} players (${rounds} rounds, clock ${room.options.clock})`);
+    log(`room ${room.code}: Numbers Quiz started with ${players.length} players (${rounds} rounds, clock ${room.options.clock})`);
   }
 }
 
@@ -774,7 +758,7 @@ function handleImpostor(ws, msg){
 }
 
 /* ============================================================
-   TOP BINS QUIZ (online)
+   NUMBERS QUIZ (online)
    ============================================================ */
 function roundPayload(room, withTiming){
   const qz = room.quiz, r = qz.round, q = Q_BY_ID[r.qid];
@@ -1006,6 +990,7 @@ wss.on('connection', (ws, req) => {
     let msg;
     try { msg = JSON.parse(data.toString()); } catch (e) { return; }
     if (!msg || typeof msg.type !== 'string') return;
+    if (msg.type === 'create' || msg.type === 'join' || msg.type === 'resume') ws.qrFor = null;
     try {
       switch (msg.type){
         case 'create': handleCreate(ws, msg); break;
@@ -1058,7 +1043,7 @@ server.on('error', (err) => {
 server.listen(PORT, '0.0.0.0', () => {
   const lan = `http://${LAN_IP}:${PORT}`;
   console.log('');
-  console.log('  ⚽  TOP BINS party server is running');
+  console.log('  ⚽  RAKCHA KOURAA party server is running');
   console.log('  ────────────────────────────────────────────────');
   console.log(`  On this computer :  http://localhost:${PORT}`);
   console.log(`  On phones (Wi-Fi):  ${lan}`);

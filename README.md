@@ -1,6 +1,6 @@
-# ⚽ TOP BINS — Football Party Games (v2)
+# ⚽ RAKCHA KOURAA — Football Party Games (v2)
 
-A bilingual (English / العربية) football party game site with four games and two ways to play.
+A bilingual (English / العربية) football party game site with four games and two ways to play. In Arabic the site is called ركشة كورة. It used to be called Top Bins, and its web address still uses that name.
 
 **Play it: https://top-bins.onrender.com/**
 
@@ -9,7 +9,7 @@ A bilingual (English / العربية) football party game site with four games 
 | **⭐ Mystery Star** — the main game. 1 v 1 "guess my secret footballer" duel. | ✅ 2 players | ✅ 2–8 players, room + QR code |
 | **🃏 Link-Up Cards** — every card must connect to the last one. | — | ✅ 2–8 players, room + QR code |
 | **🕵️ Football Impostor** — one player doesn't know the secret footballer. | — | ✅ 3–8 players, room + QR code |
-| **🎯 Top Bins Quiz** — numeric football quiz with nearest-guess scoring. | ✅ 1–8 players | ✅ 2–8 players, room + QR code |
+| **🎯 Numbers Quiz** — numeric football quiz with nearest-guess scoring. | ✅ 1–8 players | ✅ 2–8 players, room + QR code |
 
 No build step, no framework: a zero-dependency browser client (plain HTML/CSS/JS) served by a small Node server (`ws` for realtime rooms, `qrcode` for lobby QR codes).
 
@@ -42,7 +42,7 @@ The console prints both addresses:
 
 ### Playing with phones (same Wi-Fi)
 
-1. On the computer, open the site, pick **Mystery Star → Play online** (or **Top Bins Quiz → Play online**), enter your name and **create a room**.
+1. On the computer, open the site, pick **Mystery Star → Play online** (or **Numbers Quiz → Play online**), enter your name and **create a room**.
 2. The lobby shows a **4-character room code**, a **QR code** and a **join link** (`http://<LAN-IP>:3000/?code=CODE`).
 3. Players scan the QR with their phone camera (or type the code at the site's home page **Join a room** box, or open the link — the code is pre-filled).
 4. The host presses **Start** once everyone is in the lobby.
@@ -77,6 +77,12 @@ GitHub stores the code and runs the tests (`.github/workflows/ci.yml`); [Render]
 3. From then on, every push to `main` is tested, and deployed only if the tests pass.
 
 Good to know: the free plan sleeps after 15 minutes without traffic and takes about a minute to wake. Rooms live in memory, so a deploy or restart ends matches in progress.
+
+### Slow connections
+
+`lib/site.js` serves the site. Every file is compressed, versioned by its content and downloaded only once; the page arrives with its text and styles inside. After the first visit `public/sw.js` keeps a copy on the phone, so the site opens at once and the one-phone games work with no signal. While the free server wakes up, creating or joining a room keeps trying for 90 seconds. Restart the server after changing anything in `public/`.
+
+`npm test` never touches the internet, and fonts are served from `public/fonts` (licences in `LICENSES.txt`).
 
 ---
 
@@ -127,7 +133,7 @@ An impostor win is worth 2 🏆; otherwise each other player gets 1 🏆. The ho
 
 ---
 
-## Game 2 — 🎯 Top Bins Quiz
+## Game 2 — 🎯 Numbers Quiz
 
 A numeric football quiz for 1–8 players (local) or 2–8 players (online), 105 questions across 5 categories: World Cup (28), Premier League (24), Champions League (15), Legends (30), Records & Rules (8). Every question has a verified English + Arabic version with a fact line.
 
@@ -137,9 +143,9 @@ A numeric football quiz for 1–8 players (local) or 2–8 players (online), 105
 
 **Each round**
 - The active player sees the question and types a number guess on the keypad (or keyboard), optionally arming the **Captain's armband** and locking in. Locally the device is passed to the next player between turns; online everyone answers on their own phone at the same time and the reveal starts when all have locked in (or the shot clock hits 0 — non-submitters score nothing).
-- **Scoring:** only the closest valid guess(es) score — exact answer = **2 goals** (Top Bins), otherwise closest = **1 goal**; ties all win. **Captain** doubles your goals for one round, **once per match** (only if you actually submit a number). **Derby Day** — one random round (never first or last) is worth **double goals** for everyone.
+- **Scoring:** only the closest valid guess(es) score — exact answer = **2 goals** (top corner), otherwise closest = **1 goal**; ties all win. **Captain** doubles your goals for one round, **once per match** (only if you actually submit a number). **Derby Day** — one random round (never first or last) is worth **double goals** for everyone.
 - **Extra Time:** if players are still tied on goals after the last round, sudden-death rounds keep going until there is a winner (Extra Time rounds are never double).
-- **Full Time:** champion, final table (Top Bins hits, shots, average miss) and awards — Sniper (most exact hits), Captain Fantastic (most captain points), Woodwork (most closest-without-winning rounds), Spray & Pray (biggest average miss). Local games record results in the **Club Legends** hall of fame on the home screen.
+- **Full Time:** champion, final table (exact guesses, shots, average miss) and awards — Sniper (most exact hits), Captain Fantastic (most captain points), Woodwork (most closest-without-winning rounds), Spray & Pray (biggest average miss). Local games record results in the **Club Legends** hall of fame on the home screen.
 
 **Online:** the host picks the match length and shot clock in the lobby before starting; everyone sees the change live. The host can start a rematch after Full Time. If a player drops out mid-match, their missing guesses count as blank and the rest play on; the host role passes to a remaining player.
 
@@ -155,27 +161,28 @@ A numeric football quiz for 1–8 players (local) or 2–8 players (online), 105
 ## Project layout
 
 ```
-E:\footballgame
+rakcha-kouraa/
 ├─ server.js                 Node static server + WebSocket rooms + game engines (Mystery Star, Quiz)
 ├─ package.json              npm start / test, deps: ws, qrcode
+├─ lib/                      site.js (serves public/), cards-game.js, impostor-game.js
 ├─ public/
 │  ├─ index.html             All screens (home, quiz, Mystery Star, online lobby, online game shell)
 │  ├─ style.css              v1 base theme (pitch background, panels, quiz keypad, etc.)
 │  ├─ app.css                v2 additions: bilingual/RTL typography, home cards, Mystery Star, online/lobby
 │  └─ js/
-│     ├─ questions.js        Top Bins question bank (EN): CATEGORIES, QUESTIONS
+│     ├─ questions.js        Numbers Quiz question bank (EN): CATEGORIES, QUESTIONS
 │     ├─ questions-ar.js     Arabic overlay for every question (attached by id)
 │     ├─ mystery-data.js     Mystery Star roster (64), questions (42), answerQuestion() engine
 │     ├─ i18n.js             EN/AR dictionary + helpers (t, L, pickLine, setLang, applyStaticI18n…)
 │     ├─ core.js             Shared helpers: sound, confetti, kits/crests, goal line, hall of fame
-│     ├─ quiz.js             Local pass-and-play Top Bins quiz
+│     ├─ quiz.js             Local pass-and-play Numbers Quiz
 │     ├─ mystery.js          Local pass-and-play Mystery Star
 │     ├─ online.js           Online client: WebSocket, lobby/QR, online Mystery Star, online Quiz
 │     └─ app.js              Screen router, home screen, language toggle, deep link ?code=
 └─ tools/
    ├─ test-data.js           Data validation (bilingual coverage, balances, duplicates)
    ├─ test-logic.js          Logic + i18n + HTML shell checks
-   ├─ test-online.js         End-to-end protocol tests against a spawned server (176 checks)
+   ├─ test-online.js         End-to-end protocol tests against a spawned server (182 checks)
    ├─ check-keys.js          Every data-i18n key used exists in i18n.js
    └─ check-ids.js           Every getElementById target exists in index.html
 ```
@@ -201,7 +208,7 @@ E:\footballgame
 set "PATH=E:\node;%PATH%"
 E:\node\node.exe tools\test-data.js      :: data integrity (bilingual, balances, no duplicates)
 E:\node\node.exe tools\test-logic.js     ::  bank, roster, i18n, shell
-E:\node\node.exe tools\test-online.js    :: 176 checks: static server + full online protocol (≈25s, includes a real 20s clock test)
+E:\node\node.exe tools\test-online.js    :: 182 checks: static server + full online protocol (≈25s, includes a real 20s clock test)
 E:\node\node.exe tools\check-keys.js     :: i18n key audit
 E:\node\node.exe tools\check-ids.js      :: DOM id audit 
 ```
