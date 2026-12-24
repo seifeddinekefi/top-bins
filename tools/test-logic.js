@@ -153,6 +153,10 @@ fs.readdirSync(path.join(pubRoot, 'js')).filter(f => f.endsWith('.js') && f !== 
 scanKeys('index.html', fs.readFileSync(path.join(pubRoot, 'index.html'), 'utf8'));
 const dynSub = ['quiz.quickSub', 'quiz.classicSub', 'quiz.marathonSub', 'quiz.clockOnSub', 'quiz.clockRelaxedSub', 'quiz.clockOffSub'];
 dynSub.forEach(k => { if (!STR[k]) missing.add(k + ' (dynamic)'); });
+const CARDS = require(path.join(ROOT, 'public/js/cards-data.js'));
+const cardIds = Object.keys(CARDS.CARDS), cardKeys = new Set(cardIds.map(id => 'cd.kind_' + CARDS.CARDS[id].kind));
+cardIds.forEach(a => cardIds.forEach(b => { const k = CARDS.link(a, b); if (k && k.how !== 'any') cardKeys.add('cd.how_' + k.how); }));
+cardKeys.forEach(k => { if (!STR[k]) missing.add(k + ' (cards)'); });
 ok(missing.size === 0, 'every referenced i18n key exists', [...missing]);
 
 // translation API
@@ -181,7 +185,7 @@ ok((html.match(/<section class="screen"/g) || []).length >= 12, 'all screens pre
  'screen-ms-setup', 'screen-ms-pick', 'screen-ms-handoff', 'screen-ms-turn', 'screen-ms-guess', 'screen-ms-over', 'screen-online', 'screen-online-game'].forEach(id => {
   ok(html.includes(`id="${id}"`), 'screen exists: ' + id);
 });
-const order = ['questions.js', 'questions-ar.js', 'mystery-data.js', 'i18n.js', 'core.js', 'quiz.js', 'mystery.js', 'online.js', 'app.js'];
+const order = ['questions.js', 'questions-ar.js', 'mystery-data.js', 'cards-data.js', 'i18n.js', 'core.js', 'quiz.js', 'mystery.js', 'online.js', 'app.js'];
 let last = -1, ordered = true;
 order.forEach(f => { const i = html.indexOf('js/' + f + '"'); if (i <= last) ordered = false; last = i; });
 ok(ordered, 'script load order is correct');

@@ -1,10 +1,11 @@
 # ⚽ TOP BINS — Football Party Games (v2)
 
-A bilingual (English / العربية) football party game site with two games and two ways to play:
+A bilingual (English / العربية) football party game site with three games and two ways to play:
 
 | Game | Local (pass one device) | Online (everyone on their own phone) |
 |---|---|---|
 | **⭐ Mystery Star** — the main game. 1 v 1 "guess my secret footballer" duel. | ✅ 2 players | ✅ 2–8 players, room + QR code |
+| **🃏 Link-Up Cards** — every card must connect to the last one. | — | ✅ 2–8 players, room + QR code |
 | **🎯 Top Bins Quiz** — numeric football quiz with nearest-guess scoring. | ✅ 1–8 players | ✅ 2–8 players, room + QR code |
 
 No build step, no framework: a zero-dependency browser client (plain HTML/CSS/JS) served by a small Node server (`ws` for realtime rooms, `qrcode` for lobby QR codes).
@@ -56,7 +57,7 @@ Notes:
 
 ### One room for the whole night
 
-A room holds up to 8 players. After each match the host opens the room again and can switch between Mystery Star and the quiz; nobody needs a new code. Each match won adds a 🏆 to the room's scoreboard, which lasts as long as the room.
+A room holds up to 8 players. After each match the host opens the room again and can switch between the games; nobody needs a new code. Each match won adds a 🏆 to the room's scoreboard, which lasts as long as the room.
 
 ### Losing connection
 
@@ -94,6 +95,20 @@ A 1 v 1 duel. Each player secretly picks a footballer from the 64-star roster; t
 **Question categories (42 questions):** Position (4), Nationality (10), Honours (7), Leagues played in (7), Clubs played for (12), Era (2). Questions are static historical facts about the 64 included players (e.g. "Has he won the World Cup?", "Has he scored in a World Cup final?"), each balanced to have at least 4 YES and 4 NO answers and every player has a unique answer fingerprint.
 
 **Bilingual:** every footballer name, position, nation label and question exists in English and Arabic; the answer engine is shared by the browser and the server (`public/js/mystery-data.js`).
+
+---
+
+## Link-Up Cards (online)
+
+Play a card that connects to the last one. No card fits? Draw one. The first player with no cards left wins.
+
+- **Cards:** 64 footballers, 12 clubs, 8 countries, 5 leagues and 7 achievements (such as "Won 3+ Champions Leagues").
+- **Connections:** a player to his clubs, country, leagues and achievements; two players who share a club, country or league; a club to its league, country and trophies, or to another club in the same league; a country to its league and trophies.
+- **Special cards:** 🟥 skips the next player, 🔄 changes direction (another turn with two players), 🃏 connects to anything. After 🟥 or 🔄 the card to match stays the same.
+- **Time:** 45 seconds a turn; running out draws a card and passes. After 30 turns each, the fewest cards wins.
+- **Room settings:** 5, 7 or 10 cards each. Hints on lights up the cards that fit; hints off means a wrong card costs one extra card and the turn.
+
+To change the rules or the deck, edit `RULES` and the card tables at the top of `public/js/cards-data.js`. The rules engine is `lib/cards-game.js`.
 
 ---
 
@@ -145,7 +160,7 @@ E:\footballgame
 └─ tools/
    ├─ test-data.js           Data validation (bilingual coverage, balances, duplicates)
    ├─ test-logic.js          Logic + i18n + HTML shell checks
-   ├─ test-online.js         End-to-end protocol tests against a spawned server (157 checks)
+   ├─ test-online.js         End-to-end protocol tests against a spawned server (165 checks)
    ├─ check-keys.js          Every data-i18n key used exists in i18n.js
    └─ check-ids.js           Every getElementById target exists in index.html
 ```
@@ -171,12 +186,12 @@ E:\footballgame
 set "PATH=E:\node;%PATH%"
 E:\node\node.exe tools\test-data.js      :: data integrity (bilingual, balances, no duplicates)
 E:\node\node.exe tools\test-logic.js     ::  bank, roster, i18n, shell
-E:\node\node.exe tools\test-online.js    :: 157 checks: static server + full online protocol (≈25s, includes a real 20s clock test)
+E:\node\node.exe tools\test-online.js    :: 165 checks: static server + full online protocol (≈25s, includes a real 20s clock test)
 E:\node\node.exe tools\check-keys.js     :: i18n key audit
 E:\node\node.exe tools\check-ids.js      :: DOM id audit 
 ```
 
-`npm test` runs the three main suites.
+`npm test` runs these three plus `tools/test-cards.js` (connections, rules and 300 simulated card matches).
 
 ---
 
@@ -184,6 +199,6 @@ E:\node\node.exe tools\check-ids.js      :: DOM id audit
 
 WebSocket JSON messages on the same port as the site.
 
-- Client → server: `create {game:'mystery'|'quiz', name}`, `join {code, name, token?}`, `resume {code, token}`, `hb`, `leave`, `setGame {game}` (host, lobby), `setOptions {options:{rounds,clock}}` (host, quiz, lobby), `start` (host), `rematch` (host, after game over), `mysteryPick {pid}`, `mysteryAsk {qid}`, `mysteryEndTurn`, `mysteryGuess {pid}`, `quizSubmit {value,captain}`, `quizReady`.
+- Client → server: `create {game:'mystery'|'quiz', name}`, `join {code, name, token?}`, `resume {code, token}`, `hb`, `leave`, `setGame {game}` (host, lobby), `setOptions {options:{rounds,clock}}` (host, quiz, lobby), `start` (host), `rematch` (host, after game over), `mysteryPick {pid}`, `mysteryAsk {qid}`, `mysteryEndTurn`, `mysteryGuess {pid}`, `cardPlay {uid}`, `cardDraw`, `cardPass`, `quizSubmit {value,captain}`, `quizReady`.
 - Server → client: `joined`, `lobby` (players, options, `joinUrl`, QR data URL), `error` (`ROOM_NOT_FOUND`, `ROOM_FULL`, `ROOM_STARTED`, `SEAT_GONE`, `REPLACED`, `SERVER_BUSY`), `mysteryState` (never contains secrets), `mysteryOver` (reveals both secrets), `quizState` (question/ reveal /final; answers and other players' guesses are never sent during a question).
 - Rooms are 4-character codes (unambiguous alphabet), in-memory only, and are deleted when the last player leaves or stays away for 60 seconds. `joined` carries a private seat `token` used by `resume`. Server pings clients every 25s to drop dead sockets.

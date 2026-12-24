@@ -5,6 +5,9 @@ const I18N = window.TB_I18N;
 const { t, L, getLang } = I18N;
 const TB = window.TB;
 const M = window.TB_MYSTERY;
+const C = window.TB_CARDS;
+const GAME_TITLES = { mystery: 'home.msTitle', quiz: 'home.tbTitle', cards: 'home.cdTitle' };
+const GAME_LABELS = { mystery: 'on.gameMystery', quiz: 'on.gameQuiz', cards: 'on.gameCards' };
 const { $, $$, esc, toast, Sound, Confetti, initials, crestHTML, kitOf } = TB;
 const { MYSTERY_PLAYERS, MYSTERY_QUESTIONS, MYSTERY_CATS, POSITIONS, NATIONS } = M;
 
@@ -38,9 +41,10 @@ function defaultQz(){
     endsAt: null, clock: 0, offset: 0
   };
 }
+function defaultCd(){ return { players: [], phase: null, hand: [], sel: null, sent: false, last: null, endsAt: null, offset: 0, overKey: '' }; }
 const net = {
   ws: null, you: null, code: null, game: null, hostId: null, inRoom: false,
-  lobby: null, ms: defaultMs(), qz: defaultQz(), errorKey: null,
+  lobby: null, ms: defaultMs(), qz: defaultQz(), cd: defaultCd(), errorKey: null,
   seat: null, reconn: null, resumed: false, resumedGuess: null, lastRx: 0
 };
 let tickTimer = null;
@@ -170,7 +174,7 @@ function resetRoomState(){
   stopReconnect();
   net.resumed = false; net.resumedGuess = null;
   net.you = null; net.code = null; net.game = null; net.hostId = null; net.inRoom = false;
-  net.lobby = null; net.ms = defaultMs(); net.qz = defaultQz(); net.errorKey = null;
+  net.lobby = null; net.ms = defaultMs(); net.qz = defaultQz(); net.cd = defaultCd(); net.errorKey = null;
   const root = $('og-root'); if (root) root.innerHTML = '';
   const og = $('og-room-chip'); if (og) og.textContent = '';
   const ogc = $('og-game-chip'); if (ogc) ogc.textContent = '';
@@ -187,7 +191,7 @@ function open(opts){
   TB.show('screen-online');
   showSetupPane();
   const nameIn = $('on-name'); if (nameIn) nameIn.value = TB.savedPlayerName();
-  const sel = $('on-game'); if (sel) sel.value = (opts && opts.game === 'quiz') ? 'quiz' : 'mystery';
+  const sel = $('on-game'); if (sel) sel.value = (opts && GAME_TITLES[opts.game]) ? opts.game : 'mystery';
   const code = $('on-code'); if (code) code.value = '';
 }
 function joinFromHome(name, code){
@@ -217,7 +221,7 @@ function hideError(){
 
 function doCreate(){
   const name = ($('on-name').value || '').trim().slice(0, 14);
-  const game = $('on-game').value === 'quiz' ? 'quiz' : 'mystery';
+  const game = $('on-game').value;
   hideError();
   if (!name){ showError(t('on.badName')); $('on-name').focus(); return; }
   TB.savePlayerName(name);
@@ -262,6 +266,7 @@ function handleServer(m){
     case 'mysteryState': handleMysteryState(m); break;
     case 'mysteryOver': handleMysteryOver(m); break;
     case 'quizState': handleQuizState(m); break;
+    case 'cardsState': handleCardsState(m); break;
     default: break;
   }
 }
@@ -291,7 +296,7 @@ function handleLobby(m){
   stopTick();
   net.inRoom = true;
   net.lobby = m; net.game = m.game; net.code = m.code; net.hostId = m.hostId;
-  net.ms = defaultMs(); net.qz = defaultQz();
+  net.ms = defaultMs(); net.qz = defaultQz(); net.cd = defaultCd();
   if (TB.screen() !== 'screen-online') TB.show('screen-online');
   showLobby();
 }
@@ -317,7 +322,7 @@ function showLobby(){
   const host = net.you === lb.hostId;
   $('lobby-code').textContent = lb.code;
   const crowd = (lb.players || []).length > 2;
-  $('lobby-game').textContent = lb.game === 'mystery' ? t('on.gameMystery') : t('on.gameQuiz');
+  $('lobby-game').textContent = t(GAME_LABELS[lb.game]);
   const qr = $('lobby-qr');
   if (host && lb.qr){ qr.src = lb.qr; qr.hidden = false; } else { qr.hidden = true; qr.removeAttribute('src'); }
   $('lobby-scan').hidden = !host;
@@ -342,7 +347,7 @@ function showLobby(){
   const optBox = $('lobby-options');
   const gameBox = $('lobby-games');
   gameBox.innerHTML = host ? `<h3 class="panel-title">${esc(t('on.nextGame'))}</h3><div class="seg" role="group">${
-    [['mystery', 'home.msTitle'], ['quiz', 'home.tbTitle']].map(([g, k]) => `<button type="button" data-lgame="${g}" class="${lb.game === g ? 'active' : ''}" aria-pressed="${lb.game === g}"><span>${esc(t(k))}</span></button>`).join('')
+    Object.entries(GAME_TITLES).map(([g, k]) => `<button type="button" data-lgame="${g}" class="${lb.game === g ? 'active' : ''}" aria-pressed="${lb.game === g}"><span>${esc(t(k))}</span></button>`).join('')
   }</div>` : '';
   if (lb.game === 'quiz'){
     if (host) optBox.innerHTML = optionsEditorHTML(lb.options);
@@ -350,14 +355,15 @@ function showLobby(){
       const clockTxt = lb.options.clock > 0 ? t('on.seconds', { n: lb.options.clock }) : t('on.noClock');
       optBox.innerHTML = `<p class="lobby-options-note">${esc(t('on.optionsSummary', { rounds: lb.options.rounds, clock: clockTxt }))}</p>`;
     }
-  } else optBox.innerHTML = `<p class="lobby-options-note">${esc(t(crowd ? 'on.huntNote' : 'on.duelNote'))}</p>`;
+  } else if (lb.game === 'cards') optBox.innerHTML = cardOptionsHTML(lb.options, host);
+  else optBox.innerHTML = `<p class="lobby-options-note">${esc(t(crowd ? 'on.huntNote' : 'on.duelNote'))}</p>`;
 
   const startBtn = $('btn-lobby-start'), wait = $('lobby-wait');
   const min = lb.game === 'mystery' ? 2 : 2;
   if (host){
     startBtn.hidden = false; wait.hidden = true;
     startBtn.disabled = players.filter(p => p.connected).length < min;
-    startBtn.textContent = t(lb.game === 'quiz' ? 'on.startQuiz' : (crowd ? 'on.startHunt' : 'on.startDuel'));
+    startBtn.textContent = t(lb.game !== 'mystery' ? 'on.startQuiz' : (crowd ? 'on.startHunt' : 'on.startDuel'));
   } else {
     startBtn.hidden = true; wait.hidden = false; wait.textContent = t('on.waitingHost');
   }
@@ -373,6 +379,9 @@ function onLobbyOptionsClick(e){
   } else if (el.dataset.lrounds != null){
     Sound.pop();
     sendMsg({ type: 'setOptions', options: { rounds: Number(el.dataset.lrounds), clock: cur.clock } });
+  } else if (el.dataset.lhand != null || el.dataset.lhints != null){
+    Sound.pop();
+    sendMsg({ type: 'setOptions', options: el.dataset.lhand != null ? { hand: Number(el.dataset.lhand) } : { hints: el.dataset.lhints === '1' } });
   } else if (el.dataset.lclock != null){
     Sound.pop();
     sendMsg({ type: 'setOptions', options: { rounds: cur.rounds, clock: Number(el.dataset.lclock) } });
@@ -385,7 +394,7 @@ function onLobbyOptionsClick(e){
 function showGameScreen(){
   TB.show('screen-online-game');
   $('og-room-chip').textContent = t('on.roomChip', { code: net.code || '----' });
-  $('og-game-chip').textContent = net.game === 'mystery' ? t('home.msTitle') : t('home.tbTitle');
+  $('og-game-chip').textContent = t(GAME_TITLES[net.game]);
   const lv = $('btn-og-leave'); if (lv) lv.setAttribute('aria-label', t('on.leave'));
   renderGame();
 }
@@ -400,6 +409,7 @@ function renderGame(){
     html = (net.ms.mode === 'duel' && opp.connected === false && !net.ms.over ? `<p class="away-note" role="status">${esc(t('on.waitingBack', { name: opp.name }))}</p>` : '') + mysteryViewHTML();
   }
   else if (net.game === 'quiz') html = quizViewHTML();
+  else if (net.game === 'cards') html = cardsViewHTML();
   root.innerHTML = html;
   const nextRoster = root.querySelector('.ms-roster');
   if (nextRoster && rosterScroll) nextRoster.scrollTop = rosterScroll;
@@ -906,13 +916,13 @@ function captainUsedByMe(){
   return !!(me && me.captainUsed);
 }
 function huntTick(){
-  const ms = net.ms, el = document.getElementById('om-clock');
+  const ms = net.game === 'cards' ? net.cd : net.ms, el = document.getElementById('om-clock');
   if (!el || !ms.endsAt) return;
   const left = Math.max(0, Math.ceil((ms.endsAt - (Date.now() + ms.offset)) / 1000));
   if (el.textContent !== left + 's') el.textContent = left + 's';
 }
 function tick(){
-  if (net.game === 'mystery'){ huntTick(); return; }
+  if (net.game !== 'quiz'){ huntTick(); return; }
   const s = net.qz;
   if (TB.screen() !== 'screen-online-game' || net.game !== 'quiz' || s.phase !== 'question' || !s.round || !s.round.endsAt) return;
   const left = Math.max(0, (s.round.endsAt - (Date.now() + s.offset)) / 1000);
@@ -1174,6 +1184,108 @@ function quizFinalHTML(){
 }
 
 /* ============================================================
+   LINK-UP, the card game
+   ============================================================ */
+function cName(id){ return C.cardName(id, lang()); }
+const HOW_KEY = 'cd.how_', KIND_KEY = 'cd.kind_';
+function linkText(k){ return k ? t(HOW_KEY + k.how, { a: cName(k.a), b: cName(k.b), x: cName(k.x) }) : ''; }
+function cdName(id){ const p = net.cd.players.find(x => x.id === id); return p ? (id === net.you ? t('g.you') : p.name) : ''; }
+
+function cardOptionsHTML(o, host){
+  const note = `<p class="lobby-options-note">${esc(t('cd.note'))}</p>`;
+  if (!host) return note + `<p class="lobby-options-note">${esc(t('cd.optSummary', { n: o.hand }) + ' · ' + t(o.hints ? 'cd.hintsOn' : 'cd.hintsOff'))}</p>`;
+  return `${note}<h4 class="lobby-sub">${esc(t('cd.handSize'))}</h4>
+    <div class="seg" role="group">${C.RULES.handSizes.map(n => `<button type="button" data-lhand="${n}" class="${o.hand === n ? 'active' : ''}"><span>${n}</span></button>`).join('')}</div>
+    <h4 class="lobby-sub">${esc(t('cd.hints'))}</h4>
+    <div class="seg cd-seg2" role="group">${[[1, 'cd.hintsOn', 'cd.hintsOnSub'], [0, 'cd.hintsOff', 'cd.hintsOffSub']].map(([v, k, s]) =>
+      `<button type="button" data-lhints="${v}" class="${!!o.hints === !!v ? 'active' : ''}"><span>${esc(t(k))}</span><small>${esc(t(s))}</small></button>`).join('')}</div>`;
+}
+
+function handleCardsState(m){
+  const cd = net.cd, ev = m.event || {};
+  notePresence(cd.players, m.players);
+  net.hostId = m.hostId; net.game = 'cards'; net.code = m.code; net.inRoom = true; net.resumed = false;
+  Object.assign(cd, m, { sent: false, offset: (m.now || Date.now()) - Date.now() });
+  if (!cd.hand.some(c => c.uid === cd.sel) || ev.kind) cd.sel = null;
+  if (ev.kind && ev.kind !== 'start') cd.last = ev;
+  if (m.phase === 'turn') ensureTick(); else stopTick();
+  const mine = ev.by === net.you;
+  if (ev.kind === 'start')Sound.whistle('double');
+  else if (ev.kind === 'play'){ if (mine) Sound.lock(); else Sound.pop(); if (ev.left === 1) toast(t(mine ? 'cd.lastCardYou' : 'cd.lastCard', { name: cdName(ev.by) })); }
+  else if (ev.kind === 'wrong') Sound.ooh();
+  else if (ev.kind) Sound.tick();
+  showGameScreen();
+  if (m.phase === 'over' && cd.overKey !== m.winnerId){
+    cd.overKey = m.winnerId;
+    if (m.winnerId === net.you){ Sound.win(); Confetti.burst({ count: 110, x: 0.5, y: 0.34, power: 13, life: 2.5 }); } else Sound.ooh();
+  }
+}
+
+function cardHTML(id, extra){
+  const c = C.CARDS[id], o = extra || {};
+  const kit = c.kind === 'club' ? ` style="--card:${c.c}"` : '';
+  const inner = `<span class="fc-kind">${esc(t(KIND_KEY + c.kind))}</span><span class="fc-ico" aria-hidden="true">${c.icon}</span><span class="fc-name">${esc(cName(id))}</span>`;
+  return o.uid == null ? `<div class="fcard fc-${c.kind}${o.cls || ''}"${kit}>${inner}</div>`
+    : `<button type="button" class="fcard fc-${c.kind}${o.cls || ''}" data-act="cpick" data-uid="${o.uid}" aria-pressed="${!!o.sel}"${kit}${o.off ? ' disabled' : ''}>${inner}</button>`;
+}
+function lastMoveText(){
+  const e = net.cd.last; if (!e) return t('cd.firstCard');
+  const name = cdName(e.by);
+  if (e.kind === 'play'){
+    const what = t('cd.played', { name, card: cName(e.card) });
+    const why = e.link.how === 'any' ? '' : ' ' + linkText(e.link);
+    const skip = e.skipped ? ' ' + t('cd.skipped', { name: cdName(e.skipped) }) : (C.CARDS[e.card].kind === 'sub' ? ' ' + t('cd.reversed') : '');
+    return what + why + skip;
+  }
+  if (e.kind === 'wrong') return t('cd.wrong', { name, card: cName(e.card), top: cName(e.against) });
+  if (e.kind === 'draw') return t('cd.drew', { name });
+  return t(e.timeUp ? 'cd.timeUp' : 'cd.passed', { name });
+}
+function cardsViewHTML(){
+  const cd = net.cd;
+  if (!cd.phase) return '';
+  if (cd.phase === 'over') return cardsOverHTML();
+  const mine = cd.turnId === net.you, me = cd.players.find(p => p.id === net.you) || {};
+  const ring = cd.dir === 1 ? cd.players : cd.players.slice().reverse();
+  const strip = ring.map(p => `<span class="qp-dot${p.id === cd.turnId ? ' done' : ''}${p.id === net.you ? ' you' : ''}${p.out || !p.connected ? ' gone' : ''}">${esc(p.name)} <b>${p.cards}</b></span>`).join(`<span class="cd-arrow" aria-hidden="true">›</span>`);
+  const special = C.isSpecial(cd.top) && cd.match !== cd.top;
+  const hand = cd.hand.slice().sort((a, b) => a.uid - b.uid).map(c => {
+    const fits = !!C.link(cd.match, c.id);
+    return cardHTML(c.id, { uid: c.uid, sel: cd.sel === c.uid, off: !mine || (cd.hints && !fits), cls: (cd.sel === c.uid ? ' sel' : '') + (mine && cd.hints && fits ? ' fits' : '') });
+  }).join('');
+  const sel = cd.hand.find(c => c.uid === cd.sel);
+  const actions = !mine ? '' : `<div class="ms-sticky ms-sticky-pair cd-actions">
+      ${cd.drew ? `<button class="btn btn-ghost" data-act="cpass">${esc(t('cd.pass'))}</button>` : `<button class="btn btn-ghost" data-act="cdraw">${esc(t('cd.draw'))}</button>`}
+      <button class="btn btn-gold" data-act="cplay" ${sel ? '' : 'disabled'}>${esc(sel ? t('cd.play', { card: cName(sel.id) }) : t('cd.pick'))}</button>
+    </div>`;
+  const ending = cd.turnsLeft <= cd.players.length * 5 ? `<p class="away-note" role="status">${esc(cd.turnsLeft ? t('cd.ending', { n: cd.turnsLeft }) : t('cd.endingNow'))}</p>` : '';
+  return `<div class="quiz-progress cd-strip">${strip}</div>
+    <div class="turn-banner${mine ? '' : ' opp'}"><span class="turn-dot" aria-hidden="true"></span><span>${esc(mine ? t('om.yourTurn') : t('om.theirTurn', { name: cdName(cd.turnId) }))}</span> <b id="om-clock"></b></div>
+    ${ending}
+    <div class="panel cd-table">
+      <p class="kicker">${esc(t('cd.connectTo'))}</p>
+      <div class="cd-top">${cardHTML(cd.match, { cls: ' big' })}${special ? cardHTML(cd.top) : ''}</div>
+      <p class="cd-last" role="status">${esc(lastMoveText())}</p>
+    </div>
+    ${me.out ? `<p class="away-note">${esc(t('cd.youLeft'))}</p>` : `<div class="cd-hand">${hand}</div>`}
+    ${actions}`;
+}
+function cardsOverHTML(){
+  const cd = net.cd, w = cd.players.find(p => p.id === cd.winnerId) || { name: '?', color: 0 };
+  const reason = t({ empty: 'cd.overEmpty', fewest: 'cd.overFewest', left: 'cd.overLeft' }[cd.reason], { name: w.name });
+  return `<div class="final-hero">
+      <p class="kicker">${esc(t('home.cdTitle'))}</p>
+      <div class="trophy" aria-hidden="true">🏆</div>
+      ${crestHTML(w, 'crest-xl')}
+      <h1 class="final-name">${esc(cd.winnerId === net.you ? t('cd.youWin') : t('cd.wins', { name: w.name }))}</h1>
+      <p class="final-quip">${esc(reason)}</p>
+      ${cd.reason === 'empty' ? `<p class="cd-last">${esc(lastMoveText())}</p>` : ''}
+    </div>
+    ${scoreboardHTML(cd.players)}
+    ${continueHTML()}`;
+}
+
+/* ============================================================
    EVENT DELEGATION
    ============================================================ */
 function onRootClick(e){
@@ -1226,6 +1338,18 @@ function onRootClick(e){
   }
   if (act === 'mend-turn'){ Sound.pop(); sendMsg({ type: 'mysteryEndTurn' }); return; }
 
+  if (act === 'cpick'){
+    const cd = net.cd, uid = Number(el.dataset.uid);
+    cd.sel = cd.sel === uid ? null : uid; Sound.pop(); renderGame(); return;
+  }
+  if (act === 'cplay' || act === 'cdraw' || act === 'cpass'){
+    const cd = net.cd;
+    if (cd.sent || (act === 'cplay' && cd.sel == null)) return;
+    cd.sent = true; Sound.lock();
+    sendMsg(act === 'cplay' ? { type: 'cardPlay', uid: cd.sel } : { type: act === 'cdraw' ? 'cardDraw' : 'cardPass' });
+    return;
+  }
+
   if (act === 'qkey'){ quizKey(el.dataset.key); return; }
   if (act === 'qcaptain'){
     const s = net.qz;
@@ -1253,7 +1377,8 @@ function onOrLeave(){
   if (!net.inRoom){ leaveRoom(); return; }
   const ms = net.ms, qz = net.qz;
   const inProgress = (net.game === 'mystery' && ms.phase && ms.phase !== 'over' && !ms.over)
-    || (net.game === 'quiz' && qz.phase && qz.phase !== 'final');
+    || (net.game === 'quiz' && qz.phase && qz.phase !== 'final')
+    || (net.game === 'cards' && net.cd.phase === 'turn');
   if (inProgress && !window.confirm(t('on.leaveConfirm'))) return;
   leaveRoom();
 }

@@ -4,6 +4,7 @@
    - Serves the static client from ./public
    - WebSocket rooms for phone multiplayer:
        * Mystery Star: 1 v 1 duel, or a group hunt for one hidden star with 3-8 players
+       * Link-Up: football card game for 2-8 players (rules in lib/cards-game.js)
        * Top Bins Quiz 2–8 players (server-side timer, scoring, reveal, ET)
    Run:  node server.js        (PORT=3000 by default, HOST_IP override)
    ============================================================ */
@@ -19,12 +20,17 @@ const QRCode = require('qrcode');
 const { QUESTIONS } = require('./public/js/questions.js');
 require('./public/js/questions-ar.js');           // attaches .ar to every question
 const MYSTERY = require('./public/js/mystery-data.js');
+const CARDS = require('./public/js/cards-data.js');
+const CardsGame = require('./lib/cards-game.js');
+
+const GAMES = ['mystery', 'quiz', 'cards'];
 
 const PORT = Math.max(1, Number(process.env.PORT) || 3000);
 const envMs = (key, dflt) => { const n = Number(process.env[key]); return n > 0 ? n : dflt; };
 const REJOIN_GRACE_MS = envMs('REJOIN_GRACE_MS', 60000);  // how long a dropped player's seat is kept
 const REJOIN_HOLD_MS = envMs('REJOIN_HOLD_MS', 15000);    // how long a quiz question waits for a dropped player
 const TURN_MS = envMs('MYSTERY_TURN_MS', 60000);          // group hunt: time for one turn
+const CARD_TURN_MS = envMs('CARD_TURN_MS', CARDS.RULES.turnSeconds * 1000);
 const MAX_PLAYERS = 8;
 const MAX_ROOMS = envMs('MAX_ROOMS', 500);
 const MAX_MSGS_PER_SEC = 100;
@@ -138,7 +144,9 @@ function sanitizeOptions(o, base){
   const b = base || {};
   const rounds = [5, 7, 10].includes(Number(o && o.rounds)) ? Number(o.rounds) : (b.rounds || 7);
   const clock = [0, 20, 45].includes(Number(o && o.clock)) ? Number(o.clock) : (b.clock != null ? b.clock : 20);
-  return { rounds, clock };
+  const hand = CARDS.RULES.handSizes.includes(Number(o && o.hand)) ? Number(o.hand) : (b.hand || CARDS.RULES.handSize);
+  const hints = o && typeof o.hints === 'boolean' ? o.hints : b.hints !== false;
+  return { rounds, clock, hand, hints };
 }
 function shuffleArr(a){
   for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
@@ -201,7 +209,7 @@ function newRoom(game, options){
     code: makeCode(), game, hostId: null, players: [], state: 'lobby',
     options: sanitizeOptions(options || {}), createdAt: nowMs(), seq: 0,
     timer: null, qr: null, qrPromise: null, joinUrl: '',
-    quiz: null, mystery: null,
+    quiz: null, mystery: null, cards: null,
     past: new Map(),          // seat token -> { name, wins } of players whose seat ran out
     usedStars: new Set()      // group hunt: hidden stars already used tonight
   };
@@ -219,7 +227,7 @@ function bindWs(ws, room, player){ ws.roomCode = room.code; ws.playerId = player
 function handleCreate(ws, msg){
   leaveCurrent(ws);
   if (rooms.size >= MAX_ROOMS){ sendErr(ws, 'SERVER_BUSY', 'Too many rooms'); return; }
-  const game = msg.game === 'quiz' ? 'quiz' : 'mystery';
+  const game = GAMES.includes(msg.game) ? msg.game : 'mystery';
   const name = cleanName(msg.name);
   const room = newRoom(game, msg.options);
   room.joinUrl = `${ws.baseUrl}/?code=${room.code}`;
@@ -301,6 +309,7 @@ function resumeSeat(ws, room, player){
 /* Send everyone whatever the room is currently showing. */
 function broadcastRoom(room){
   if (room.state === 'lobby') broadcastLobby(room);
+  else if (room.game === 'cards') broadcastCards(room, null);
   else if (room.game === 'mystery'){
     if (room.mystery.phase === 'over') broadcastMysteryOver(room);
     else broadcastMysteryState(room, null);
@@ -317,7 +326,7 @@ function requirePlayer(room, ws){
 
 function handleSetOptions(ws, msg){
   const room = requireRoom(ws); const player = requirePlayer(room, ws);
-  if (!room || !player || room.hostId !== player.id || room.state !== 'lobby' || room.game !== 'quiz') return;
+  if (!room || !player || room.hostId !== player.id || room.state !== 'lobby') return;
   room.options = sanitizeOptions(msg.options, room.options);
   broadcastLobby(room);
 }
@@ -326,7 +335,7 @@ function handleSetOptions(ws, msg){
 function handleSetGame(ws, msg){
   const room = requireRoom(ws); const player = requirePlayer(room, ws);
   if (!room || !player || room.hostId !== player.id || room.state !== 'lobby') return;
-  if (msg.game !== 'quiz' && msg.game !== 'mystery') return;
+  if (!GAMES.includes(msg.game)) return;
   room.game = msg.game;
   broadcastLobby(room);
 }
@@ -335,7 +344,10 @@ function handleStart(ws){
   const room = requireRoom(ws); const player = requirePlayer(room, ws);
   if (!room || !player || room.hostId !== player.id || room.state !== 'lobby') return;
   const players = connectedPlayers(room);
-  if (room.game === 'mystery'){
+  if (room.game === 'cards'){
+    if (players.length < 2) return;
+    startCards(room);
+  } else if (room.game === 'mystery'){
     if (players.length < 2) return;
     if (room.players.length > 2){ startHunt(room); return; }
     room.state = 'playing';
@@ -370,7 +382,7 @@ function handleRematch(ws){
   room.players = presentPlayers(room);
   if (!room.players.length){ deleteRoom(room); return; }
   if (!room.players.some(p => p.id === room.hostId)) room.hostId = room.players[0].id;
-  room.state = 'lobby'; room.quiz = null; room.mystery = null;
+  room.state = 'lobby'; room.quiz = null; room.mystery = null; room.cards = null;
   broadcastLobby(room);
 }
 
@@ -417,6 +429,12 @@ function handlePlayerExit(room, player){
     rememberWins(room, player);
     room.players = room.players.filter(p => p.id !== player.id);
     broadcastLobby(room);
+    return;
+  }
+  if (room.game === 'cards'){
+    const before = room.cards.turnId;
+    CardsGame.remove(room.cards, player.id, connectedIn(room));
+    afterCardMove(room, null, room.cards.turnId !== before);
     return;
   }
   if (room.game === 'mystery'){
@@ -614,6 +632,60 @@ function handleMysteryGuess(ws, msg){
   room.state = 'over';
   broadcastMysteryOver(room);
   log(`room ${room.code}: duel over — winner ${m.winnerId} (${m.reason})`);
+}
+
+/* ============================================================
+   LINK-UP, the card game (online)
+   ============================================================ */
+const connectedIn = room => id => room.players.some(p => p.id === id && p.connected);
+
+function startCards(room){
+  room.state = 'playing';
+  room.cards = CardsGame.create(room.players.map(p => p.id), { handSize: room.options.hand, hints: room.options.hints });
+  if (!connectedIn(room)(room.cards.turnId)) room.cards.turnId = connectedPlayers(room)[0].id;
+  armCardTurn(room);
+  broadcastCards(room, { kind: 'start', first: room.cards.turnId });
+  log(`room ${room.code}: Link-Up started with ${room.players.length} players`);
+}
+function armCardTurn(room){
+  const g = room.cards;
+  clearTimer(room);
+  g.endsAt = nowMs() + CARD_TURN_MS;
+  room.timer = setTimeout(() => {
+    if (room.cards === g && !g.winnerId) afterCardMove(room, CardsGame.timeUp(g, connectedIn(room)), true);
+  }, CARD_TURN_MS);
+}
+/* Everyone gets the table; each player gets only their own hand. */
+function broadcastCards(room, event){
+  const g = room.cards;
+  const base = {
+    type: 'cardsState', game: 'cards', code: room.code, hostId: room.hostId,
+    phase: g.winnerId ? 'over' : 'turn', turnId: g.turnId, dir: g.dir, drew: g.drew, hints: g.hints,
+    top: g.pile[g.pile.length - 1].id, match: g.match, deck: g.deck.length,
+    turnsLeft: Math.max(0, g.maxTurns - g.turns),
+    winnerId: g.winnerId, reason: g.reason, endsAt: g.winnerId ? null : g.endsAt, event: event || null, now: nowMs(),
+    players: room.players.map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, wins: p.wins, cards: g.hands[p.id].length, out: !!g.out[p.id] }))
+  };
+  room.players.forEach(p => { if (p.connected) send(p.ws, Object.assign({}, base, { hand: g.hands[p.id] })); });
+}
+function afterCardMove(room, event, newTurn){
+  const g = room.cards;
+  if (g.winnerId && room.state !== 'over'){
+    clearTimer(room);
+    room.state = 'over';
+    awardWin(room, g.winnerId);
+    log(`room ${room.code}: Link-Up over, winner ${g.winnerId} (${g.reason})`);
+  } else if (!g.winnerId && newTurn) armCardTurn(room);
+  broadcastCards(room, event);
+}
+function handleCards(ws, msg){
+  const room = requireRoom(ws); const player = requirePlayer(room, ws);
+  if (!room || !player || room.game !== 'cards' || room.state !== 'playing' || !room.cards) return;
+  const g = room.cards, ok = connectedIn(room);
+  const event = msg.type === 'cardPlay' ? CardsGame.play(g, player.id, msg.uid, ok)
+    : msg.type === 'cardDraw' ? CardsGame.draw(g, player.id)
+    : CardsGame.pass(g, player.id, ok);
+  if (event) afterCardMove(room, event, event.kind !== 'draw');
 }
 
 /* ============================================================
@@ -864,6 +936,7 @@ wss.on('connection', (ws, req) => {
         case 'mysteryAsk': handleMysteryAsk(ws, msg); break;
         case 'mysteryEndTurn': handleMysteryEndTurn(ws); break;
         case 'mysteryGuess': handleMysteryGuess(ws, msg); break;
+        case 'cardPlay': case 'cardDraw': case 'cardPass': handleCards(ws, msg); break;
         case 'quizSubmit': handleQuizSubmit(ws, msg); break;
         case 'quizReady': handleQuizReady(ws); break;
         default: break;

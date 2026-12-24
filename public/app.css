@@ -374,3 +374,32 @@ html[lang="ar"] .msc-name{font-size:1.1rem;line-height:1.4}
 .qp-dot.gone{opacity:.45;text-decoration:line-through}
 #om-clock{margin-inline-start:auto;font-variant-numeric:tabular-nums}
 #lobby-games .seg{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}
+
+/* ---------------- Link-Up cards ---------------- */
+.cd-one{grid-template-columns:1fr}
+.cd-seg2{grid-template-columns:1fr 1fr}
+.cd-strip{align-items:center}
+.cd-arrow{color:var(--ink-faint);font-weight:800}
+.cd-actions .btn{font-size:1.02rem;line-height:1.15;padding-inline:12px}
+.cd-table{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:16px}
+.cd-top{display:flex;align-items:center;justify-content:center;gap:12px}
+.cd-last{font-weight:700;font-size:.92rem;line-height:1.5;color:var(--ink-dim);min-height:2.8em}
+.cd-hand{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+.fcard{
+  --card:#c6ff3a;
+  display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:4px;text-align:center;
+  min-height:128px;padding:8px 7px 10px;border-radius:14px;color:var(--ink);
+  background:var(--panel-solid);border:1px solid var(--line-strong);border-top:5px solid var(--card);
+}
+.fc-nation{--card:#57b8ff}.fc-league{--card:#b48cff}.fc-honour{--card:#ffd34d}
+.fc-red{--card:#ff5f5f}.fc-sub{--card:#38d39f}.fc-wild{--card:#ffffff}
+.fc-kind{font-size:.68rem;font-weight:800;color:var(--ink-dim)}
+.fc-ico{font-size:1.9rem;line-height:1.1}
+.fc-name{font-weight:800;font-size:.84rem;line-height:1.25;overflow-wrap:anywhere}
+button.fcard{cursor:pointer;transition:transform .12s ease,border-color .12s ease}
+button.fcard:disabled{opacity:.42;cursor:default}
+button.fcard.fits{border-color:rgba(198,255,58,.6);border-top-color:var(--card)}
+button.fcard.sel{transform:translateY(-5px);border-color:var(--gold);background:#164a35;box-shadow:0 0 0 2px var(--gold)}
+.fcard.big{min-height:152px;width:136px}
+.fcard.big .fc-ico{font-size:2.6rem}
+.fcard.big .fc-name{font-size:1rem}

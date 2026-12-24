@@ -74,7 +74,7 @@ async function httpGet(p){
 function startServer(){
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
-      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800', MYSTERY_TURN_MS: '2500' }), stdio: ['ignore', 'pipe', 'pipe']
+      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800', MYSTERY_TURN_MS: '2500', CARD_TURN_MS: '2500' }), stdio: ['ignore', 'pipe', 'pipe']
     });
     let out = '';
     const to = setTimeout(() => reject(new Error('server did not start:\n' + out)), 8000);
@@ -731,6 +731,56 @@ async function testGroupRoom(){
   ok(lb.players.length === 3 && lb.players.find(p => p.id === me).wins === best.wins, 'late return to the lobby restores name and points');
   cs.concat(back).forEach(c => c.close());
 }
+async function testCards(){
+  console.log('\nLink-Up card game');
+  const D = require(path.join(ROOT, 'public/js/cards-data.js'));
+  const { A, B, jA, jB, code } = await openRoom('cards');
+  const by = { [jA.you]: A, [jB.you]: B };
+  const st = (c, pred, from) => c.wait(m => m.type === 'cardsState' && (!pred || pred(m)), 4000, from);
+  B.send({ type: 'setOptions', options: { hand: 10 } });
+  A.send({ type: 'setOptions', options: { hand: 5, hints: false } });
+  const lb = await B.wait(m => m.type === 'lobby' && m.options.hand === 5);
+  ok(lb.options.hints === false && !B.msgs.some(m => m.options && m.options.hand === 10), 'only the host sets hand size and hints');
+  A.send({ type: 'start' });
+  let a = await st(A), b = await st(B);
+  ok(a.hand.length === 5 && b.hand.length === 5 && a.top === b.top, 'both get their cards and the same table');
+  const extra = Object.keys(a).filter(k => k !== 'hand');
+  ok(!extra.some(k => b.hand.some(c => JSON.stringify(a[k]).includes('"uid":' + c.uid))) && a.players[1].cards === 5, 'only the number of cards in other hands is shared');
+  let cur = by[a.turnId], other = cur === A ? B : A, from = other.mark();
+  other.send({ type: 'cardDraw' });
+  await sleep(120);
+  ok(other.mark() === from, 'playing out of turn is ignored');
+  from = A.mark();
+  a = await st(A, m => m.event && m.event.timeUp, from);
+  ok(by[a.turnId] === other && a.players.some(p => p.cards === 6), 'running out of time draws a card and passes');
+  // drop and come back with the same hand
+  const mine = (await st(B, m => m.event && m.event.timeUp)).hand.map(c => c.uid).sort().join();
+  B.close();
+  await A.wait(m => m.type === 'cardsState' && m.players.some(p => !p.connected));
+  const B2 = await resume(code, jB.token); by[jB.you] = B2;
+  b = await st(B2);
+  ok(b.hand.map(c => c.uid).sort().join() === mine || b.hand.length === mine.split(',').length + 1, 'coming back restores the same hand');
+  // play to the end
+  let s = b, over = null;
+  for (let i = 0; i < 400 && !over; i++){
+    const c = by[s.turnId];
+    let v = c.msgs.filter(m => m.type === 'cardsState').pop();
+    if (v.phase === 'over'){ over = v; break; }
+    if (v.turnId !== s.turnId){ s = v; continue; }
+    const fit = v.hand.find(h => D.link(v.match, h.id));
+    from = c.mark();
+    c.send(fit ? { type: 'cardPlay', uid: fit.uid } : { type: v.drew ? 'cardPass' : 'cardDraw' });
+    s = await st(c, m => m.event, from);
+    if (s.phase === 'over') over = s;
+    await sleep(12);                                  // stay under the per-second message limit
+  }
+  ok(over && over.winnerId && over.players.find(p => p.id === over.winnerId).wins === 1, 'match finishes and the winner gets a trophy (' + (over && over.reason) + ')');
+  from = B2.mark();
+  A.send({ type: 'rematch' });
+  await B2.wait(m => m.type === 'lobby' && m.game === 'cards' && m.options.hand === 5, 3000, from);
+  ok(true, 'back to the room with the same settings');
+  A.close(); B2.close();
+}
 async function testPublicUrl(){
   console.log('\nHosted on the internet');
   const h = await httpGet('/healthz');
@@ -751,7 +801,7 @@ async function testPublicUrl(){
     await testStatic();
     await testMystery();
     await testQuiz();
-    await Promise.all([testTimeoutAndDisconnect(), testRejoin(), testGroupRoom(), testPublicUrl()]);   // separate rooms
+    await Promise.all([testTimeoutAndDisconnect(), testRejoin(), testGroupRoom(), testCards(), testPublicUrl()]);   // separate rooms
     console.log(`\nAll ${passed} online checks passed.`);
   } catch (e) {
     console.error('\n' + (e && e.stack || e));
