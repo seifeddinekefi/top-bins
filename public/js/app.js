@@ -95,6 +95,7 @@ function bind(){
   on('btn-tb-online', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'quiz' }); });
   on('btn-cd-online', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'cards' }); });
   on('btn-im-online', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'impostor' }); });
+  on('btn-cp-online', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'career' }); });
   on('btn-home-join', 'click', homeJoin);
   on('home-join-name', 'keydown', (e) => { if (e.key === 'Enter'){ e.preventDefault(); homeJoin(); } });
   on('home-join-code', 'keydown', (e) => { if (e.key === 'Enter'){ e.preventDefault(); homeJoin(); } });

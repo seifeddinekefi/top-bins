@@ -158,7 +158,7 @@ const RAW = [
   ['mbappe', 'Kylian Mbappé', 'كيليان مبابي', 'FR', 'FW', ['psg', 'real'], ['ligue1', 'laliga'], ['wc'], ['2010'], ['wcfinal']],
   ['haaland', 'Erling Haaland', 'إيرلينغ هالاند', 'NO', 'FW', ['city'], ['pl', 'bundesliga'], ['ucl'], ['2010']],
   ['salah', 'Mohamed Salah', 'محمد صلاح', 'EG', 'FW', ['chelsea', 'liverpool'], ['pl', 'seriea'], ['ucl'], ['2010']],
-  ['lewandowski', 'Robert Lewandowski', 'روبرت ليفاندوفسكي', 'PL', 'FW', ['bayern', 'barca'], ['bundesliga', 'laliga'], ['ucl'], ['2000', '2010']],
+  ['lewandowski', 'Robert Lewandowski', 'روبرت ليفاندوفسكي', 'PL', 'FW', ['bayern', 'barca'], ['bundesliga', 'laliga', 'mls'], ['ucl'], ['2000', '2010']],
   ['benzema', 'Karim Benzema', 'كريم بنزيمة', 'FR', 'FW', ['real'], ['laliga', 'saudi'], ['ucl', 'bdor'], ['2000', '2010']],
   ['neymar', 'Neymar', 'نيمار', 'BR', 'FW', ['barca', 'psg'], ['laliga', 'ligue1', 'saudi'], ['ucl'], ['2000', '2010']],
   ['kane', 'Harry Kane', 'هاري كين', 'EN', 'FW', ['bayern'], ['pl', 'bundesliga'], [], ['2010']],

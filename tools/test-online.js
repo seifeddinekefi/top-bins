@@ -74,7 +74,7 @@ async function httpGet(p, headers){
 function startServer(){
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
-      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800', MYSTERY_TURN_MS: '2500', CARD_TURN_MS: '2500', IMPOSTOR_PHASE_MS: '2500' }), stdio: ['ignore', 'pipe', 'pipe']
+      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800', MYSTERY_TURN_MS: '2500', CARD_TURN_MS: '2500', IMPOSTOR_PHASE_MS: '2500', CAREER_STEP_MS: '900' }), stdio: ['ignore', 'pipe', 'pipe']
     });
     let out = '';
     const to = setTimeout(() => reject(new Error('server did not start:\n' + out)), 8000);
@@ -840,6 +840,41 @@ async function testImpostor(){
   ok(s.winner === 'impostor' && s.star === star && s.players.find(p => p.id === imp).wins === 2, 'right guess wins two trophies');
   [A, B, C3, back].forEach(c => c.close());
 }
+async function testCareer(){
+  console.log('\nCareer Path');
+  const { CAREERS } = require('../lib/career-data.js');
+  const { A, B, jA, jB, code } = await openRoom('career', { rounds: 5 });
+  const st = (c, pred, from) => c.wait(m => m.type === 'careerState' && (!pred || pred(m)), 4000, from);
+  const solve = s => Object.keys(CAREERS).find(id => CAREERS[id].length === s.count && s.clubs.every((c, i) => c.en === CAREERS[id][i].en && c.loan === CAREERS[id][i].loan));
+  A.send({ type: 'start' });
+  let s = await st(A);
+  ok(s.phase === 'play' && s.clubs.length === 1 && s.star === null && s.total === 5, 'starts with one club and no name');
+  const wrongPid = 'puyol';                          // one-club man, never the answer
+  let from = B.mark();
+  B.send({ type: 'careerGuess', pid: wrongPid });
+  s = await st(B, m => m.event && m.event.kind === 'wrong', from);
+  ok(s.locked.includes(jB.you) && s.star === null, 'wrong guess locks the player and gives nothing away');
+  s = await st(B, m => m.event && m.event.kind === 'club', from);
+  ok(s.clubs.length === 2 && !s.locked.length, 'the next club comes by itself');
+  while (s.clubs.length < s.count){ from = A.mark(); s = await st(A, m => m.clubs.length > s.clubs.length && m.phase === 'play', from); }
+  const star = solve(s);
+  from = A.mark();
+  A.send({ type: 'careerGuess', pid: star }); 
+  s = await st(A, m => m.phase === 'reveal', from);
+  ok(s.star === star && s.scorerId === jA.you && s.players.find(p => p.id === jA.you).score === 1, 'first right answer scores');
+  B.close();
+  await st(A, m => m.players.some(p => !p.connected), from);
+  const B2 = await resume(code, jB.token);
+  s = await st(B2);
+  ok(s.players.find(p => p.id === jB.you).connected && s.players.find(p => p.id === jA.you).score === 1, 'coming back shows the match as it stands');
+  from = A.mark();
+  B2.send({ type: 'leave' });
+  s = await st(A, m => m.phase === 'over', from);
+  ok(s.winners.join() === jA.you && s.players.find(p => p.id === jA.you).wins === 1, 'last one left takes the trophy');
+  from = A.mark(); A.send({ type: 'rematch' });
+  ok(!!(await A.wait(m => m.type === 'lobby', 3000, from)), 'back to the room afterwards');
+  A.close(); B2.close();
+}
 async function testPublicUrl(){
   console.log('\nHosted on the internet');
   const h = await httpGet('/healthz');
@@ -860,7 +895,7 @@ async function testPublicUrl(){
     await testStatic();
     await testMystery();
     await testQuiz();
-    await Promise.all([testTimeoutAndDisconnect(), testRejoin(), testGroupRoom(), testCards(), testImpostor(), testPublicUrl()]);   // separate rooms
+    await Promise.all([testTimeoutAndDisconnect(), testRejoin(), testGroupRoom(), testCards(), testImpostor(), testCareer(), testPublicUrl()]);   // separate rooms
     console.log(`\nAll ${passed} online checks passed.`);
   } catch (e) {
     console.error('\n' + (e && e.stack || e));

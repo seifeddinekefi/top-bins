@@ -1,6 +1,6 @@
 # ⚽ RAKCHA KOURAA — Football Party Games (v2)
 
-A bilingual (English / العربية) football party game site with four games and two ways to play. In Arabic the site is called ركشة كورة. It used to be called Top Bins, and its web address still uses that name.
+A bilingual (English / العربية) football party game site with five games and two ways to play. In Arabic the site is called ركشة كورة. It used to be called Top Bins, and its web address still uses that name.
 
 **Play it: https://top-bins.onrender.com/**
 
@@ -9,6 +9,7 @@ A bilingual (English / العربية) football party game site with four games 
 | **⭐ Mystery Star** — the main game. 1 v 1 "guess my secret footballer" duel. | ✅ 2 players | ✅ 2–8 players, room + QR code |
 | **🃏 Link-Up Cards** — every card must connect to the last one. | — | ✅ 2–8 players, room + QR code |
 | **🕵️ Football Impostor** — one player doesn't know the secret footballer. | — | ✅ 3–8 players, room + QR code |
+| **🧭 Career Path** — name the footballer from his clubs. | — | ✅ 2–8 players, room + QR code |
 | **🎯 Numbers Quiz** — numeric football quiz with nearest-guess scoring. | ✅ 1–8 players | ✅ 2–8 players, room + QR code |
 
 No build step, no framework: a zero-dependency browser client (plain HTML/CSS/JS) served by a small Node server (`ws` for realtime rooms, `qrcode` for lobby QR codes).
@@ -133,6 +134,14 @@ An impostor win is worth 2 🏆; otherwise each other player gets 1 🏆. The ho
 
 ---
 
+## Career Path (online)
+
+A footballer's clubs appear one by one, from first to last (7 seconds each). The first player to name him scores a point. A wrong guess locks you until the next club. After the last club there are 15 seconds left. A match has 5, 7 or 10 footballers; most points wins, and players level at the top share the win.
+
+Clubs are in `lib/career-data.js` (checked against Wikipedia in December 2026; update it when players move). The timings are in `RULES` in `lib/career-game.js`. Players are only ever sent the clubs already on the table.
+
+---
+
 ## Game 2 — 🎯 Numbers Quiz
 
 A numeric football quiz for 1–8 players (local) or 2–8 players (online), 105 questions across 5 categories: World Cup (28), Premier League (24), Champions League (15), Legends (30), Records & Rules (8). Every question has a verified English + Arabic version with a fact line.
@@ -164,7 +173,7 @@ A numeric football quiz for 1–8 players (local) or 2–8 players (online), 105
 rakcha-kouraa/
 ├─ server.js                 Node static server + WebSocket rooms + game engines (Mystery Star, Quiz)
 ├─ package.json              npm start / test, deps: ws, qrcode
-├─ lib/                      site.js (serves public/), cards-game.js, impostor-game.js
+├─ lib/                      site.js (serves public/), cards-game.js, impostor-game.js, career-game.js, career-data.js
 ├─ public/
 │  ├─ index.html             All screens (home, quiz, Mystery Star, online lobby, online game shell)
 │  ├─ style.css              v1 base theme (pitch background, panels, quiz keypad, etc.)
@@ -182,7 +191,7 @@ rakcha-kouraa/
 └─ tools/
    ├─ test-data.js           Data validation (bilingual coverage, balances, duplicates)
    ├─ test-logic.js          Logic + i18n + HTML shell checks
-   ├─ test-online.js         End-to-end protocol tests against a spawned server (182 checks)
+   ├─ test-online.js         End-to-end protocol tests against a spawned server (189 checks)
    ├─ check-keys.js          Every data-i18n key used exists in i18n.js
    └─ check-ids.js           Every getElementById target exists in index.html
 ```
@@ -208,12 +217,12 @@ rakcha-kouraa/
 set "PATH=E:\node;%PATH%"
 E:\node\node.exe tools\test-data.js      :: data integrity (bilingual, balances, no duplicates)
 E:\node\node.exe tools\test-logic.js     ::  bank, roster, i18n, shell
-E:\node\node.exe tools\test-online.js    :: 182 checks: static server + full online protocol (≈25s, includes a real 20s clock test)
+E:\node\node.exe tools\test-online.js    :: 189 checks: static server + full online protocol (≈25s, includes a real 20s clock test)
 E:\node\node.exe tools\check-keys.js     :: i18n key audit
 E:\node\node.exe tools\check-ids.js      :: DOM id audit 
 ```
 
-`npm test` runs these three plus `tools/test-cards.js` (connections, rules and 300 simulated card matches) and `tools/test-impostor.js`.
+`npm test` runs these three plus `tools/test-cards.js` (connections, rules and 300 simulated card matches) , `tools/test-impostor.js` and `tools/test-career.js`.
 
 ---
 

@@ -6,8 +6,8 @@ const { t, L, getLang } = I18N;
 const TB = window.TB;
 const M = window.TB_MYSTERY;
 const C = window.TB_CARDS;
-const GAME_TITLES = { mystery: 'home.msTitle', quiz: 'home.tbTitle', cards: 'home.cdTitle', impostor: 'home.imTitle' };
-const GAME_LABELS = { mystery: 'on.gameMystery', quiz: 'on.gameQuiz', cards: 'on.gameCards', impostor: 'on.gameImpostor' };
+const GAME_TITLES = { mystery: 'home.msTitle', quiz: 'home.tbTitle', cards: 'home.cdTitle', impostor: 'home.imTitle', career: 'home.cpTitle' };
+const GAME_LABELS = { mystery: 'on.gameMystery', quiz: 'on.gameQuiz', cards: 'on.gameCards', impostor: 'on.gameImpostor', career: 'on.gameCareer' };
 const { $, $$, esc, toast, Sound, Confetti, initials, crestHTML, kitOf } = TB;
 const { MYSTERY_PLAYERS, MYSTERY_QUESTIONS, MYSTERY_CATS, POSITIONS, NATIONS } = M;
 
@@ -43,9 +43,10 @@ function defaultQz(){
 }
 function defaultCd(){ return { players: [], phase: null, hand: [], sel: null, sent: false, last: null, endsAt: null, offset: 0, overKey: '' }; }
 function defaultIm(){ return { players: [], clues: [], phase: null, text: '', peek: false, sel: null, sent: false, endsAt: null, offset: 0, overKey: '' }; }
+function defaultCp(){ return { players: [], clubs: [], locked: [], winners: [], phase: null, round: 0, endsAt: null, offset: 0, overKey: '' }; }
 const net = {
   ws: null, you: null, code: null, game: null, hostId: null, inRoom: false,
-  lobby: null, ms: defaultMs(), qz: defaultQz(), cd: defaultCd(), im: defaultIm(), errorKey: null,
+  lobby: null, ms: defaultMs(), qz: defaultQz(), cd: defaultCd(), im: defaultIm(), cp: defaultCp(), errorKey: null,
   seat: null, reconn: null, resumed: false, resumedGuess: null, lastRx: 0
 };
 let tickTimer = null;
@@ -207,7 +208,7 @@ function resetRoomState(){
   { const note = $('on-waking'); if (note) note.hidden = true; }
   net.resumed = false; net.resumedGuess = null; net.qr = null;
   net.you = null; net.code = null; net.game = null; net.hostId = null; net.inRoom = false;
-  net.lobby = null; net.ms = defaultMs(); net.qz = defaultQz(); net.cd = defaultCd(); net.im = defaultIm(); net.errorKey = null;
+  net.lobby = null; net.ms = defaultMs(); net.qz = defaultQz(); net.cd = defaultCd(); net.im = defaultIm(); net.cp = defaultCp(); net.errorKey = null;
   const root = $('og-root'); if (root) root.innerHTML = '';
   const og = $('og-room-chip'); if (og) og.textContent = '';
   const ogc = $('og-game-chip'); if (ogc) ogc.textContent = '';
@@ -297,6 +298,7 @@ function handleServer(m){
     case 'quizState': handleQuizState(m); break;
     case 'cardsState': handleCardsState(m); break;
     case 'impostorState': handleImpostorState(m); break;
+    case 'careerState': handleCareerState(m); break;
     default: break;
   }
 }
@@ -328,7 +330,7 @@ function handleLobby(m){
   net.inRoom = true;
   if (m.qr) net.qr = m.qr;
   net.lobby = m; net.game = m.game; net.code = m.code; net.hostId = m.hostId;
-  net.ms = defaultMs(); net.qz = defaultQz(); net.cd = defaultCd(); net.im = defaultIm();
+  net.ms = defaultMs(); net.qz = defaultQz(); net.cd = defaultCd(); net.im = defaultIm(); net.cp = defaultCp();
   if (TB.screen() !== 'screen-online') TB.show('screen-online');
   showLobby();
 }
@@ -389,6 +391,7 @@ function showLobby(){
     }
   } else if (lb.game === 'cards') optBox.innerHTML = cardOptionsHTML(lb.options, host);
   else if (lb.game === 'impostor') optBox.innerHTML = impostorOptionsHTML(lb.options, host);
+  else if (lb.game === 'career') optBox.innerHTML = careerOptionsHTML(lb.options, host);
   else optBox.innerHTML = `<p class="lobby-options-note">${esc(t(crowd ? 'on.huntNote' : 'on.duelNote'))}</p>`;
 
   const startBtn = $('btn-lobby-start'), wait = $('lobby-wait');
@@ -440,7 +443,7 @@ function renderGame(){
   const root = $('og-root'); if (!root) return;
   const prevRoster = root.querySelector('.ms-roster');
   const rosterScroll = prevRoster ? prevRoster.scrollTop : 0;
-  const typing = document.activeElement && document.activeElement.id === 'im-clue';
+  const typing = ['im-clue', 'om-search'].find(id => document.activeElement && document.activeElement.id === id);
   let html = '';
   if (net.game === 'mystery'){
     const opp = msOpp();
@@ -449,9 +452,10 @@ function renderGame(){
   else if (net.game === 'quiz') html = quizViewHTML();
   else if (net.game === 'cards') html = cardsViewHTML();
   else if (net.game === 'impostor') html = impostorViewHTML();
+  else if (net.game === 'career') html = careerViewHTML();
   root.innerHTML = html;
-  const clueBox = typing && $('im-clue');
-  if (clueBox){ clueBox.focus({ preventScroll: true }); clueBox.setSelectionRange(clueBox.value.length, clueBox.value.length); }
+  const box = typing && $(typing);
+  if (box){ box.focus({ preventScroll: true }); box.setSelectionRange(box.value.length, box.value.length); }
   const nextRoster = root.querySelector('.ms-roster');
   if (nextRoster && rosterScroll) nextRoster.scrollTop = rosterScroll;
   if (net.game === 'quiz'){
@@ -955,7 +959,7 @@ function captainUsedByMe(){
   return !!(me && me.captainUsed);
 }
 function huntTick(){
-  const ms = net.game === 'cards' ? net.cd : (net.game === 'impostor' ? net.im : net.ms), el = document.getElementById('om-clock');
+  const ms = ({ cards: net.cd, impostor: net.im, career: net.cp })[net.game] || net.ms, el = document.getElementById('om-clock');
   if (!el || !ms.endsAt) return;
   const left = Math.max(0, Math.ceil((ms.endsAt - (Date.now() + ms.offset)) / 1000));
   if (el.textContent !== left + 's') el.textContent = left + 's';
@@ -1458,6 +1462,93 @@ function impostorOverHTML(){
 }
 
 /* ============================================================
+   CAREER PATH
+   ============================================================ */
+function cpName(id){ const p = net.cp.players.find(x => x.id === id); return p ? (id === net.you ? t('g.you') : p.name) : ''; }
+function careerOptionsHTML(o, host){
+  return `<p class="lobby-options-note">${esc(t('cp.note'))}</p>` + (host
+    ? `<h4 class="lobby-sub">${esc(t('cp.howMany'))}</h4>
+      <div class="seg" role="group">${[5, 7, 10].map(n => `<button type="button" data-lrounds="${n}" class="${o.rounds === n ? 'active' : ''}"><span>${n}</span></button>`).join('')}</div>`
+    : `<p class="lobby-options-note">${esc(t('cp.optSummary', { n: o.rounds }))}</p>`);
+}
+function handleCareerState(m){
+  const cp = net.cp, ms = net.ms, ev = m.event || {}, newRound = m.round !== cp.round || !cp.phase;
+  notePresence(cp.players, m.players);
+  net.hostId = m.hostId; net.game = 'career'; net.code = m.code; net.inRoom = true; net.resumed = false;
+  Object.assign(cp, m, { offset: (m.now || Date.now()) - Date.now() });
+  ms.guessOpen = true; ms.guessSent = false;
+  if (newRound){ ms.guessSel = null; ms.guessPos = 'all'; ms.guessQuery = ''; }
+  if (ev.kind === 'round') Sound.whistle('double');
+  else if (ev.kind === 'club') Sound.pop();
+  else if (ev.kind === 'nobody') Sound.ooh();
+  else if (ev.kind === 'right'){ if (ev.by === net.you){ Sound.win(); Confetti.burst({ count: 70, x: 0.5, y: 0.34, power: 12, life: 2 }); } else Sound.lock(); }
+  else if (ev.kind === 'wrong'){
+    if (ev.by === net.you){ ms.guessSel = null; ms.guessQuery = ''; Sound.ooh(); }
+    else toast(t('cp.wrong', { name: cpName(ev.by), guess: pName(ev.pid) }));
+  }
+  if (m.phase === 'over') stopTick(); else ensureTick();
+  showGameScreen();
+  if (m.phase === 'over' && !cp.overKey){
+    cp.overKey = m.reason;
+    if (m.winners.indexOf(net.you) !== -1){ Sound.win(); Confetti.burst({ count: 110, x: 0.5, y: 0.34, power: 13, life: 2.5 }); }
+  }
+}
+function careerClubsHTML(){
+  const cp = net.cp, last = cp.phase === 'play' ? cp.clubs.length - 1 : -1;
+  const shown = cp.clubs.map((c, i) => `<li class="cp-club${i === last ? ' new' : ''}">${esc(L(c))}${c.loan ? ` <small>${esc(t('cp.loan'))}</small>` : ''}</li>`);
+  for (let i = cp.clubs.length; i < cp.count; i++) shown.push('<li class="cp-club hid" aria-hidden="true">?</li>');
+  return `<ol class="cp-path">${shown.join('')}</ol>`;
+}
+function careerPointsHTML(){
+  const cp = net.cp;
+  return `<div class="quiz-progress">${cp.players.slice().sort((a, b) => b.score - a.score).map(p =>
+    `<span class="qp-dot${p.id === net.you ? ' you' : ''}${p.out || !p.connected ? ' gone' : ''}">${cp.phase === 'play' && cp.locked.indexOf(p.id) !== -1 ? '✕ ' : ''}${esc(p.name)} <b>${p.score}</b></span>`).join('')}</div>`;
+}
+function careerViewHTML(){
+  const cp = net.cp, ms = net.ms, me = cp.players.find(p => p.id === net.you) || { out: true };
+  if (!cp.phase) return '';
+  if (cp.phase === 'over') return careerOverHTML();
+  const banner = (txt, on) => `<div class="turn-banner${on ? '' : ' opp'}"><span class="turn-dot" aria-hidden="true"></span><span>${esc(txt)}</span> <b id="om-clock"></b></div>`;
+  const head = `<div class="chip-row"><span class="chip chip-main">${esc(t('cp.round', { n: cp.round, total: cp.total }))}</span></div>`;
+  if (cp.phase === 'reveal'){
+    return `${head}${banner(t(cp.round < cp.total ? 'cp.nextSoon' : 'cp.resultSoon'), false)}
+      <div class="panel cp-panel"><p class="kicker">${esc(t('cp.itWas'))}</p><h2 class="ms-title">${esc(pName(cp.star))}</h2>
+        <p class="ms-note">${esc(cp.scorerId ? t(cp.scorerId === net.you ? 'cp.youGotIt' : 'cp.gotIt', { name: cpName(cp.scorerId) }) : t('cp.nobody'))}</p>
+        ${careerClubsHTML()}</div>
+      ${careerPointsHTML()}`;
+  }
+  const locked = cp.locked.indexOf(net.you) !== -1, sel = ms.guessSel ? M.findPlayer(ms.guessSel) : null;
+  const all = cp.clubs.length >= cp.count;
+  const top = `${head}${banner(t(all ? 'cp.lastCall' : 'cp.who', { n: cp.clubs.length, total: cp.count }), !locked && !me.out)}
+    <div class="panel cp-panel">${careerClubsHTML()}</div>${careerPointsHTML()}`;
+  if (me.out) return `${top}<p class="away-note">${esc(t('im.watching'))}</p>`;
+  if (locked) return `${top}<p class="away-note" role="status">${esc(t(all ? 'cp.lockedLast' : 'cp.locked'))}</p>`;
+  return `${top}
+    <div class="panel ms-pick-panel">
+      <div class="ms-tools">
+        <input id="om-search" data-ms-search="guess" type="search" value="${esc(ms.guessQuery)}" placeholder="${esc(t('ms.searchPlayer'))}" autocomplete="off" spellcheck="false" aria-label="${esc(t('ms.searchPlayer'))}">
+        <div class="pill-row">${posPillsHTML('guess')}</div>
+      </div>
+      <div class="ms-roster" id="om-roster">${mysteryRosterHTML(true)}</div>
+    </div>
+    <div class="ms-sticky"><button class="btn btn-gold" id="btn-om-confirm" data-act="mguess-confirm" ${(sel && !ms.guessSent) ? '' : 'disabled'}>${esc(ms.guessSent ? t('om.guessWait') : (sel ? t('om.guessConfirm', { name: pName(sel.id) }) : t('om.guessNeedPick')))}</button></div>`;
+}
+function careerOverHTML(){
+  const cp = net.cp, names = cp.winners.map(cpName).join(isAr() ? ' و' : ' & ');
+  const title = !cp.winners.length ? t('cp.noWinner') : cp.winners.length > 1 ? t('cp.shared', { names }) : cp.winners[0] === net.you ? t('cp.youWin') : t('cp.wins', { name: names });
+  return `<div class="final-hero">
+      <p class="kicker">${esc(t('home.cpTitle'))}</p>
+      <div class="trophy" aria-hidden="true">${cp.winners.length ? '🏆' : '🤷'}</div>
+      <h1 class="final-name">${esc(title)}</h1>
+      ${cp.reason === 'left' ? `<p class="final-quip">${esc(t('cp.left'))}</p>` : ''}
+    </div>
+    <div class="panel"><h3 class="panel-title">${esc(t('cp.points'))}</h3><div class="lobby-players">${cp.players.slice().sort((a, b) => b.score - a.score).map(p =>
+      `<div class="lobby-player">${crestHTML(p, 'crest-sm')}<span class="lp-name">${esc(cpName(p.id))}</span><span class="lp-wins">${p.score}</span></div>`).join('')}</div></div>
+    ${scoreboardHTML(cp.players)}
+    ${continueHTML()}`;
+}
+
+/* ============================================================
    EVENT DELEGATION
    ============================================================ */
 function onRootClick(e){
@@ -1505,7 +1596,7 @@ function onRootClick(e){
   if (act === 'mguess-confirm'){
     const ms = net.ms; if (ms.guessSent || !ms.guessSel) return;
     ms.guessSent = true; Sound.lock();
-    sendMsg({ type: net.game === 'impostor' ? 'impGuess' : 'mysteryGuess', pid: ms.guessSel });
+    sendMsg({ type: { impostor: 'impGuess', career: 'careerGuess' }[net.game] || 'mysteryGuess', pid: ms.guessSel });
     renderGame(); return;
   }
   if (act === 'mend-turn'){ Sound.pop(); sendMsg({ type: 'mysteryEndTurn' }); return; }
@@ -1559,7 +1650,8 @@ function onOrLeave(){
   const inProgress = (net.game === 'mystery' && ms.phase && ms.phase !== 'over' && !ms.over)
     || (net.game === 'quiz' && qz.phase && qz.phase !== 'final')
     || (net.game === 'cards' && net.cd.phase === 'turn')
-    || (net.game === 'impostor' && net.im.phase && net.im.phase !== 'over');
+    || (net.game === 'impostor' && net.im.phase && net.im.phase !== 'over')
+    || (net.game === 'career' && net.cp.phase && net.cp.phase !== 'over');
   if (inProgress && !window.confirm(t('on.leaveConfirm'))) return;
   leaveRoom();
 }

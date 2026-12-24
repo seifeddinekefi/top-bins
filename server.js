@@ -6,6 +6,7 @@
        * Mystery Star: 1 v 1 duel, or a group hunt for one hidden star with 3-8 players
        * Link-Up: football card game for 2-8 players (rules in lib/cards-game.js)
        * Football Impostor: hidden-role game for 3-8 players (rules in lib/impostor-game.js)
+       * Career Path: name the footballer from his clubs, 2-8 players (rules in lib/career-game.js)
        * Numbers Quiz 2–8 players (server-side timer, scoring, reveal, ET)
    Run:  node server.js        (PORT=3000 by default, HOST_IP override)
    ============================================================ */
@@ -23,9 +24,10 @@ const MYSTERY = require('./public/js/mystery-data.js');
 const CARDS = require('./public/js/cards-data.js');
 const CardsGame = require('./lib/cards-game.js');
 const Impostor = require('./lib/impostor-game.js');
+const Career = require('./lib/career-game.js');
 const { createSite } = require('./lib/site.js');
 
-const GAMES = ['mystery', 'quiz', 'cards', 'impostor'];
+const GAMES = ['mystery', 'quiz', 'cards', 'impostor', 'career'];
 const minPlayersOf = game => (game === 'impostor' ? Impostor.RULES.minPlayers : 2);
 
 const PORT = Math.max(1, Number(process.env.PORT) || 3000);
@@ -300,6 +302,7 @@ function broadcastRoom(room){
   if (room.state === 'lobby') broadcastLobby(room);
   else if (room.game === 'cards') broadcastCards(room, null);
   else if (room.game === 'impostor') broadcastImpostor(room, null);
+  else if (room.game === 'career') broadcastCareer(room, null);
   else if (room.game === 'mystery'){
     if (room.mystery.phase === 'over') broadcastMysteryOver(room);
     else broadcastMysteryState(room, null);
@@ -336,6 +339,7 @@ function handleStart(ws){
   const players = connectedPlayers(room);
   if (players.length < minPlayersOf(room.game)) return;
   if (room.game === 'impostor') startImpostor(room);
+  else if (room.game === 'career') startCareer(room);
   else if (room.game === 'cards') startCards(room);
   else if (room.game === 'mystery'){
     if (room.players.length > 2){ startHunt(room); return; }
@@ -371,7 +375,7 @@ function handleRematch(ws){
   room.players = presentPlayers(room);
   if (!room.players.length){ deleteRoom(room); return; }
   if (!room.players.some(p => p.id === room.hostId)) room.hostId = room.players[0].id;
-  room.state = 'lobby'; room.quiz = null; room.mystery = null; room.cards = null; room.imp = null;
+  room.state = 'lobby'; room.quiz = null; room.mystery = null; room.cards = null; room.imp = null; room.career = null;
   broadcastLobby(room);
 }
 
@@ -393,6 +397,11 @@ function dropCurrent(ws){
   if (room.imp && room.state === 'playing'){          // the vote does not wait for someone who dropped
     const before = impostorStep(room.imp);
     if (Impostor.closeVoteIfDone(room.imp, connectedIn(room))){ afterImpostorMove(room, null, before); return; }
+  }
+  if (room.career && room.state === 'playing'){
+    const before = Career.stage(room.career);
+    Career.skipIfAllLocked(room.career, connectedIn(room));
+    afterCareerMove(room, null, before); return;
   }
   if (!checkQuizProgress(room)) broadcastRoom(room);
 }
@@ -428,6 +437,12 @@ function handlePlayerExit(room, player){
     const before = impostorStep(room.imp);
     Impostor.remove(room.imp, player.id, connectedIn(room));
     afterImpostorMove(room, null, before);
+    return;
+  }
+  if (room.game === 'career'){
+    const before = Career.stage(room.career);
+    Career.remove(room.career, player.id, connectedIn(room));
+    afterCareerMove(room, null, before);
     return;
   }
   if (room.game === 'cards'){
@@ -758,6 +773,63 @@ function handleImpostor(ws, msg){
 }
 
 /* ============================================================
+   CAREER PATH (online)
+   ============================================================ */
+function startCareer(room){
+  room.usedCareers = room.usedCareers || new Set();         // no repeats in one room until all have been used
+  let pool = Career.STARS.filter(id => !room.usedCareers.has(id));
+  if (pool.length < room.options.rounds){ room.usedCareers.clear(); pool = Career.STARS.slice(); }
+  const stars = shuffleArr(pool).slice(0, room.options.rounds);
+  stars.forEach(id => room.usedCareers.add(id));
+  room.state = 'playing';
+  room.career = Career.create(connectedPlayers(room).map(p => p.id), stars);
+  armCareerTimer(room);
+  broadcastCareer(room, { kind: 'round' });
+  log(`room ${room.code}: Career Path started with ${room.career.ids.length} players`);
+}
+function armCareerTimer(room){
+  const g = room.career, ms = envMs('CAREER_STEP_MS', Career.delay(g) * 1000);
+  clearTimer(room);
+  g.endsAt = nowMs() + ms;
+  room.timer = setTimeout(() => {
+    if (room.career !== g || g.phase === 'over') return;
+    const before = Career.stage(g);
+    afterCareerMove(room, Career.step(g), before);
+  }, ms);
+}
+/* Players only ever receive the clubs that are already on the table. */
+function broadcastCareer(room, event){
+  const g = room.career, over = g.phase === 'over';
+  broadcast(room, {
+    type: 'careerState', game: 'career', code: room.code, hostId: room.hostId,
+    phase: g.phase, round: g.round, total: g.stars.length, count: Career.path(g).length,
+    clubs: Career.clubs(g).map(c => ({ en: c.en, ar: c.ar, loan: c.loan })),
+    star: g.phase === 'play' ? null : Career.star(g), locked: Object.keys(g.locked), scorerId: g.winnerId,
+    winners: over ? Career.winners(g) : [], reason: g.reason,
+    endsAt: over ? null : g.endsAt, event: event || null, now: nowMs(),
+    players: room.players.map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, wins: p.wins, score: g.scores[p.id] || 0, out: !(p.id in g.scores) || !!g.out[p.id] }))
+  });
+}
+function afterCareerMove(room, event, before){
+  const g = room.career;
+  if (g.phase === 'over' && room.state !== 'over'){
+    clearTimer(room);
+    room.state = 'over';
+    Career.winners(g).forEach(id => awardWin(room, id));
+    log(`room ${room.code}: Career Path over (${g.reason})`);
+  } else if (g.phase !== 'over' && Career.stage(g) !== before) armCareerTimer(room);
+  broadcastCareer(room, event);
+}
+function handleCareer(ws, msg){
+  const room = requireRoom(ws); const player = requirePlayer(room, ws);
+  if (!room || !player || room.game !== 'career' || room.state !== 'playing' || !room.career) return;
+  const pid = String(msg.pid || ''), before = Career.stage(room.career);
+  if (!MYSTERY.findPlayer(pid)) return;
+  const event = Career.guess(room.career, player.id, pid, connectedIn(room));
+  if (event) afterCareerMove(room, event, before);
+}
+
+/* ============================================================
    NUMBERS QUIZ (online)
    ============================================================ */
 function roundPayload(room, withTiming){
@@ -1008,6 +1080,7 @@ wss.on('connection', (ws, req) => {
         case 'mysteryGuess': handleMysteryGuess(ws, msg); break;
         case 'cardPlay': case 'cardDraw': case 'cardPass': handleCards(ws, msg); break;
         case 'impClue': case 'impVote': case 'impGuess': handleImpostor(ws, msg); break;
+        case 'careerGuess': handleCareer(ws, msg); break;
         case 'quizSubmit': handleQuizSubmit(ws, msg); break;
         case 'quizReady': handleQuizReady(ws); break;
         default: break;
