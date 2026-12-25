@@ -117,7 +117,7 @@ A 1 v 1 duel. Each player secretly picks a footballer from the 64-star roster; t
 
 ## Link-Up Cards (online)
 
-Play a card that connects to the last one. No card fits? Take one from the deck: if it connects you can play it, otherwise your turn passes. The first player with no cards left wins.
+Play a card that connects to the last one. No card fits? Take one from the deck: if it connects you can play it, otherwise your turn passes. The first player with no cards left wins, but the last card can't be a special one (🟥 🔄 🃏 +2 🔀): with only a special card left, draw.
 
 - **Cards:** 110 footballers, 14 coaches, 19 clubs, 9 countries, 5 leagues and 7 achievements (such as "Won 3+ Champions Leagues").
 - **Connections:** a player to his clubs, country, leagues and achievements; two players who share a club, country or league; a club to its league, country and trophies, or to another club in the same league; a country to its league and trophies. A coach connects to the clubs and national teams he coached, his country, leagues and trophies won as a coach, footballers who played for a club he coached or share his country, and other coaches in the same way.

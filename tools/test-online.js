@@ -785,7 +785,7 @@ async function testCards(){
       said = (await st(by[rival], m => m.event && m.event.kind === 'last', from)).calls[me] === 'said';
       ok(said, 'everyone is told when a player says “Last card!”');
     }
-    const fit = v.hand.find(h => v.owed ? h.id === 'pen' : D.link(v.match, h.id));
+    const fit = v.hand.find(h => D.playable(h.id, v.hand.length, v.match, v.owed));
     from = c.mark();
     c.send(fit ? { type: 'cardPlay', uid: fit.uid, target: rival } : { type: v.drew ? 'cardPass' : 'cardDraw' });
     s = await st(c, m => m.event, from);

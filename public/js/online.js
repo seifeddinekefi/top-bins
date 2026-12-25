@@ -1367,13 +1367,15 @@ function cardsViewHTML(){
   const ring = cd.dir === 1 ? cd.players : cd.players.slice().reverse();
   const strip = ring.filter(p => !p.out).map(p => `<span class="qp-dot${p.id === cd.turnId ? ' done' : ''}${p.id === net.you ? ' you' : ''}${p.out || !p.connected ? ' gone' : ''}">${esc(p.name)} <b>${p.cards}</b></span>`).join(`<span class="cd-arrow" aria-hidden="true">›</span>`);
   const special = C.isSpecial(cd.top) && cd.match !== cd.top;
-  const owed = mine ? cd.owed : 0, stuck = mine && !owed && !cd.drew && cd.hints && !cd.hand.some(c => C.link(cd.match, c.id));
+  const owed = mine ? cd.owed : 0, size = cd.hand.length;
+  const lastSpecial = size === 1 && C.isSpecial(cd.hand[0].id);          // can't win with it: draw instead
+  const stuck = mine && !owed && !cd.drew && (cd.hints || lastSpecial) && !cd.hand.some(c => C.playable(c.id, size, cd.match, 0));
   const hand = cd.hand.slice().sort((a, b) => a.uid - b.uid).map(c => {
-    const fits = owed ? C.CARDS[c.id].kind === 'pen' : !!C.link(cd.match, c.id);
-    return cardHTML(c.id, { uid: c.uid, sel: cd.sel === c.uid, off: !mine || ((owed || cd.hints) && !fits), cls: (cd.sel === c.uid ? ' sel' : '') + (mine && (owed || cd.hints) && fits ? ' fits' : '') });
+    const fits = C.playable(c.id, size, cd.match, owed);
+    return cardHTML(c.id, { uid: c.uid, sel: cd.sel === c.uid, off: !mine || ((owed || cd.hints || lastSpecial) && !fits), cls: (cd.sel === c.uid ? ' sel' : '') + (mine && (owed || cd.hints) && fits ? ' fits' : '') });
   }).join('');
   const sel = cd.hand.find(c => c.uid === cd.sel);
-  const swapping = mine && sel && C.CARDS[sel.id].kind === 'swap' && cd.hand.length > 1;
+  const swapping = mine && sel && C.CARDS[sel.id].kind === 'swap';
   const actions = !mine ? '' : stuck ? `<div class="ms-sticky cd-actions"><button class="btn btn-gold" data-act="cdraw">${esc(t('cd.draw'))}</button></div>` : `<div class="ms-sticky ms-sticky-pair cd-actions">
       ${cd.drew ? `<button class="btn btn-ghost" data-act="cpass">${esc(t('cd.pass'))}</button>` : `<button class="btn btn-ghost" data-act="cdraw">${esc(owed ? t('cd.take', { n: owed }) : t('cd.draw'))}</button>`}
       <button class="btn btn-gold" data-act="cplay" ${sel && (!swapping || cd.target) ? '' : 'disabled'}>${esc(!sel ? t('cd.pick') : swapping && !cd.target ? t('cd.pickPlayer') : t('cd.play', { card: cName(sel.id) }))}</button>
@@ -1391,7 +1393,7 @@ function cardsViewHTML(){
     ${mine && me.missed === C.RULES.missedTurns - 1 ? `<p class="away-note" role="alert">${esc(t('cd.lastChance'))}</p>` : ''}
     ${owed ? `<p class="away-note" role="alert">${esc(t('cd.owed', { n: owed }))}</p>` : ''}
     ${lastCardHTML()}
-    ${stuck ? `<p class="away-note" role="status">${esc(t('cd.stuck'))}</p>` : ''}
+    ${stuck ? `<p class="away-note" role="status">${esc(t(lastSpecial ? 'cd.lastSpecial' : 'cd.stuck'))}</p>` : ''}
     ${me.out ? `<p class="away-note">${esc(t('cd.youLeft'))}</p>` : `<div class="cd-hand">${hand}</div>`}
     ${swapping ? swapTargetsHTML() : ''}
     ${actions}`;

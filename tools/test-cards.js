@@ -92,7 +92,7 @@ g = rig(P3, { a: ['pen', 'club:real'], b: ['pen', 'club:real'], c: spare }, 'clu
 G.play(g, 'a', g.hands.a[0].uid); G.remove(g, 'b');
 ok(!g.owed && g.turnId === 'c', 'a penalty goes away with the player who leaves');
 g = rig(P3, { a: ['pen'], b: spare, c: spare }, 'club:barca');
-G.play(g, 'a', g.hands.a[0].uid); ok(g.winnerId === 'a', 'a penalty can be the winning card');
+ok(G.play(g, 'a', g.hands.a[0].uid) === null && !g.winnerId, 'a penalty cannot be the winning card');
 g = rig(['a', 'b'], { a: ['pen', 'club:real', 'club:real'], b: spare }, 'club:barca');
 G.play(g, 'a', g.hands.a[0].uid, id => id === 'a');
 ok(g.hands.a.length === 2 && g.hands.b.length === 4 && g.turnId === 'a', 'a player is never hit by their own penalty');
@@ -104,7 +104,17 @@ ev = G.play(g, 'a', g.hands.a[0].uid, null, 'c');
 ok(ev.target === 'c' && g.hands.a.length === 1 && g.hands.a[0].id === 'wild' && g.hands.c.length === 2 && g.turnId === 'b', 'hands are swapped');
 ok(g.last.a === 'open' && !g.last.c, 'a one-card hand from a transfer must be called too');
 g = rig(P3, { a: ['swap'], b: spare, c: spare }, 'club:barca');
-G.play(g, 'a', g.hands.a[0].uid); ok(g.winnerId === 'a', 'a transfer can be the winning card');
+ok(G.play(g, 'a', g.hands.a[0].uid, null, 'b') === null && !g.winnerId, 'a transfer cannot be the winning card');
+['wild', 'red', 'sub'].forEach(id => [true, false].forEach(hints => {
+  g = rig(P3, { a: [id], b: spare, c: spare }, 'club:barca'); g.hints = hints;
+  ok(G.play(g, 'a', g.hands.a[0].uid) === null && !g.winnerId && g.hands.a.length === 1, id + ' cannot be the winning card');
+}));
+g = rig(P3, { a: ['wild'], b: spare, c: spare }, 'club:barca');
+g.deck.push({ uid: 5000, id: 'player:pele' });
+G.draw(g, 'a'); ok(g.turnId === 'a' && G.play(g, 'a', g.hands.a[0].uid) && g.turnId === 'b' && !g.winnerId, 'after drawing, the special card can be played');
+g = rig(P3, { a: ['pen', 'club:real'], b: ['pen'], c: spare }, 'club:barca');
+ev = G.play(g, 'a', g.hands.a[0].uid);
+ok(ev.took && ev.took.id === 'b' && g.hands.b.length === 3, 'a lone penalty card cannot answer a penalty');
 
 /* Last card! */
 let clock = 1000;
@@ -125,7 +135,7 @@ for (let k = 0; k < 300; k++){
   g = G.create(ps, { handSize: D.RULES.handSizes[k % 3], hints: k % 2 === 0 });
   let turns = 0;
   while (!g.winnerId && ++turns < 5000){
-    const me = g.turnId, fit = () => g.hands[me].find(c => g.owed ? c.id === 'pen' : D.link(g.match, c.id));
+    const me = g.turnId, fit = () => g.hands[me].find(c => D.playable(c.id, g.hands[me].length, g.match, g.owed));
     if (!fit()) G.draw(g, me);
     if (g.turnId !== me) continue;
     const other = ps.find(p => p !== me && !g.out[p]);
@@ -134,6 +144,7 @@ for (let k = 0; k < 300; k++){
     else G.pass(g, me);
     if (k % 10 === 0 && turns === 12 && n > 3) G.remove(g, ps[1]);
   }
+  if (g.reason === 'empty' && D.isSpecial(g.pile[g.pile.length - 1].id)) ok(false, 'match won with a special card');
   const uids = g.deck.concat(g.pile, ...ps.map(p => g.hands[p])).map(c => c.uid);
   if (!g.winnerId || g.out[g.winnerId] || uids.length !== deck.length || new Set(uids).size !== deck.length){ ok(false, `match ${k} with ${n} players broke`); break; }
   pass++;

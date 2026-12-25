@@ -141,6 +141,11 @@ function link(id1, id2){
   }[pair];
   return ok && ok() ? yes(pair) : null;
 }
+/* May this card be played now? A match can't be won with a special card, so one can't be the last card in a hand. */
+function playable(id, handSize, match, owed){
+  if (isSpecial(id) && handSize === 1) return false;
+  return owed ? CARDS[id].kind === 'pen' : !!link(match, id);
+}
 function cardName(id, lang){
   const c = CARDS[id];
   if (c) return lang === 'ar' ? c.ar : c.en;
@@ -156,5 +161,5 @@ function deckList(){
   });
   return out;
 }
-return { RULES, CARDS, link, isSpecial, cardName, deckList };
+return { RULES, CARDS, link, playable, isSpecial, cardName, deckList };
 });
