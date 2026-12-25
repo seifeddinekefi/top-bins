@@ -1,8 +1,8 @@
 # ⚽ RAKCHA KOURAA — Football Party Games (v2)
 
-A bilingual (English / العربية) football party game site with five party games and two daily ones. In Arabic the site is called ركشة كورة. It used to be called Top Bins, and its web address still uses that name.
+A bilingual (English / العربية) football party game site with five party games and two daily ones. In Arabic the site is called ركشة كورة. It used to be called Top Bins, and the old address, top-bins.onrender.com, still works.
 
-**Play it: https://top-bins.onrender.com/**
+**Play it: https://rakchakoura.tech/**
 
 | Game | Local (pass one device) | Online (everyone on their own phone) |
 |---|---|---|

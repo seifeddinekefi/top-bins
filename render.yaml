@@ -12,3 +12,5 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "24"
+      - key: PUBLIC_URL   # the address used in every invite link, QR code and link preview
+        value: https://rakchakoura.tech
