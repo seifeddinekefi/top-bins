@@ -459,3 +459,11 @@ html[lang="ar"] .gc-main .gc-title{font-size:1.7rem}
 #btn-og-people[hidden],#og-people[hidden]{display:none}
 #og-people{margin-bottom:12px}
 .gc-main .gc-ribbon{position:static;align-self:flex-start;justify-self:start}
+
+/* ---------- Computer players, install card ---------- */
+.add-bot{width:100%;margin-top:4px}
+.install-panel{display:grid;grid-template-columns:48px 1fr auto;align-items:center;gap:12px}
+.install-panel[hidden]{display:none}
+.install-panel img{border-radius:12px}
+.install-text p{margin:2px 0 0;opacity:.8;font-size:.92rem;line-height:1.4}
+#btn-install{grid-column:1 / -1;order:4}

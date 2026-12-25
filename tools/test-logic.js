@@ -18,7 +18,7 @@ section('Quiz question bank');
 const QZ = require(path.join(ROOT, 'public/js/questions.js'));
 require(path.join(ROOT, 'public/js/questions-ar.js'));
 const { QUESTIONS, CATEGORIES } = QZ;
-ok(QUESTIONS.length === 105, '105 quiz questions', QUESTIONS.length);
+ok(QUESTIONS.length >= 105, 'quiz questions', QUESTIONS.length);
 ok(QZ.missingArabic === 0, 'all questions have Arabic');
 const catCount = {};
 QUESTIONS.forEach(q => {
@@ -151,7 +151,7 @@ function scanKeys(file, src){
 const pubRoot = path.join(ROOT, 'public');
 fs.readdirSync(path.join(pubRoot, 'js')).filter(f => f.endsWith('.js') && f !== 'i18n.js').forEach(f => scanKeys(f, fs.readFileSync(path.join(pubRoot, 'js', f), 'utf8')));
 scanKeys('index.html', fs.readFileSync(path.join(pubRoot, 'index.html'), 'utf8'));
-const dynSub = ['quiz.quickSub', 'quiz.classicSub', 'quiz.marathonSub', 'quiz.clockOnSub', 'quiz.clockRelaxedSub', 'quiz.clockOffSub'];
+const dynSub = ['quiz.quickSub', 'quiz.classicSub', 'quiz.marathonSub', 'quiz.clockOnSub', 'quiz.clockRelaxedSub', 'quiz.clockOffSub'].concat(...['easy', 'normal', 'hard'].map(l => ['lv.' + l, `lv.${l}Star`, `lv.${l}Quiz`]));
 dynSub.forEach(k => { if (!STR[k]) missing.add(k + ' (dynamic)'); });
 const CARDS = require(path.join(ROOT, 'public/js/cards-data.js'));
 const cardIds = Object.keys(CARDS.CARDS), cardKeys = new Set(cardIds.map(id => 'cd.kind_' + CARDS.CARDS[id].kind));

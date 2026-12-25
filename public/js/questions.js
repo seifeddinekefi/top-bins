@@ -13,6 +13,8 @@ const CATEGORIES = {
   wc:  { name: { en: 'World Cup',        ar: 'كأس العالم' },        emoji: '🌍' },
   pl:  { name: { en: 'Premier League',   ar: 'الدوري الإنجليزي' },   emoji: '🦁' },
   ucl: { name: { en: 'Champions League', ar: 'دوري أبطال أوروبا' },  emoji: '⭐' },
+  cup: { name: { en: 'Euro, AFCON & Copa', ar: 'بطولات القارات' },   emoji: '🏆' },
+  lig: { name: { en: 'European leagues', ar: 'الدوريات الأوروبية' }, emoji: '🏟️' },
   leg: { name: { en: 'Legends',          ar: 'الأساطير' },            emoji: '👑' },
   law: { name: { en: 'Records & Rules',  ar: 'الأرقام والقوانين' },   emoji: '📏' }
 };

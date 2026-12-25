@@ -1,12 +1,19 @@
 const q = require('../public/js/questions.js');
 require('../public/js/questions-ar.js');
+require('../public/js/questions-more.js');
 const m = require('../public/js/mystery-data.js');
 
 let fail = 0;
 function check(cond, msg){ if (!cond){ fail++; console.log('FAIL:', msg); } }
 
 console.log('Quiz questions:', q.QUESTIONS.length, '| missing Arabic:', q.missingArabic);
-check(q.QUESTIONS.length === 105, '105 quiz questions expected');
+check(q.QUESTIONS.length === 332, '332 quiz questions expected');
+['easy', 'normal', 'hard'].forEach(l => {
+  check(q.QUESTIONS.filter(x => x.level === l).length >= 60, 'enough ' + l + ' questions');
+  check(m.STARS[l].length >= 50 && new Set(m.STARS[l]).size === m.STARS[l].length && m.STARS[l].every(id => m.findPlayer(id)), l + ' footballers exist, once each');
+});
+check(new Set(q.QUESTIONS.map(x => x.q)).size === q.QUESTIONS.length, 'no question twice');
+q.QUESTIONS.forEach(x => check(q.CATEGORIES[x.cat] && ['easy', 'normal', 'hard'].includes(x.level) && x.a < 100000, 'category, difficulty and answer size: ' + x.id));
 check(q.missingArabic === 0, 'every quiz question has Arabic');
 const ids = new Set();
 q.QUESTIONS.forEach(x => {

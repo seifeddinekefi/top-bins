@@ -226,6 +226,8 @@ function open(opts){
   const nameIn = $('on-name'); if (nameIn) nameIn.value = TB.savedPlayerName();
   const sel = $('on-game'); if (sel) sel.value = (opts && GAME_TITLES[opts.game]) ? opts.game : 'cards';
   const code = $('on-code'); if (code) code.value = '';
+  net.bots = (opts && opts.bots) || 0;
+  if (net.bots && nameIn && nameIn.value) doCreate();
 }
 function joinFromHome(name, code){
   if (net.inRoom) leaveRoom(true);
@@ -260,7 +262,7 @@ function doCreate(){
   TB.savePlayerName(name);
   const btn = $('btn-create-room'); btn.disabled = true; btn.textContent = t('on.connecting');
   dial().then(() => {
-    if (!sendMsg({ type: 'create', game, name: name, seen: TB.seen.all(), ...TB.night.hello() })) throw new Error('send');
+    if (!sendMsg({ type: 'create', game, name: name, bots: net.bots || 0, seen: TB.seen.all(), ...TB.night.hello() })) throw new Error('send');
   }).catch(dialFailed).finally(() => {
     btn.disabled = false; btn.textContent = t('on.createBtn');
   });
@@ -283,6 +285,7 @@ function doJoin(name, code){
    SERVER MESSAGES
    ============================================================ */
 function handleServer(m){
+  (m.players || []).forEach(p => { if (p.bot) p.name = t('bot.name', { n: p.bot }); });
   const mine = m.players && m.players.find(p => p.id === net.you);
   if (mine && mine.wins != null) TB.night.save(mine.wins);
   switch (m.type){
@@ -352,6 +355,12 @@ function optionsEditorHTML(opts){
     <h4 class="lobby-sub">${esc(t('quiz.clock'))}</h4>
     <div class="seg" role="group">${clockBtns}</div>`;
 }
+/* Difficulty: what the secret footballers or questions are like (kind 'Star' or 'Quiz'), or how well the computer plays. */
+function levelHTML(o, host, kind){
+  if (!host) return `<p class="lobby-options-note">${esc(t(kind ? 'lv.now' : 'bot.levelNow', { level: t(`lv.${o.level}`) }))}</p>`;
+  return `<h4 class="lobby-sub">${esc(t(kind ? 'lv.title' : 'bot.level'))}</h4><div class="seg" role="group">${['easy', 'normal', 'hard'].map(l =>
+    `<button type="button" data-llevel="${l}" class="${o.level === l ? 'active' : ''}" aria-pressed="${o.level === l}"><span>${esc(t(`lv.${l}`))}</span>${kind ? `<small>${esc(t(`lv.${l}${kind}`))}</small>` : ''}</button>`).join('')}</div>${kind ? '' : `<p class="lobby-options-note">${esc(t('bot.note'))}</p>`}`;
+}
 function showLobby(){
   const lb = net.lobby; if (!lb) return;
   $('online-setup').hidden = true;
@@ -373,14 +382,14 @@ function showLobby(){
     const k = kitOf({ color: p.color });
     return `<div class="lobby-player${p.connected ? '' : ' away'}">
       <span class="crest" style="--c:${k.c};--ci:${k.ci}">${esc(initials(p.name))}</span>
-      <span class="lp-name">${esc(p.name)}</span>
+      <span class="lp-name">${p.bot ? '🤖 ' : ''}${esc(p.name)}</span>
       ${p.connected ? '' : `<span class="lp-badge">${esc(t('on.away'))}</span>`}
       ${p.id === lb.hostId ? `<span class="lp-badge">${esc(t('on.host'))}</span>` : ''}
       ${p.id === net.you ? `<span class="lp-badge you">${esc(t('on.you'))}</span>` : ''}
       ${p.wins ? `<span class="lp-wins">🏆 ${p.wins}</span>` : ''}
       ${kickButtonHTML(p)}
     </div>`;
-  }).join('');
+  }).join('') + (host && lb.game === 'cards' && players.length < lb.maxPlayers ? `<button type="button" class="btn btn-ghost add-bot" data-addbot="1">${esc(t('bot.add'))}</button>` : '');
 
   const optBox = $('lobby-options');
   const gameBox = $('lobby-games');
@@ -388,15 +397,15 @@ function showLobby(){
     Object.entries(GAME_TITLES).map(([g, k]) => `<button type="button" data-lgame="${g}" class="${lb.game === g ? 'active' : ''}" aria-pressed="${lb.game === g}"><span>${esc(t(k))}</span></button>`).join('')
   }</div>` : '';
   if (lb.game === 'quiz'){
-    if (host) optBox.innerHTML = optionsEditorHTML(lb.options);
+    if (host) optBox.innerHTML = optionsEditorHTML(lb.options) + levelHTML(lb.options, host, 'Quiz');
     else {
       const clockTxt = lb.options.clock > 0 ? t('on.seconds', { n: lb.options.clock }) : t('on.noClock');
-      optBox.innerHTML = `<p class="lobby-options-note">${esc(t('on.optionsSummary', { rounds: lb.options.rounds, clock: clockTxt }))}</p>`;
+      optBox.innerHTML = `<p class="lobby-options-note">${esc(t('on.optionsSummary', { rounds: lb.options.rounds, clock: clockTxt }))}</p>` + levelHTML(lb.options, host, 'Quiz');
     }
-  } else if (lb.game === 'cards') optBox.innerHTML = cardOptionsHTML(lb.options, host);
-  else if (lb.game === 'impostor') optBox.innerHTML = impostorOptionsHTML(lb.options, host);
-  else if (lb.game === 'career') optBox.innerHTML = careerOptionsHTML(lb.options, host);
-  else optBox.innerHTML = `<p class="lobby-options-note">${esc(t(crowd ? 'on.huntNote' : 'on.duelNote'))}</p>`;
+  } else if (lb.game === 'cards') optBox.innerHTML = cardOptionsHTML(lb.options, host) + (players.some(p => p.bot) ? levelHTML(lb.options, host, null) : '');
+  else if (lb.game === 'impostor') optBox.innerHTML = impostorOptionsHTML(lb.options, host) + levelHTML(lb.options, host, 'Star');
+  else if (lb.game === 'career') optBox.innerHTML = careerOptionsHTML(lb.options, host) + levelHTML(lb.options, host, 'Star');
+  else optBox.innerHTML = `<p class="lobby-options-note">${esc(t(crowd ? 'on.huntNote' : 'on.duelNote'))}</p>` + (crowd ? levelHTML(lb.options, host, 'Star') : '');
 
   const startBtn = $('btn-lobby-start'), wait = $('lobby-wait');
   const min = lb.minPlayers || 2, ready = players.filter(p => p.connected).length;
@@ -415,6 +424,7 @@ function showLobby(){
 function onLobbyOptionsClick(e){
   const el = e.target.closest('button'); if (!el || !net.lobby) return;
   const cur = net.lobby.options;
+  if (el.dataset.llevel != null){ Sound.pop(); sendMsg({ type: 'setOptions', options: { level: el.dataset.llevel } }); return; }
   if (el.dataset.lclues != null || el.dataset.ltip != null){
     Sound.pop();
     sendMsg({ type: 'setOptions', options: el.dataset.lclues != null ? { clues: Number(el.dataset.lclues) } : { tip: el.dataset.ltip === '1' } });
@@ -443,6 +453,7 @@ function kickButtonHTML(p){
 }
 /* The first tap asks, the second one removes. */
 function onKickClick(e){
+  if (e.target.closest('[data-addbot]')){ Sound.pop(); sendMsg({ type: 'addBot' }); return; }
   const b = e.target.closest('[data-kick]'); if (!b) return;
   clearTimeout(net.kickTimer);
   const redraw = () => { if (TB.screen() === 'screen-online') showLobby(); else renderPeople(); };

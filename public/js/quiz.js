@@ -91,7 +91,7 @@ function makePlayer(name, color, id){
   return { id: id || ('p' + Math.random().toString(36).slice(2, 8)), name, color, score: 0, captainUsed: false, stats: newStats() };
 }
 const state = {
-  players: [], rounds: 7, clock: 20,
+  players: [], rounds: 7, clock: 20, level: 'normal',
   roundIndex: 0, phase: 'main', etCount: 0, twistRound: -1,
   deck: [], round: null, turn: 0, input: '', captainArmed: false,
   timer: null, active: false
@@ -112,6 +112,7 @@ function loadSetup(){
     });
     state.rounds = [5, 7, 10].includes(saved.rounds) ? saved.rounds : 7;
     state.clock = [0, 20, 45].includes(saved.clock) ? saved.clock : 20;
+    state.level = ['easy', 'normal', 'hard'].includes(saved.level) ? saved.level : 'normal';
   } else {
     state.players = [makePlayer(defaultName(1), 0, 'p1'), makePlayer(defaultName(2), 1, 'p2')];
     state.rounds = 7;
@@ -121,7 +122,7 @@ function loadSetup(){
 function saveSetup(){
   saveJSON(STORE_SETUP, {
     players: state.players.map(p => ({ name: p.name, color: p.color })),
-    rounds: state.rounds, clock: state.clock
+    rounds: state.rounds, clock: state.clock, level: state.level
   });
 }
 function nextFreeColor(current, self){
@@ -169,6 +170,7 @@ function renderSetup(){
 
   $$('#seg-rounds button').forEach(b => b.classList.toggle('active', Number(b.dataset.rounds) === state.rounds));
   $$('#seg-clock button').forEach(b => b.classList.toggle('active', Number(b.dataset.clock) === state.clock));
+  $$('#seg-level button').forEach(b => b.classList.toggle('active', b.dataset.level === state.level));
 
   const addBtn = $('btn-add-player');
   addBtn.disabled = n >= MAX_PLAYERS;
@@ -224,7 +226,7 @@ function startMatch(){
   saveSetup();
   state.players.forEach(p => { p.score = 0; p.captainUsed = false; p.stats = newStats(); });
   state.roundIndex = 0; state.phase = 'main'; state.etCount = 0; state.turn = 0;
-  state.deck = TB.seen.order('quiz', QUESTIONS);
+  state.deck = TB.seen.order('quiz', QUESTIONS.filter(q => state.level === 'normal' || q.level === state.level));
   state.twistRound = state.rounds >= 5 ? randInt(2, state.rounds - 2) : -1;
   state.round = null; state.input = ''; state.captainArmed = false;
   state.active = true;
@@ -234,7 +236,7 @@ function startMatch(){
   startRound();
 }
 function drawQuestion(){
-  if (!state.deck.length) state.deck = TB.seen.order('quiz', QUESTIONS);
+  if (!state.deck.length) state.deck = TB.seen.order('quiz', QUESTIONS.filter(q => state.level === 'normal' || q.level === state.level));
   const q = state.deck.shift();
   TB.seen.add('quiz', q.id);
   return q;
@@ -697,6 +699,9 @@ function bind(){
   });
   $$('#seg-rounds button').forEach(b => b.addEventListener('click', () => {
     state.rounds = Number(b.dataset.rounds); saveSetup(); renderSetup(); Sound.pop();
+  }));
+  $$('#seg-level button').forEach(b => b.addEventListener('click', () => {
+    state.level = b.dataset.level; saveSetup(); renderSetup(); Sound.pop();
   }));
   $$('#seg-clock button').forEach(b => b.addEventListener('click', () => {
     state.clock = Number(b.dataset.clock); saveSetup(); renderSetup(); Sound.pop();

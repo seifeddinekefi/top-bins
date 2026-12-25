@@ -122,6 +122,7 @@ Play a card that connects to the last one. No card fits? Take one from the deck:
 - **Cards:** 110 footballers, 14 coaches, 19 clubs, 9 countries, 5 leagues and 7 achievements (such as "Won 3+ Champions Leagues").
 - **Connections:** a player to his clubs, country, leagues and achievements; two players who share a club, country or league; a club to its league, country and trophies, or to another club in the same league; a country to its league and trophies. A coach connects to the clubs and national teams he coached, his country, leagues and trophies won as a coach, footballers who played for a club he coached or share his country, and other coaches in the same way.
 - **Special cards:** 🟥 skips the next player, 🔄 changes direction (another turn with two players), 🃏 connects to anything. **+2** makes the next player take 2 cards and lose the turn, unless they answer with their own +2, which adds up and moves on. 🔀 swaps your whole hand with a player you choose. Only 🃏 changes the card to match.
+- **Computer players:** the host can add them in the room, or start from "Play vs computer" on the home page. A person who joins a full room takes a computer's seat. They only use what a person in their seat can see (`lib/cards-bot.js`), and have three skill levels. A win counts for trophies only when at least two people played.
 - **Last card!** With one card left, press the button. Two seconds later the others can catch you if you haven't, and you draw 2.
 - **Time:** 45 seconds a turn; running out draws a card and passes. If the player whose turn it is loses connection, the turn is cut to 15 seconds.
 - **Room settings:** 5, 7 or 10 cards each. Hints on lights up the cards that fit; hints off means a wrong card costs one extra card and the turn.
@@ -157,14 +158,24 @@ Clubs are in `lib/career-data.js` (checked against Wikipedia in December 2026; l
 
 Everyone gets the same two footballers, new at midnight UTC. `lib/daily.js` picks them: Daily Star only repeats after all 64, Daily Career after at least 35 days, and they never share a footballer within a week. `/daily.json` sends today's games; the phone keeps them, with the player's progress and streak.
 
+## Difficulty
+
+The host picks easy, normal or hard in the room (the quiz on one phone has it too).
+
+- **Footballers** (Mystery Star for 3 or more, Football Impostor, Career Path): `STARS` in `public/js/mystery-data.js`. Easy is superstars only, normal is every famous name, hard leaves the superstars out and adds less famous ones. 287 footballers can be the secret one. Career Path at normal uses all of `lib/career-data.js`.
+- **Quiz:** every question has a level, set in `public/js/questions-more.js`. Normal mixes all of them.
+- **Link-Up:** how well the computer plays.
+
+The daily games are the same for everyone and keep to the 64 footballers checked by hand.
+
 ## Any footballer
 
 In Daily Star, Daily Career, Mystery Star, Career Path and the impostor's last guess, you type any footballer's name and tap the right spelling. No list is shown before you type.
 
-- **Two lists.** The 64 footballers in `public/js/mystery-data.js` are checked by hand, and only they can be the secret star the game chooses. `public/js/footballers.js` is the long list of about 17,000 that people can pick and guess from.
+- **Two lists.** The 64 footballers in `public/js/mystery-data.js` are checked by hand, and the daily games only use them. The file also holds 223 more that can be the secret star (`MORE_STARS` and `HARDER`), whose birth year, position and big clubs are the same in Wikipedia and Wikidata. `public/js/footballers.js` is the long list of about 17,000 that people can pick and guess from.
 - **Where it comes from.** The long list was made by a script from Wikipedia in December 2026: the big European leagues, World Cup squads since 1970 and the national teams of Algeria, Morocco, Tunisia and Egypt. Birth years, positions and big clubs of the 3,000 with the longest articles were compared with Wikidata. A club counts only after a league appearance for its first team. It is not updated automatically, and mistakes are possible. To correct someone, change their row (the format is at `addPlayers()` in `mystery-data.js`).
 - **Search.** `public/js/player-search.js` ignores accents, understands Arabic, forgives one wrong letter and shows the most famous first.
-- **Slow internet.** The long list is only downloaded when one of these games opens, then kept on the phone. Until it arrives, the 64 can be found.
+- **Slow internet.** The long list is only downloaded when one of these games opens, then kept on the phone. Until it arrives, those 287 can be found.
 
 ## Keeping the data right
 
@@ -176,7 +187,7 @@ In Daily Star, Daily Career, Mystery Star, Career Path and the impostor's last g
 
 ## Game 2 — 🎯 Numbers Quiz
 
-A numeric football quiz for 1–8 players (local) or 2–8 players (online), 105 questions across 5 categories: World Cup (28), Premier League (24), Champions League (15), Legends (30), Records & Rules (8). Every question has a verified English + Arabic version with a fact line.
+A numeric football quiz for 1–8 players (local) or 2–8 players (online), 332 questions about the World Cup, Euro, AFCON and Copa América, the Champions League, the Premier League, the other big leagues, legends, and records and rules. Every question has a verified English + Arabic version with a fact line.
 
 **Setup options**
 - **Match length:** Quick 5 rounds · Classic 7 rounds · Marathon 10 rounds
@@ -214,6 +225,7 @@ rakcha-kouraa/
 │  └─ js/
 │     ├─ questions.js        Numbers Quiz question bank (EN): CATEGORIES, QUESTIONS
 │     ├─ questions-ar.js     Arabic overlay for every question (attached by id)
+│     ├─ questions-more.js   227 more questions in both languages, made from tables, and the difficulty of all
 │     ├─ mystery-data.js     The 64 checked footballers, questions (42), answerQuestion() engine
 │     ├─ footballers.js      The long list of footballers, downloaded when needed
 │     ├─ player-search.js    Finds a footballer by name
@@ -235,6 +247,7 @@ rakcha-kouraa/
 ### Customising content
 
 - **Quiz questions:** add an object `{ id, cat, q, a, unit, fact }` to `QUESTIONS` in `public/js/questions.js` (categories in `CATEGORIES`), then add the Arabic version keyed by the same `id` in `public/js/questions-ar.js` (`q.ar = { q, unit, fact }`). Run `node tools/test-data.js` — it fails if any Arabic text is missing or an id is duplicated.
+- **More quiz questions:** add a row to a table in `public/js/questions-more.js` (a season's top scorer and goals, or a footballer's national team numbers); both languages are written from it. Set the level of a question from `questions.js` there too.
 - **Mystery Star players:** add a row to the roster table in `public/js/mystery-data.js` (id, English name, Arabic name, nation code, position `GK/DF/MF/FW`, clubs, leagues, honours, eras, optional extra attributes). Answers are derived from those fields via `answerQuestion(qid, player)`.
 - **Mystery Star questions:** add `{ id, cat, en, ar }` to `MYSTERY_QUESTIONS`; the `id` is also the attribute key looked up on each player. `node tools/test-data.js` checks that every question is split at least 4 YES / 4 NO and that every player's full answer vector is unique.
 

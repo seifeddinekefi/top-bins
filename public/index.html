@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="app.css">
 <script defer src="js/questions.js"></script>
 <script defer src="js/questions-ar.js"></script>
+<script defer src="js/questions-more.js"></script>
 <script defer src="js/mystery-data.js"></script>
 <script defer src="js/player-search.js"></script>
 <script defer src="js/cards-people.js"></script>
@@ -88,6 +89,7 @@
       <p class="gc-sub" data-i18n="home.cdSub"></p>
       <div class="gc-actions">
         <button class="btn btn-gold" id="btn-cd-online" type="button" data-i18n="home.tbOnline"></button>
+        <button class="btn btn-ghost" id="btn-cd-bots" type="button" data-i18n="home.vsBots"></button>
       </div>
       <details class="gc-how">
         <summary data-i18n="home.howPlay"></summary>
@@ -123,6 +125,13 @@
           <button class="btn btn-gold" id="btn-dy-career" type="button" data-i18n="dy.play"></button>
         </div>
       </article>
+    </div>
+
+    <div class="panel install-panel" id="install-panel" hidden>
+      <img src="icons/icon-192.png" alt="" width="48" height="48" loading="lazy">
+      <div class="install-text"><b data-i18n="ins.title"></b><p id="install-how" data-i18n="ins.sub"></p></div>
+      <button class="btn btn-gold" id="btn-install" type="button" data-i18n="ins.install"></button>
+      <button class="icon-btn" id="btn-install-close" type="button" data-i18n-aria="ins.close">✕</button>
     </div>
 
     <h2 class="section-title" data-i18n="home.pickGame"></h2>
@@ -261,6 +270,12 @@
         <button type="button" data-clock="20" class="active"><span data-i18n="quiz.clockOn"></span><small data-i18n="quiz.clockOnSub"></small></button>
         <button type="button" data-clock="45"><span data-i18n="quiz.clockRelaxed"></span><small data-i18n="quiz.clockRelaxedSub"></small></button>
         <button type="button" data-clock="0"><span data-i18n="quiz.clockOff"></span><small data-i18n="quiz.clockOffSub"></small></button>
+      </div>
+      <h3 class="panel-title" data-i18n="lv.title"></h3>
+      <div class="seg" id="seg-level" role="group">
+        <button type="button" data-level="easy"><span data-i18n="lv.easy"></span><small data-i18n="lv.easyQuiz"></small></button>
+        <button type="button" data-level="normal" class="active"><span data-i18n="lv.normal"></span><small data-i18n="lv.normalQuiz"></small></button>
+        <button type="button" data-level="hard"><span data-i18n="lv.hard"></span><small data-i18n="lv.hardQuiz"></small></button>
       </div>
     </div>
 

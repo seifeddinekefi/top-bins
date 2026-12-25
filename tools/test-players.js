@@ -50,7 +50,7 @@ const id = name => M.everyone().find(e => e.en === name).id;
 /* the 46 other footballers on Link-Up cards were checked one by one: both lists must agree */
 const P = require('../public/js/cards-people.js');
 P.FOOTBALLERS.forEach(([, en, , nat, clubs, leagues, won]) => {
-  const e = M.everyone().find(x => S.fold(x.en) === S.fold(en === 'Raúl' ? 'Raúl González' : en));
+  const e = M.everyone().find(x => S.fold(x.en) === S.fold(en));
   if (!e){ ok(false, 'not on the long list: ' + en); return; }
   const p = M.findPlayer(e.id), big = clubs.filter(k => M.findQuestion('club_' + k)), lg = leagues, tro = won.filter(k => k !== 'ucl3');
   const eq = (a, b) => a.slice().sort().join() === b.slice().sort().join();

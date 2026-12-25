@@ -59,6 +59,8 @@ function rerenderDynamic(){
   if (window.TB_DAILY) TB_DAILY.rerender();
   TB.renderHallOfFame();
   updateSoundUI();
+  $('btn-install').hidden = false;
+  renderInstall();
 }
 
 /* ---------------- Home: join form ---------------- */
@@ -78,6 +80,31 @@ function homeJoin(){
   if (window.TB_ONLINE) TB_ONLINE.joinFromHome(name, code);
 }
 
+/* ---------------- Install as an app ---------------- */
+const STORE_INSTALL = 'rakcha_install_hidden_v1';
+let installPrompt = null;                   // Android and desktop browsers hand us their own install question
+const isApp = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+function renderInstall(){
+  const phone = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  $('install-panel').hidden = isApp() || loadJSON(STORE_INSTALL, false) || !(installPrompt || phone);
+  $('btn-install').textContent = t(installPrompt ? 'ins.install' : 'ins.show');
+}
+function onInstall(){
+  Sound.pop();
+  if (!installPrompt){                      // iPhones and some browsers only allow it from their own menu
+    $('install-how').textContent = t(isIos() ? 'ins.ios' : 'ins.other');
+    $('btn-install').hidden = true;
+    return;
+  }
+  const ask = installPrompt;
+  installPrompt = null;                     // it can only be used once
+  ask.prompt();
+  ask.userChoice.then(renderInstall, renderInstall);
+}
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; renderInstall(); });
+window.addEventListener('appinstalled', () => { installPrompt = null; $('install-panel').hidden = true; toast(t('ins.done')); });
+
 /* ---------------- Bindings ---------------- */
 function bind(){
   const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
@@ -95,8 +122,11 @@ function bind(){
   on('btn-tb-local', 'click', () => { Sound.unlock(); Sound.whistle('double'); TB_QUIZ.openSetup(); });
   on('btn-tb-online', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'quiz' }); });
   on('btn-cd-online', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'cards' }); });
+  on('btn-cd-bots', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'cards', bots: 2 }); });
   on('btn-im-online', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'impostor' }); });
   on('btn-cp-online', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'career' }); });
+  on('btn-install', 'click', onInstall);
+  on('btn-install-close', 'click', () => { saveJSON(STORE_INSTALL, true); renderInstall(); });
   on('btn-home-join', 'click', homeJoin);
   on('home-join-name', 'keydown', (e) => { if (e.key === 'Enter'){ e.preventDefault(); homeJoin(); } });
   on('home-join-code', 'keydown', (e) => { if (e.key === 'Enter'){ e.preventDefault(); homeJoin(); } });
@@ -112,6 +142,7 @@ function init(){
   updateSoundUI();
   const nameIn = $('home-join-name');
   if (nameIn) nameIn.value = savedPlayerName();
+  renderInstall();
   TB.renderHallOfFame();
   currentScreen = 'screen-home';
   if ('serviceWorker' in navigator && window.isSecureContext)

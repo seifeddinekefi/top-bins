@@ -59,7 +59,7 @@ const seen = {
     if (!id) return;
     const s = seen.all(), list = s[kind] || [];
     if (list[list.length - 1] === id) return;
-    s[kind] = list.filter(x => x !== id).concat(id).slice(-200);
+    s[kind] = list.filter(x => x !== id).concat(id).slice(-400);
     saveJSON(STORE_SEEN, s);
   },
   /* Never seen first, in random order, then the ones seen longest ago. */

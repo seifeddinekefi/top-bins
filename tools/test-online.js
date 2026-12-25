@@ -14,6 +14,7 @@ const URL_HTTP = `http://127.0.0.1:${PORT}`;
 const URL_WS = `ws://127.0.0.1:${PORT}`;
 
 const { QUESTIONS } = require(path.join(ROOT, 'public/js/questions.js'));
+require(path.join(ROOT, 'public/js/questions-more.js'));
 const MYSTERY = require(path.join(ROOT, 'public/js/mystery-data.js'));
 const { CAREERS } = require(path.join(ROOT, 'lib/career-data.js'));
 const ANSWER_BY_TEXT = {};
@@ -75,7 +76,7 @@ async function httpGet(p, headers){
 function startServer(){
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
-      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800', MYSTERY_TURN_MS: '2500', CARD_TURN_MS: '2500', AWAY_TURN_MS: '700', IMPOSTOR_PHASE_MS: '2500', CAREER_STEP_MS: '900', LIVE_DATA: 'off' }), stdio: ['ignore', 'pipe', 'pipe']
+      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800', MYSTERY_TURN_MS: '2500', CARD_TURN_MS: '2500', BOT_THINK_MS: '25', AWAY_TURN_MS: '700', IMPOSTOR_PHASE_MS: '2500', CAREER_STEP_MS: '900', LIVE_DATA: 'off' }), stdio: ['ignore', 'pipe', 'pipe']
     });
     let out = '';
     const to = setTimeout(() => reject(new Error('server did not start:\n' + out)), 8000);
@@ -644,7 +645,7 @@ async function testGroupRoom(){
   const A = cs[0];
   const state = (c, pred, from) => c.wait(m => m.type === 'mysteryState' && (!pred || pred(m)), 4000, from);
   const by = id => cs[ids.indexOf(id)];
-  const solve = notes => MYSTERY.MYSTERY_PLAYERS.map(p => p.id).filter(p => notes.every(n => MYSTERY.answerQuestion(n.qid, p) === n.yes));
+  const solve = notes => MYSTERY.STARS.normal.filter(p => notes.every(n => MYSTERY.answerQuestion(n.qid, p) === n.yes));
 
   cs[1].send({ type: 'setGame', game: 'mystery' });
   await sleep(150);
@@ -798,6 +799,80 @@ async function testCards(){
   await B2.wait(m => m.type === 'lobby' && m.game === 'cards' && m.options.hand === 5, 3000, from);
   ok(true, 'back to the room with the same settings');
   A.close(); B2.close();
+}
+async function testBots(){
+  console.log('\nLink-Up against the computer');
+  const D = require(path.join(ROOT, 'public/js/cards-data.js'));
+  const A = new Client('Solo'); await A.opened;
+  const lobby = (c, pred, from) => c.wait(m => m.type === 'lobby' && pred(m), 3000, from), bots = m => m.players.filter(p => p.bot);
+  A.send({ type: 'create', game: 'cards', name: 'Ana', bots: 2 });
+  const jA = await A.wait(m => m.type === 'joined');
+  let lb = await lobby(A, m => m.players.length === 3);
+  ok(bots(lb).length === 2 && bots(lb)[0].bot === 1 && lb.hostId === jA.you, 'a room can open with computer players');
+  for (let i = 0; i < 6; i++) A.send({ type: 'addBot' });
+  lb = await lobby(A, m => m.players.length === 8);
+  await sleep(100);
+  ok(!A.msgs.some(m => m.type === 'lobby' && m.players.length > 8), 'computers can fill the room, but not overfill it');
+  const B = new Client('Late'); await B.opened;
+  B.send({ type: 'join', code: lb.code, name: 'Ben' });
+  lb = await lobby(B, m => m.players.some(p => p.name === 'Ben'));
+  ok(lb.players.length === 8 && bots(lb).length === 6, 'a computer gives its seat to a person');
+  B.send({ type: 'addBot' }); B.send({ type: 'kick', id: bots(lb)[0].id });
+  await sleep(100);
+  let from = A.mark();
+  A.send({ type: 'kick', id: bots(lb)[0].id });
+  lb = await lobby(A, m => m.players.length === 7, from);
+  ok(bots(lb).length === 5, 'only the host adds and removes computers');
+  A.send({ type: 'setGame', game: 'quiz' });
+  lb = await lobby(A, m => m.game === 'quiz');
+  ok(lb.players.length === 2 && !bots(lb).length, 'computers only play Link-Up');
+  A.send({ type: 'setGame', game: 'cards' });
+  B.send({ type: 'leave' });
+  await lobby(A, m => m.players.length === 1, A.mark() - 1);
+  A.send({ type: 'addBot' }); A.send({ type: 'addBot' }); A.send({ type: 'setOptions', options: { hand: 5, level: 'hard' } });
+  await lobby(A, m => m.players.length === 3 && m.options.level === 'hard');
+  A.send({ type: 'start' });
+  let v = await A.wait(m => m.type === 'cardsState'), moved = false;
+  for (let i = 0; i < 2500 && v.phase !== 'over'; i++){
+    from = A.mark();
+    if (v.calls[jA.you] === 'open') A.send({ type: 'cardLast' });
+    if (v.turnId === jA.you){
+      const fit = v.hand.find(h => D.playable(h.id, v.hand.length, v.match, v.owed));
+      A.send(fit ? { type: 'cardPlay', uid: fit.uid, target: v.players.find(p => p.bot).id } : { type: v.drew ? 'cardPass' : 'cardDraw' });
+    } else moved = true;
+    await A.wait(m => m.type === 'cardsState', 4000, from);
+    await sleep(12);
+    v = A.msgs.filter(m => m.type === 'cardsState').pop();
+  }
+  ok(v.phase === 'over' && v.winnerId && moved && v.reason === 'empty', 'the computers play a whole match by the rules');
+  ok(v.players.every(p => p.wins === 0), 'no trophy when only one person played');
+  A.send({ type: 'rematch' });
+  lb = await lobby(A, m => m.players.length === 3, A.mark() - 1);
+  A.send({ type: 'start' });
+  await A.wait(m => m.type === 'cardsState' && m.event && m.event.kind === 'start', 3000, A.mark() - 1);
+  A.close();
+  await sleep(200);
+  const A2 = await resume(lb.code, jA.token), back = await A2.wait(m => m.type === 'cardsState');
+  ok(back.phase === 'turn' && back.hand.length > 0, 'the computers wait for a person who lost connection');
+  A2.send({ type: 'leave' });
+  await sleep(100);
+  const C = new Client('C'); await C.opened;
+  C.send({ type: 'join', code: lb.code, name: 'Cy' });
+  ok((await C.wait(m => m.type === 'error')).code === 'ROOM_NOT_FOUND', 'the room closes when the last person leaves');
+  A2.close(); B.close(); C.close();
+}
+async function testLevels(){
+  console.log('\nDifficulty');
+  const { A, B, jA } = await openRoom('quiz');
+  B.send({ type: 'setOptions', options: { level: 'hard' } });
+  A.send({ type: 'setOptions', options: { level: 'impossible' } });
+  A.send({ type: 'setOptions', options: { level: 'easy', rounds: 5 } });
+  const lb = await B.wait(m => m.type === 'lobby' && m.options.level === 'easy');
+  ok(!B.msgs.some(m => m.options && !['easy', 'normal'].includes(m.options.level)), 'only the host sets a known difficulty');
+  A.send({ type: 'start' });
+  const q = await A.wait(m => m.type === 'quizState' && m.round);
+  ok(QUESTIONS.find(x => x.q === q.round.q.qEn).level === 'easy', 'an easy match asks an easy question');
+  A.send({ type: 'leave' }); B.send({ type: 'leave' }); A.close(); B.close();
 }
 async function testImpostor(){
   console.log('\nFootball Impostor');
@@ -1023,7 +1098,7 @@ async function testPublicUrl(){
     await testStatic();
     await testMystery();
     await testQuiz();
-    await Promise.all([testTimeoutAndDisconnect(), testRejoin(), testGroupRoom(), testCards(), testImpostor(), testCareer(), testRemoving(), testNight(), testAnyone(), testDaily(), testPublicUrl()]);   // separate rooms
+    await Promise.all([testTimeoutAndDisconnect(), testRejoin(), testGroupRoom(), testCards(), testImpostor(), testCareer(), testRemoving(), testNight(), testAnyone(), testBots(), testLevels(), testDaily(), testPublicUrl()]);   // separate rooms
     console.log(`\nAll ${passed} online checks passed.`);
   } catch (e) {
     console.error('\n' + (e && e.stack || e));
