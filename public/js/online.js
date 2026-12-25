@@ -6,6 +6,7 @@ const { t, L, getLang } = I18N;
 const TB = window.TB;
 const M = window.TB_MYSTERY;
 const C = window.TB_CARDS;
+const FX = window.TB_CARDS_FX;
 const GAME_TITLES = { cards: 'home.cdTitle', mystery: 'home.msTitle', quiz: 'home.tbTitle', impostor: 'home.imTitle', career: 'home.cpTitle' };
 const GAME_LABELS = { mystery: 'on.gameMystery', quiz: 'on.gameQuiz', cards: 'on.gameCards', impostor: 'on.gameImpostor', career: 'on.gameCareer' };
 const { $, $$, esc, toast, Sound, Confetti, initials, crestHTML, kitOf } = TB;
@@ -210,6 +211,7 @@ function resetRoomState(){
   net.lobby = null; net.ms = defaultMs(); net.qz = defaultQz(); net.cd = defaultCd(); net.im = defaultIm(); net.cp = defaultCp(); net.errorKey = null;
   const root = $('og-root'); if (root) root.innerHTML = '';
   TB.setMyTurn(false);
+  FX.clear();
   const og = $('og-room-chip'); if (og) og.textContent = '';
   const ogc = $('og-game-chip'); if (ogc) ogc.textContent = '';
 }
@@ -1270,27 +1272,16 @@ function handleCardsState(m){
   const cd = net.cd, ev = m.event || {};
   notePresence(cd.players, m.players);
   net.hostId = m.hostId; net.game = 'cards'; net.code = m.code; net.inRoom = true; net.resumed = false;
-  const before = cd.calls || {};
+  const before = cd.calls || {}, wasTurn = cd.turnId;
   Object.assign(cd, m, { sent: false, offset: (m.now || Date.now()) - Date.now() });
   if (!cd.hand.some(c => c.uid === cd.sel) || (ev.kind && ev.kind !== 'last' && ev.kind !== 'caught')){ cd.sel = null; cd.target = null; }
   noteLastCards(before);
   if (ev.kind && ev.kind !== 'start') cd.last = ev;
   if (m.phase === 'turn') ensureTick(); else stopTick();
-  const mine = ev.by === net.you;
-  if (ev.kind === 'start')Sound.whistle('double');
-  else if (ev.kind === 'play'){
-    if (mine) Sound.lock(); else Sound.pop();
-    if (ev.took && ev.took.id === net.you) toast(t('cd.youTook', { n: ev.took.n }));
-    if (ev.target === net.you) toast(t('cd.youSwapped', { name: cdName(ev.by) }));
-  }
-  else if (ev.kind === 'wrong') Sound.ooh();
-  else if (ev.kind === 'caught'){ Sound.ooh(); if (ev.target === net.you) toast(t('cd.youCaught', { name: cdName(ev.by), n: ev.drawn })); }
-  else if (ev.kind === 'draw' && mine && ev.drawn){
-    Sound.key();
-    toast(t(ev.passed ? 'cd.youDrewPass' : 'cd.youDrew', { card: cName(cd.hand[cd.hand.length - 1].id) }));
-  }
-  else if (ev.kind) Sound.tick();
+  if (ev.kind === 'draw' && ev.by === net.you && ev.drawn) toast(t(ev.passed ? 'cd.youDrewPass' : 'cd.youDrew', { card: cName(cd.hand[cd.hand.length - 1].id) }));
+  const was = TB.screen() === 'screen-online-game' ? FX.before() : null;
   showGameScreen();
+  FX.after(was, ev, { you: net.you, turnId: cd.turnId, wasTurn, owed: cd.owed, kind: ev.card && C.CARDS[ev.card].kind, over: m.phase === 'over', name: cdName });
   if (m.phase === 'over' && cd.overKey !== m.winnerId){
     cd.overKey = m.winnerId;
     if (m.winnerId === net.you){ Sound.win(); Confetti.burst({ count: 110, x: 0.5, y: 0.34, power: 13, life: 2.5 }); } else Sound.ooh();
@@ -1352,7 +1343,7 @@ function cardsViewHTML(){
   if (cd.phase === 'over') return cardsOverHTML();
   const mine = cd.turnId === net.you, me = cd.players.find(p => p.id === net.you) || {};
   const ring = cd.dir === 1 ? cd.players : cd.players.slice().reverse();
-  const strip = ring.filter(p => !p.out).map(p => `<span class="qp-dot${p.id === cd.turnId ? ' done' : ''}${p.id === net.you ? ' you' : ''}${p.out || !p.connected ? ' gone' : ''}">${esc(p.name)} <b>${p.cards}</b></span>`).join(`<span class="cd-arrow" aria-hidden="true">›</span>`);
+  const strip = ring.filter(p => !p.out).map(p => `<span class="qp-dot${p.id === cd.turnId ? ' done' : ''}${p.id === net.you ? ' you' : ''}${p.out || !p.connected ? ' gone' : ''}" data-seat="${p.id}">${esc(p.name)} <b>${p.cards}</b></span>`).join(`<span class="cd-arrow" aria-hidden="true">›</span>`);
   const special = C.isSpecial(cd.top) && cd.match !== cd.top;
   const owed = mine ? cd.owed : 0, size = cd.hand.length;
   const lastSpecial = size === 1 && C.isSpecial(cd.hand[0].id);          // can't win with it: draw instead

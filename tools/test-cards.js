@@ -156,5 +156,22 @@ for (let k = 0; k < 300; k++){
   g.turnId = 'a'; g.drew = false; G.draw(g, 'a');
   ok(G.timeUp(g).missed === 0 && miss('a') === 1, 'any move starts the count again');
 }
+/* ---- the big moments: every penalty, skip and swap says who it hits ---- */
+{
+  const vm = require('vm'), fs = require('fs'), path = require('path');
+  const window = { TB_I18N: { t: (k, v) => k + ' ' + Object.values(v || {}).join(' ') }, TB: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/cards-fx.js'), 'utf8'), { window });
+  const say = (ev, more) => window.TB_CARDS_FX.momentFor(ev, Object.assign({ you: 'a', turnId: 'b', owed: 0, name: id => id.toUpperCase() }, more));
+  const pen = say({ kind: 'play', by: 'a' }, { kind: 'pen', owed: 4 });
+  ok(pen.big === '+4' && pen.hit === 'b' && /fx\.owed B/.test(pen.small), 'a penalty that can still be answered');
+  ok(/fx\.owedYou 4/.test(say({ kind: 'play', by: 'b' }, { kind: 'pen', owed: 4, turnId: 'a' }).small), 'a penalty on me tells me what to do');
+  const took = say({ kind: 'play', by: 'b', took: { id: 'a', n: 2 } }, { kind: 'pen' });
+  ok(took.big === '+2' && took.hit === 'a' && /takeYou 2/.test(took.small), 'a penalty I have to take');
+  ok(say({ kind: 'play', by: 'a', skipped: 'b' }, { kind: 'red' }).hit === 'b', 'a skip names the player');
+  ok(/fx\.reverse/.test(say({ kind: 'play', by: 'a' }, { kind: 'sub' }).small), 'a change of direction');
+  ok(say({ kind: 'play', by: 'b', target: 'a' }, { kind: 'swap' }).small === 'B ⇄ A', 'a swap names both players');
+  ok(say({ kind: 'caught', by: 'b', target: 'a', drawn: 2 }).hit === 'a', 'being caught');
+  ok(['player', 'wild'].every(kind => say({ kind: 'play', by: 'a' }, { kind }) === null) && say({ kind: 'draw', by: 'a', drawn: 1 }) === null, 'ordinary moves stay quiet');
+}
 console.log(`Link-Up cards: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

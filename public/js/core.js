@@ -190,6 +190,17 @@ const Sound = (() => {
     setEnabled(v){ enabled = !!v; },
     unlock(){ ac(); },
     pop(){ const c = ac(); if (c) tone(c, { f: 520, f2: 840, d: 0.08, v: 0.12, type: 'triangle' }); },
+    /* Link-Up: a card landing, cards leaving the deck, a penalty. t is how long to wait, in seconds. */
+    card(t){ const c = ac(); if (!c) return;
+      noise(c, { t, d: 0.07, v: 0.24, type: 'highpass', f: 1700, q: 0.6, attack: 0.003 });
+      tone(c, { t, f: 210, f2: 90, d: 0.13, v: 0.22, type: 'triangle' });
+    },
+    swoosh(t){ const c = ac(); if (c) noise(c, { t, d: 0.2, v: 0.13, type: 'bandpass', f: 700, f2: 2600, q: 0.9, attack: 0.07 }); },
+    hit(t, mine){ const c = ac(); if (!c) return;
+      tone(c, { t, f: mine ? 150 : 190, f2: 45, d: mine ? 0.5 : 0.32, v: 0.34, type: 'sine' });
+      noise(c, { t, d: 0.18, v: 0.2, type: 'lowpass', f: 1500, f2: 240, q: 0.7, attack: 0.004 });
+      if (mine) tone(c, { t: t + 0.1, f: 392, f2: 165, d: 0.42, v: 0.09, type: 'sawtooth' });
+    },
     key(){ const c = ac(); if (c) tone(c, { f: 620, f2: 760, d: 0.05, v: 0.07, type: 'triangle' }); },
     tick(){ const c = ac(); if (!c) return; tone(c, { f: 1250, d: 0.055, v: 0.075, type: 'square' }); },
     lock(){ const c = ac(); if (!c) return;

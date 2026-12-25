@@ -610,3 +610,28 @@ html[lang="ar"] #screen-mind .topbar h2{font-size:1.35rem;white-space:nowrap}
   .cd-hand .fc-ico{font-size:1.35rem}
   .cd-actions .btn{min-height:48px}
 }
+
+/* ---------- Link-Up: cards on the move and big moments ---------- */
+#fx-layer{position:fixed;inset:0;z-index:60;pointer-events:none;overflow:hidden}
+.cd-top{position:relative}
+.fx-under{position:absolute}
+.fx-back{
+  position:absolute;width:44px;height:60px;border-radius:8px;border:2px solid var(--lime);
+  background:repeating-linear-gradient(45deg,#0e3a29 0 5px,#0a2a1e 5px 10px);box-shadow:0 8px 16px rgba(0,0,0,.4);
+}
+.fx-moment{
+  --fx:var(--gold);
+  position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px;text-align:center;
+  border-radius:22px;border:2px solid var(--fx);background:radial-gradient(closest-side,color-mix(in srgb,var(--fx) 30%,rgba(5,19,13,.93)),rgba(5,19,13,.93));
+  animation:fxMoment 1.45s ease var(--wait,0ms) both;
+}
+.fx-hit{--fx:#ff9d3d}.fx-skip{--fx:#ff5f5f}.fx-turn{--fx:#38d39f}.fx-swap{--fx:#ff7ad9}
+.fx-hit.me{--fx:#ff4d4d}
+.fx-moment b{font-family:var(--font-d);font-weight:900;font-style:italic;font-size:clamp(3rem,17vw,5.4rem);line-height:1;color:var(--fx);animation:fxBig .42s cubic-bezier(.2,1.7,.4,1) var(--wait,0ms) both}
+.fx-moment span{font-weight:800;font-size:1.15rem;line-height:1.35;overflow-wrap:anywhere}
+.fx-last b,.fx-moment.fx-skip b{font-size:clamp(2.4rem,12vw,4rem)}
+.fx-turn b,.fx-swap b,.fx-moment.fx-skip b{font-style:normal}
+html[lang="ar"] .fx-moment b{font-style:normal;line-height:1.25}
+@keyframes fxMoment{0%{opacity:0}9%,78%{opacity:1}100%{opacity:0}}
+@keyframes fxBig{from{transform:scale(2.3) rotate(-8deg)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.fx-moment b{animation:none}}
