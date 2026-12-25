@@ -111,6 +111,9 @@ async function testStatic(){
   ok((await httpGet('/', { 'If-None-Match': home.headers.etag })).status === 304, 'an unchanged page is not sent twice');
   const sw = await httpGet('/sw.js');
   ok(sw.status === 200 && sw.body.includes(link) && !/__\w+__/.test(sw.body), 'the offline copy lists the current files');
+  const saved = JSON.parse(/const SHELL = (\[.*?\]);/.exec(sw.body)[1]);
+  ok(new Set(saved).size === saved.length, 'the offline copy names each file once, or browsers refuse to save it');
+  ok(!saved.some(s => /footballers\.js|mind-data\.js/.test(s)), 'the big lists are not downloaded on the first visit');
   const miss = await httpGet('/nope.html');
   ok(miss.status === 404, 'unknown file → 404');
   const trav = await httpGet('/..%2fserver.js');

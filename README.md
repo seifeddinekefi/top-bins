@@ -158,6 +158,14 @@ Clubs are in `lib/career-data.js` (checked against Wikipedia in December 2026; l
 
 Everyone gets the same two footballers, new at midnight UTC. `lib/daily.js` picks them: Daily Star only repeats after all 64, Daily Career after at least 35 days, and they never share a footballer within a week. `/daily.json` sends today's games; the phone keeps them, with the player's progress and streak.
 
+## Mind Reader (one phone)
+
+Think of any footballer; the Professor asks yes or no questions and names him. He gets three guesses and at most 30 questions. It runs on the phone alone and works offline once it has been played online.
+
+- **The brain** (`public/js/mind-engine.js`): every one of the 17,000 footballers has a weight, starting from how well known he is (Arabic speakers get a little more weight for Arab countries). Each answer changes the weights, and the next question is the one expected to narrow them down most, preferring things people know. A wrong answer makes the right footballer less likely but never removes him. Limits and confidence levels are in `RULES`.
+- **What he knows** (`public/js/mind-data.js`, one row per footballer in the order of `footballers.js`): clubs, leagues, trophies, World Cup and Euro squads, position, height, matches and goals for the country, famous teammates and more. Made by a script from Wikipedia in December 2026 and not updated automatically. `tools/test-mind.js` fails if the two files stop matching.
+- **The Professor** and the screens are in `public/js/mind.js`. The score between him and you stays on the phone.
+
 ## Difficulty
 
 The host picks easy, normal or hard in the room (the quiz on one phone has it too).
@@ -228,6 +236,9 @@ rakcha-kouraa/
 │     ├─ questions-more.js   227 more questions in both languages, made from tables, and the difficulty of all
 │     ├─ mystery-data.js     The 64 checked footballers, questions (42), answerQuestion() engine
 │     ├─ footballers.js      The long list of footballers, downloaded when needed
+│     ├─ mind-data.js        What Mind Reader knows about each of them, downloaded when needed
+│     ├─ mind-engine.js      Mind Reader's questions and guesses (shared with the tests)
+│     ├─ mind.js             Mind Reader screens and the Professor
 │     ├─ player-search.js    Finds a footballer by name
 │     ├─ i18n.js             EN/AR dictionary + helpers (t, L, pickLine, setLang, applyStaticI18n…)
 │     ├─ core.js             Shared helpers: sound, confetti, kits/crests, goal line, hall of fame

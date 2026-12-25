@@ -2,9 +2,9 @@
    one-phone games work with no signal at all. The server fills in the two values below. */
 const CACHE = 'rakcha-__VERSION__';
 const SHELL = __SHELL__;
-/* The long list of footballers is big: it is saved the first time a game needs it, and stays saved
-   when the rest of the site is updated. */
-const LIST = 'footballers-list';
+/* The long list of footballers and what Mind Reader knows about them are big: each is saved the first
+   time a game needs it, and stays saved when the rest of the site is updated. */
+const LIST = 'footballers-list', BIG = /\/(?:footballers|mind-data)\.js$/;
 const PAGE_WAIT_MS = 4000;
 
 self.addEventListener('install', e => {
@@ -32,10 +32,17 @@ async function file(req){
   if (saved) return saved;
   const res = await fetch(req);
   if (res.ok){
-    const copy = res.clone(), list = /\/footballers\.js$/.test(new URL(req.url).pathname);
-    (list ? caches.delete(LIST) : Promise.resolve()).then(() => caches.open(list ? LIST : CACHE)).then(c => c.put(req, copy)).catch(() => {});
+    const copy = res.clone(), name = new URL(req.url).pathname;
+    if (BIG.test(name)) saveBig(name, req, copy).catch(() => {});
+    else caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
   }
   return res;
+}
+/* Keeps only the newest version of a big file. */
+async function saveBig(name, req, copy){
+  const c = await caches.open(LIST);
+  for (const old of await c.keys()) if (new URL(old.url).pathname === name) await c.delete(old);
+  await c.put(req, copy);
 }
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);

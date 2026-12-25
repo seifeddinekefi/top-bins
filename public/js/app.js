@@ -57,6 +57,7 @@ function rerenderDynamic(){
   if (window.TB_MYSTERY_LOCAL) TB_MYSTERY_LOCAL.rerender();
   if (window.TB_ONLINE && TB_ONLINE.rerender) TB_ONLINE.rerender();
   if (window.TB_DAILY) TB_DAILY.rerender();
+  if (window.TB_MIND_SCREEN) TB_MIND_SCREEN.rerender();
   TB.renderHallOfFame();
   updateSoundUI();
   $('btn-install').hidden = false;
