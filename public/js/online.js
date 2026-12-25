@@ -507,6 +507,7 @@ function renderGame(){
   renderPeople();
   const box = typing && $(typing);
   if (box){ box.focus({ preventScroll: true }); box.setSelectionRange(box.value.length, box.value.length); }
+  if (net.game === 'cards') huntTick();
   const nextRoster = root.querySelector('.ms-roster');
   if (nextRoster && rosterScroll) nextRoster.scrollTop = rosterScroll;
   if (net.game === 'quiz'){
@@ -986,7 +987,10 @@ function huntTick(){
   const ms = ({ cards: net.cd, impostor: net.im, career: net.cp })[net.game] || net.ms, el = document.getElementById('om-clock');
   if (!el || !ms.endsAt) return;
   const left = Math.max(0, Math.ceil((ms.endsAt - (Date.now() + ms.offset)) / 1000));
-  if (el.textContent !== left + 's') el.textContent = left + 's';
+  if (el.textContent === left + 's') return;
+  el.textContent = left + 's';
+  const table = net.game === 'cards' && document.querySelector('.cd-table');
+  if (table){ table.style.setProperty('--left', Math.min(1, left / C.RULES.turnSeconds)); table.classList.toggle('late', left <= 10); }
 }
 function tick(){
   if (net.game !== 'quiz'){ huntTick(); return; }
@@ -1277,6 +1281,8 @@ function handleCardsState(m){
   if (!cd.hand.some(c => c.uid === cd.sel) || (ev.kind && ev.kind !== 'last' && ev.kind !== 'caught')){ cd.sel = null; cd.target = null; }
   noteLastCards(before);
   if (ev.kind && ev.kind !== 'start') cd.last = ev;
+  if (ev.kind === 'start') cd.prev = null;
+  else if (ev.kind && ev.kind !== 'last' && ev.kind !== 'caught' && !(ev.kind === 'draw' && !ev.passed)) cd.prev = { by: ev.by, did: ev.kind === 'play' ? 'played' : ev.drawn ? 'drew' : 'passed' };
   if (m.phase === 'turn') ensureTick(); else stopTick();
   if (ev.kind === 'draw' && ev.by === net.you && ev.drawn) toast(t(ev.passed ? 'cd.youDrewPass' : 'cd.youDrew', { card: cName(cd.hand[cd.hand.length - 1].id) }));
   const was = TB.screen() === 'screen-online-game' ? FX.before() : null;
@@ -1337,13 +1343,26 @@ function lastMoveText(){
   if (e.missed > 1) return t('cd.missed', { name, n: e.missed, max: C.RULES.missedTurns });
   return t(e.timeUp ? 'cd.timeUp' : 'cd.passed', { name });
 }
+/* Everyone sits around the table in playing order, with this phone's player at the bottom. */
+const WAY_SVG = '<svg viewBox="0 0 100 100" preserveAspectRatio="none"><rect x="1" y="1" width="98" height="98" rx="49" ry="49" pathLength="100"/></svg>';
+const DID = { played: 'tb.played', drew: 'tb.drew', passed: 'tb.passed' };
+function seatsHTML(){
+  const cd = net.cd, next = FX.nextOf(cd.players, cd.turnId, cd.dir), was = cd.prev && cd.prev.by;
+  return FX.around(cd.players, net.you).map(({ p, x, y }) => {
+    const role = p.id === cd.turnId ? 'now' : p.id === next ? 'next' : p.id === was ? 'was' : '';
+    const tag = role === 'now' ? t('tb.now') : role === 'next' ? t('tb.next') : role ? t(DID[cd.prev.did]) : '';
+    return `<div class="tb-seat ${role}${p.id === net.you ? ' you' : ''}${p.connected ? '' : ' gone'}" data-seat="${p.id}" style="--x:${x};--y:${y}">
+      <span class="tb-face">${crestHTML(p)}<b class="tb-count${p.cards === 1 ? ' one' : ''}" aria-label="${esc(t('tb.cards', { n: p.cards }))}">${p.cards}</b></span>
+      <span class="tb-name" dir="auto">${esc(p.id === net.you ? t('g.you') : p.bot ? '🤖 ' + p.bot : p.name)}</span>
+      ${tag ? `<span class="tb-tag">${esc(tag)}</span>` : ''}
+    </div>`;
+  }).join('');
+}
 function cardsViewHTML(){
   const cd = net.cd;
   if (!cd.phase) return '';
   if (cd.phase === 'over') return cardsOverHTML();
   const mine = cd.turnId === net.you, me = cd.players.find(p => p.id === net.you) || {};
-  const ring = cd.dir === 1 ? cd.players : cd.players.slice().reverse();
-  const strip = ring.filter(p => !p.out).map(p => `<span class="qp-dot${p.id === cd.turnId ? ' done' : ''}${p.id === net.you ? ' you' : ''}${p.out || !p.connected ? ' gone' : ''}" data-seat="${p.id}">${esc(p.name)} <b>${p.cards}</b></span>`).join(`<span class="cd-arrow" aria-hidden="true">›</span>`);
   const special = C.isSpecial(cd.top) && cd.match !== cd.top;
   const owed = mine ? cd.owed : 0, size = cd.hand.length;
   const lastSpecial = size === 1 && C.isSpecial(cd.hand[0].id);          // can't win with it: draw instead
@@ -1358,16 +1377,20 @@ function cardsViewHTML(){
       ${cd.drew ? `<button class="btn btn-ghost" data-act="cpass">${esc(t('cd.pass'))}</button>` : `<button class="btn btn-ghost" data-act="cdraw">${esc(owed ? t('cd.take', { n: owed }) : t('cd.draw'))}</button>`}
       <button class="btn btn-gold" data-act="cplay" ${sel && (!swapping || cd.target) ? '' : 'disabled'}>${esc(!sel ? t('cd.pick') : swapping && !cd.target ? t('cd.pickPlayer') : t('cd.play', { card: cName(sel.id) }))}</button>
     </div>`;
-  return `<div class="quiz-progress cd-strip">${strip}</div>
-    <div class="turn-banner${mine ? '' : ' opp'}"><span class="turn-dot" aria-hidden="true"></span><span>${esc(mine ? t('om.yourTurn') : t('om.theirTurn', { name: cdName(cd.turnId) }))}</span> <b id="om-clock"></b></div>
-    <div class="panel cd-table">
-      <p class="kicker">${esc(t('cd.connectTo'))}</p>
-      <div class="cd-top">${cardHTML(cd.match, { cls: ' big' })}${special ? cardHTML(cd.top) : ''}
-        <button type="button" class="fcard fc-deck${stuck ? ' must' : ''}" data-act="cdraw" ${mine && !cd.drew ? '' : 'disabled'}>
-          <span class="fc-kind">${esc(t('cd.deck'))}</span><span class="fc-ico fc-init" aria-hidden="true">${cd.deck}</span><span class="fc-name">${esc(t('cd.draw'))}</span>
-        </button></div>
-      <p class="cd-last" role="status">${esc(lastMoveText())}</p>
+  return `<div class="turn-banner${mine ? '' : ' opp'}"><span class="turn-dot" aria-hidden="true"></span><span>${esc(mine ? t('om.yourTurn') : t('om.theirTurn', { name: cdName(cd.turnId) }))}</span> <b id="om-clock"></b></div>
+    <div class="cd-table">
+      <div class="tb-felt" aria-hidden="true"></div>
+      <div class="tb-way${cd.dir === 1 ? '' : ' back'}" aria-hidden="true">${WAY_SVG}</div>
+      ${seatsHTML()}
+      <div class="tb-mid">
+        <p class="kicker">${esc(t('cd.connectTo'))}</p>
+        <div class="cd-top${special ? ' three' : ''}">${cardHTML(cd.match, { cls: ' big' })}${special ? cardHTML(cd.top) : ''}
+          <button type="button" class="fcard fc-deck${stuck ? ' must' : ''}" data-act="cdraw" ${mine && !cd.drew ? '' : 'disabled'}>
+            <span class="fc-kind">${esc(t('cd.deck'))}</span><span class="fc-ico fc-init" aria-hidden="true">${cd.deck}</span><span class="fc-name">${esc(t('cd.draw'))}</span>
+          </button></div>
+      </div>
     </div>
+    <p class="cd-last" role="status">${esc(lastMoveText())}</p>
     ${mine && me.missed === C.RULES.missedTurns - 1 ? `<p class="away-note" role="alert">${esc(t('cd.lastChance'))}</p>` : ''}
     ${owed ? `<p class="away-note" role="alert">${esc(t('cd.owed', { n: owed }))}</p>` : ''}
     ${lastCardHTML()}

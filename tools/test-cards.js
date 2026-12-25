@@ -171,6 +171,19 @@ for (let k = 0; k < 300; k++){
   ok(/fx\.reverse/.test(say({ kind: 'play', by: 'a' }, { kind: 'sub' }).small), 'a change of direction');
   ok(say({ kind: 'play', by: 'b', target: 'a' }, { kind: 'swap' }).small === 'B ⇄ A', 'a swap names both players');
   ok(say({ kind: 'caught', by: 'b', target: 'a', drawn: 2 }).hit === 'a', 'being caught');
+  /* ---- the round table: me at the bottom, everyone else clockwise in playing order ---- */
+  const { around, nextOf } = window.TB_CARDS_FX;
+  const people = 'abcdefgh'.split('').map(id => ({ id, connected: true }));
+  for (let n = 2; n <= 8; n++){
+    const seats = around(people.slice(0, n), 'b');
+    ok(seats.length === n && seats[0].p.id === 'b' && Number(seats[0].x) === 0 && Number(seats[0].y) === 1, `${n} players: I sit at the bottom`);
+    ok(new Set(seats.map(s => s.x + s.y)).size === n, `${n} players: every seat is different`);
+    ok(seats[1].p.id === people[2 % n].id && Number(seats[1].x) <= 0, `${n} players: the next one sits to the left`);
+  }
+  const four = people.slice(0, 4);
+  ok(nextOf(four, 'd', 1) === 'a' && nextOf(four, 'a', -1) === 'd', 'next player in both directions');
+  ok(nextOf([four[0], { id: 'b', out: true, connected: true }, { id: 'c', connected: false }, four[3]], 'a', 1) === 'd', 'players who left or lost connection are passed over');
+  ok(around([four[0], { id: 'b', out: true }, four[2]], 'b').length === 2, 'someone who was removed still sees the table');
   ok(['player', 'wild'].every(kind => say({ kind: 'play', by: 'a' }, { kind }) === null) && say({ kind: 'draw', by: 'a', drawn: 1 }) === null, 'ordinary moves stay quiet');
 }
 console.log(`Link-Up cards: ${pass} passed, ${fail} failed`);

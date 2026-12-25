@@ -9,8 +9,27 @@ const SLIDE_MS = 340, DEAL_GAP_MS = 55, LAND_MS = 240, MOMENT_MS = 1450;
 const EASE = 'cubic-bezier(.2,.75,.3,1)';
 const calm = () => (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || !Element.prototype.animate;
 const all = sel => Array.from($('og-root').querySelectorAll(sel));
-const seat = id => all('.cd-strip [data-seat]').find(el => el.dataset.seat === String(id));
+const seat = id => all('.tb-seat').find(el => el.dataset.seat === String(id));
+const face = id => { const el = seat(id); return el && el.querySelector('.tb-face'); };
 const rectOf = el => (el ? el.getBoundingClientRect() : null);
+
+/* Seats around the table, clockwise in playing order from the bottom. x and y go from -1 to 1;
+   the corners are pushed outwards so that the seats keep clear of the cards in the middle. */
+function around(players, you){
+  const ring = players.filter(p => !p.out), first = Math.max(0, ring.findIndex(p => p.id === you)), n = ring.length;
+  const out = v => (Math.abs(v) < 1e-9 ? 0 : Math.sign(v) * Math.pow(Math.abs(v), 0.45)).toFixed(3);
+  return ring.map((_, i) => {
+    const turn = i / n * 2 * Math.PI;
+    return { p: ring[(first + i) % n], x: out(-Math.sin(turn)), y: out(Math.cos(turn)) };
+  });
+}
+/* Who plays after `id`, unless a card changes it. */
+function nextOf(players, id, dir){
+  const at = players.findIndex(p => p.id === id), n = players.length, ring = [];
+  for (let k = 1; k < n; k++){ const p = players[(((at + k * dir) % n) + n) % n]; if (!p.out) ring.push(p); }
+  const p = ring.find(q => q.connected) || ring[0];
+  return at >= 0 && p ? p.id : null;
+}
 
 /* Where everything was before the new state is drawn. */
 function before(){
@@ -33,7 +52,7 @@ function slideFrom(el, from, delay, turn){
 }
 /* Face-down cards going from the deck to another player's name. */
 function sendCards(id, n){
-  const from = rectOf($('og-root').querySelector('.fc-deck')), to = rectOf(seat(id));
+  const from = rectOf($('og-root').querySelector('.fc-deck')), to = rectOf(face(id));
   if (!from || !to) return;
   for (let i = 0; i < Math.min(n, 6); i++){
     const el = document.createElement('i');
@@ -51,7 +70,7 @@ let shown = null, timer = null;
 function clear(){ clearTimeout(timer); if (shown) shown.remove(); shown = null; }
 function moment(m, me, wait){
   clear();
-  const table = rectOf($('og-root').querySelector('.cd-table'));
+  const table = rectOf($('og-root').querySelector('.tb-mid'));
   if (!table) return;
   shown = document.createElement('div');
   shown.className = `fx-moment fx-${m.tone}${me ? ' me' : ''}`;
@@ -99,12 +118,14 @@ function after(was, ev, s){
   if (!ev.kind || document.hidden) return;
   if (m) moment(m, m.hit === s.you, ev.kind === 'play' && !calm() ? LAND_MS : 0);       // let the card land first
   if (calm()) return;
+  const struck = m && m.hit != null && face(m.hit);
+  if (struck) struck.animate([0, -14, 12, -8, 5, 0].map(r => ({ transform: `rotate(${r}deg)` })), { duration: 450, delay: ev.kind === 'play' ? LAND_MS : 0 });
   const root = $('og-root'), deck = rectOf(root.querySelector('.fc-deck')), top = all('.cd-top > .fcard:not(.fc-deck)');
   if (!deck) return;
   if (ev.kind === 'start') all('.cd-hand .fcard').forEach((el, i) => slideFrom(el, deck, i * DEAL_GAP_MS, -12));
   if (!was) return;
   if (ev.kind === 'play'){
-    const card = top[top.length - 1], from = (ev.by === s.you && was.played) || rectOf(seat(ev.by));
+    const card = top[top.length - 1], from = (ev.by === s.you && was.played) || rectOf(face(ev.by));
     if (top.length === 1){                       // keep the old card on the table until the new one lands on it
       const old = document.createElement('div');
       old.className = 'fx-under'; old.innerHTML = was.under;
@@ -116,7 +137,7 @@ function after(was, ev, s){
   }
   /* New cards in my hand come from the deck, or from the player I swapped with. */
   const swapped = ev.target && ev.kind === 'play' && (ev.by === s.you || ev.target === s.you);
-  const source = swapped ? rectOf(seat(ev.by === s.you ? ev.target : ev.by)) : deck, wait = ev.kind === 'play' ? LAND_MS : 0;
+  const source = swapped ? rectOf(face(ev.by === s.you ? ev.target : ev.by)) : deck, wait = ev.kind === 'play' ? LAND_MS : 0;
   all('.cd-hand .fcard').filter(el => swapped || !was.hand.has(el.dataset.uid)).forEach((el, i) => slideFrom(el, source, wait + i * DEAL_GAP_MS, -10));
   const got = ev.took ? [ev.took.id, ev.took.n] : ev.kind === 'caught' ? [ev.target, ev.drawn] : ev.drawn ? [ev.by, ev.drawn] : null;
   if (got && got[0] !== s.you) sendCards(got[0], got[1]);
@@ -125,5 +146,5 @@ function after(was, ev, s){
     if (bar) bar.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.045)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 480, easing: 'ease-out' });
   }
 }
-window.TB_CARDS_FX = { before, after, clear, momentFor };
+window.TB_CARDS_FX = { around, nextOf, before, after, clear, momentFor };
 })();
