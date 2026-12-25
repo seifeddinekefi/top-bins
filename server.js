@@ -198,8 +198,10 @@ function lobbyPayload(room){
   };
 }
 /* Only the host shows the QR picture, so only the host downloads it, and only once. */
-function broadcastLobby(room){
+/* starting: the match begins straight away, so phones update without showing the room page. */
+function broadcastLobby(room, starting){
   const lobby = lobbyPayload(room);
+  if (starting) lobby.starting = true;
   room.players.forEach(p => {
     if (!p.connected || !p.ws) return;
     const withQr = p.id === room.hostId && room.qr && p.ws.qrFor !== room;
@@ -211,7 +213,7 @@ function broadcastLobby(room){
 function ensureQr(room){
   if (room.qr || room.qrPromise) return;
   room.qrPromise = QRCode.toDataURL(room.joinUrl, { width: 360, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#05130d', light: '#ffffff' } })
-    .then(url => { room.qr = url; if (rooms.get(room.code) === room) broadcastLobby(room); })
+    .then(url => { room.qr = url; if (rooms.get(room.code) === room && room.state === 'lobby') broadcastLobby(room); })
     .catch(e => { console.warn('QR generation failed:', e.message); });
 }
 
@@ -273,8 +275,10 @@ function handleCreate(ws, msg){
   rooms.set(room.code, room);
   bindWs(ws, room, player);
   send(ws, { type: 'joined', you: player.id, code: room.code, game, hostId: room.hostId, token: player.token });
-  broadcastLobby(room);
+  const quick = msg.quick === true && canStart(room);     // "Play vs computer": no room page first
+  broadcastLobby(room, quick);
   ensureQr(room);
+  if (quick) handleStart(ws);
   log(`room ${room.code} created (${game}) by ${name}`);
 }
 
@@ -396,11 +400,12 @@ function handleAddBot(ws){
   broadcastLobby(room);
 }
 
+function canStart(room){ return connectedPlayers(room).length >= minPlayersOf(room.game); }
 function handleStart(ws){
   const room = requireRoom(ws); const player = requirePlayer(room, ws);
   if (!room || !player || room.hostId !== player.id || room.state !== 'lobby') return;
   const players = connectedPlayers(room);
-  if (players.length < minPlayersOf(room.game)) return;
+  if (!canStart(room)) return;
   if (room.game === 'impostor') startImpostor(room);
   else if (room.game === 'career') startCareer(room);
   else if (room.game === 'cards') startCards(room);
@@ -429,7 +434,8 @@ function handleStart(ws){
   }
 }
 
-function handleRematch(ws){
+/* After a match: again = play the same game at once, otherwise everyone goes back to the room page. */
+function handleRematch(ws, again){
   const room = requireRoom(ws); const player = requirePlayer(room, ws);
   if (!room || !player || room.hostId !== player.id || room.state !== 'over') return;
   clearTimer(room);
@@ -438,7 +444,9 @@ function handleRematch(ws){
   if (!humans(room.players).length){ deleteRoom(room); return; }
   if (!room.players.some(p => p.id === room.hostId)) room.hostId = humans(room.players)[0].id;
   room.state = 'lobby'; room.quiz = null; room.mystery = null; room.cards = null; room.imp = null; room.career = null;
-  broadcastLobby(room);
+  const go = again && canStart(room);
+  broadcastLobby(room, go);
+  if (go) handleStart(ws);
 }
 
 /* Take a player out of the room: why is 'host' (removed by the host) or 'idle' (kept missing turns).
@@ -1201,7 +1209,7 @@ wss.on('connection', (ws, req) => {
         case 'start': handleStart(ws); break;
         case 'addBot': handleAddBot(ws); break;
         case 'kick': handleKick(ws, msg); break;
-        case 'rematch': handleRematch(ws); break;
+        case 'rematch': handleRematch(ws, msg.again === true); break;
         case 'mysteryPick': handleMysteryPick(ws, msg); break;
         case 'mysteryAsk': handleMysteryAsk(ws, msg); break;
         case 'mysteryEndTurn': handleMysteryEndTurn(ws); break;

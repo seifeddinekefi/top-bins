@@ -8,11 +8,8 @@ const M = window.TB_MYSTERY;
 const C = window.TB_CARDS;
 const FX = window.TB_CARDS_FX;
 const GAME_TITLES = { cards: 'home.cdTitle', mystery: 'home.msTitle', quiz: 'home.tbTitle', impostor: 'home.imTitle', career: 'home.cpTitle' };
-const GAME_LABELS = { mystery: 'on.gameMystery', quiz: 'on.gameQuiz', cards: 'on.gameCards', impostor: 'on.gameImpostor', career: 'on.gameCareer' };
 const { $, $$, esc, toast, Sound, Confetti, initials, crestHTML, kitOf } = TB;
-const { MYSTERY_QUESTIONS, MYSTERY_CATS, POSITIONS, NATIONS } = M;
-
-const CAT_LIST = ['all', 'pos', 'nat', 'honors', 'league', 'club', 'era'];
+const { MYSTERY_QUESTIONS, POSITIONS, NATIONS } = M;
 
 function isAr(){ return getLang() === 'ar'; }
 function lang(){ return getLang() === 'ar' ? 'ar' : 'en'; }
@@ -27,7 +24,7 @@ function goalCount(n){ return isAr() ? n + ' هدف' : (n === 1 ? '1 goal' : n +
 function defaultMs(){
   return {
     players: [], phase: null, turnId: null, picked: [], order: [], pending: null,
-    sel: null, pos: 'all', query: '', pickSent: false, askSent: false, turnCat: 'all',
+    sel: null, pos: 'all', query: '', pickSent: false, askSent: false, turnCat: '', qQuery: '',
     guessOpen: false, guessSel: null, guessQuery: '', guessSent: false,
     over: null, overKey: '',
     mode: 'duel', out: [], misses: [], endsAt: null, offset: 0
@@ -204,6 +201,7 @@ function onWake(){
 function resetRoomState(){
   stopTick();
   stopReconnect();
+  net.errorAt = null; $('lobby-set').open = false;
   net.dial = (net.dial || 0) + 1;          // stop any attempt still waiting to connect
   { const note = $('on-waking'); if (note) note.hidden = true; }
   net.resumed = false; net.resumedGuess = null; net.qr = null; net.peopleOpen = false; net.kickId = null;
@@ -230,7 +228,13 @@ function open(opts){
   const sel = $('on-game'); if (sel) sel.value = (opts && GAME_TITLES[opts.game]) ? opts.game : 'cards';
   const code = $('on-code'); if (code) code.value = '';
   net.bots = (opts && opts.bots) || 0;
-  if (net.bots && nameIn && nameIn.value) doCreate();
+  if (!net.bots) return;
+  /* Against the computer: straight to the table, no name or room page. */
+  $('online-setup').hidden = true; $('online-quick').hidden = false;
+  createRoom(TB.savedPlayerName() || t('on.guest'), 'cards').catch(e => {
+    if (e.message === 'cancelled') return;
+    showSetupPane(); dialFailed(e);
+  });
 }
 function joinFromHome(name, code){
   if (net.inRoom) leaveRoom(true);
@@ -245,35 +249,48 @@ function joinFromHome(name, code){
 function showSetupPane(){
   $('online-setup').hidden = false;
   $('online-lobby').hidden = true;
+  $('online-quick').hidden = true;
   hideError();
   const btn = $('btn-join-room'); if (btn) btn.textContent = t('on.joinBtn');
   const cbtn = $('btn-create-room'); if (cbtn) cbtn.textContent = t('on.createBtn');
 }
-function showError(msg){
-  const el = $('on-error'); if (!el) return;
+/* Errors appear right under the box or button they are about, or at the top when it is neither. */
+function showError(msg, at){
+  const el = $('on-error'), id = at || net.errorAt, near = id && $(id);
+  if (near) (near.closest('.field, .join-inline') || near).after(el);
+  else $('online-setup').prepend(el);
   el.textContent = msg; el.hidden = false;
+  if (near && near.tagName === 'INPUT'){ near.setAttribute('aria-invalid', 'true'); near.focus({ preventScroll: true }); }
+  el.scrollIntoView({ block: 'center' });
 }
 function hideError(){
-  const el = $('on-error'); if (el){ el.hidden = true; el.textContent = ''; }
+  const el = $('on-error'); el.hidden = true; el.textContent = '';
+  ['on-name', 'on-code'].forEach(id => $(id).removeAttribute('aria-invalid'));
+}
+
+function createRoom(name, game){
+  return dial().then(() => {
+    if (!sendMsg({ type: 'create', game, name, bots: net.bots || 0, quick: !!net.bots, seen: TB.seen.all(), ...TB.night.hello() })) throw new Error('send');
+  });
 }
 
 function doCreate(){
   const name = ($('on-name').value || '').trim().slice(0, 14);
   const game = $('on-game').value;
   hideError();
-  if (!name){ showError(t('on.badName')); $('on-name').focus(); return; }
+  if (!name){ showError(t('on.badName'), 'on-name'); return; }
+  net.errorAt = 'btn-create-room';
   TB.savePlayerName(name);
   const btn = $('btn-create-room'); btn.disabled = true; btn.textContent = t('on.connecting');
-  dial().then(() => {
-    if (!sendMsg({ type: 'create', game, name: name, bots: net.bots || 0, seen: TB.seen.all(), ...TB.night.hello() })) throw new Error('send');
-  }).catch(dialFailed).finally(() => {
+  createRoom(name, game).catch(dialFailed).finally(() => {
     btn.disabled = false; btn.textContent = t('on.createBtn');
   });
 }
 function doJoin(name, code){
   hideError();
-  if (!name){ showError(t('on.badName')); const n = $('on-name'); if (n) n.focus(); return; }
-  if (!code){ showError(t('on.errRoomNotFound')); return; }
+  if (!name){ showError(t('on.badName'), 'on-name'); return; }
+  if (!code){ showError(t('home.needCode'), 'on-code'); return; }
+  net.errorAt = 'on-code';
   TB.savePlayerName(name);
   const btn = $('btn-join-room'); btn.disabled = true; btn.textContent = t('on.connecting');
   dial().then(() => {
@@ -340,6 +357,7 @@ function handleLobby(m){
   if (m.qr) net.qr = m.qr;
   net.lobby = m; net.game = m.game; net.code = m.code; net.hostId = m.hostId;
   net.ms = defaultMs(); net.qz = defaultQz(); net.cd = defaultCd(); net.im = defaultIm(); net.cp = defaultCp();
+  if (m.starting) return;                                // the match itself is the next message
   if (TB.screen() !== 'screen-online') TB.show('screen-online');
   showLobby();
 }
@@ -364,14 +382,28 @@ function levelHTML(o, host, kind){
   return `<h4 class="lobby-sub">${esc(t(kind ? 'lv.title' : 'bot.level'))}</h4><div class="seg" role="group">${['easy', 'normal', 'hard'].map(l =>
     `<button type="button" data-llevel="${l}" class="${o.level === l ? 'active' : ''}" aria-pressed="${o.level === l}"><span>${esc(t(`lv.${l}`))}</span>${kind ? `<small>${esc(t(`lv.${l}${kind}`))}</small>` : ''}</button>`).join('')}</div>${kind ? '' : `<p class="lobby-options-note">${esc(t('bot.note'))}</p>`}`;
 }
+/* The game and its settings in one line, for the button that opens them. */
+function settingsText(lb){
+  const o = lb.options, crowd = lb.players.length > 2, level = t(`lv.${o.level}`);
+  const now = {
+    cards: () => [t('cd.optSummary', { n: o.hand }), t(o.hints ? 'cd.hintsOn' : 'cd.hintsOff')],
+    quiz: () => [t('on.optionsSummary', { rounds: o.rounds, clock: o.clock > 0 ? TB.secs(o.clock) : t('on.noClock') }), level],
+    impostor: () => [t('im.optSummary', { n: o.clues }), level],
+    career: () => [t('cp.optSummary', { n: o.rounds }), level],
+    mystery: () => (crowd ? [level] : [])
+  };
+  return [t(GAME_TITLES[lb.game])].concat(now[lb.game]()).join(' · ');
+}
 function showLobby(){
   const lb = net.lobby; if (!lb) return;
   $('online-setup').hidden = true;
   $('online-lobby').hidden = false;
+  $('online-quick').hidden = true;
   const host = net.you === lb.hostId;
   $('lobby-code').textContent = lb.code;
   const crowd = (lb.players || []).length > 2;
-  $('lobby-game').textContent = t(GAME_LABELS[lb.game]);
+  $('lobby-set-title').textContent = t(host ? 'on.setHost' : 'on.setGuest');
+  $('lobby-set-now').textContent = settingsText(lb);
   const qr = $('lobby-qr');
   if (host && net.qr){ if (qr.getAttribute('src') !== net.qr) qr.src = net.qr; qr.hidden = false; } else { qr.hidden = true; qr.removeAttribute('src'); }
   $('lobby-scan').hidden = !host;
@@ -492,7 +524,7 @@ function renderGame(){
   const root = $('og-root'); if (!root) return;
   const prevRoster = root.querySelector('.ms-roster');
   const rosterScroll = prevRoster ? prevRoster.scrollTop : 0;
-  const typing = ['im-clue', 'om-search'].find(id => document.activeElement && document.activeElement.id === id);
+  const typing = ['im-clue', 'om-search', 'om-qsearch'].find(id => document.activeElement && document.activeElement.id === id);
   let html = '';
   if (net.game === 'mystery'){
     const opp = msOpp();
@@ -546,7 +578,8 @@ function handleMysteryState(m){
   if (ev.kind){
     ms.guessOpen = false; ms.guessSel = null;
     if (ev.kind === 'start' || ev.kind === 'duelStart' || ev.kind === 'endTurn'){ ms.sel = null; }
-    if (ev.kind === 'start' || ev.kind === 'duelStart'){ ms.query = ''; ms.turnCat = 'all'; }
+    if (ev.kind === 'start' || ev.kind === 'duelStart'){ ms.query = ''; ms.turnCat = ''; }
+    ms.qQuery = '';
   }
   // sounds / toasts
   if (ev.kind === 'pick'){
@@ -666,20 +699,14 @@ function orderHTML(){
       </span>
     </div>`).join('');
 }
-function catPillsHTML(){
-  const cat = net.ms.turnCat || 'all';
-  return CAT_LIST.map(c => `<button type="button" class="pill${cat === c ? ' active' : ''}" data-act="mcat" data-cat="${c}">${esc(c === 'all' ? t('ms.posAll') : MYSTERY_CATS[c][lang()])}</button>`).join('');
+function askBoxHTML(){
+  return `<input id="om-qsearch" class="q-search" type="search" value="${esc(net.ms.qQuery)}" placeholder="${esc(t('ms.qSearch'))}" aria-label="${esc(t('ms.qSearch'))}" autocomplete="off" spellcheck="false">
+        <div id="om-qlist">${askListHTML()}</div>`;
 }
-function askOptionsHTML(usedMap){
-  const cat = net.ms.turnCat || 'all';
-  const qs = MYSTERY_QUESTIONS.filter(q => cat === 'all' || q.cat === cat);
-  return qs.map(q => {
-    const u = usedMap[q.id];
-    return `<button type="button" class="qopt${u ? ' used' : ''}" data-act="mask" data-qid="${q.id}" ${u ? 'disabled' : ''}>
-      <span>${esc(qTextOf(q.id))}</span>
-      ${u ? `<span class="qopt-ans ${u.yes ? 'yes' : 'no'}">${esc(u.yes ? t('ms.answerYes') : t('ms.answerNo'))}</span>` : `<span class="mp-num" aria-hidden="true">${esc(MYSTERY_CATS[q.cat][lang()])}</span>`}
-    </button>`;
-  }).join('');
+function askListHTML(){
+  const ms = net.ms, used = {};
+  ms.order.forEach(it => { used[it.qid] = it; });
+  return TB.questionsHTML(used, ms.turnCat, ms.qQuery);
 }
 
 function mysteryTurnViewHTML(){
@@ -725,8 +752,7 @@ function mysteryTurnViewHTML(){
           <h3 class="panel-title">${esc(t('om.askTitle'))}</h3>
           <p class="ms-ask-sub">${esc(t('om.askSub', { name: opp.name }))}</p>
         </div>
-        <div class="pill-row">${catPillsHTML()}</div>
-        <div class="ms-qgrid">${askOptionsHTML(usedMap)}</div>
+        ${askBoxHTML()}
       </div>
       <button class="btn btn-ghost btn-guess-early" data-act="mguess-open">${esc(t('om.makeGuess'))}</button>`;
   } else if (pending){
@@ -822,8 +848,7 @@ function huntViewHTML(){
           <h3 class="panel-title">${esc(t('om.askTitle'))}</h3>
           <p class="ms-ask-sub">${esc(t('oh.askSub'))}</p>
         </div>
-        <div class="pill-row">${catPillsHTML()}</div>
-        <div class="ms-qgrid">${askOptionsHTML(usedMap)}</div>
+        ${askBoxHTML()}
       </div>
       <div class="ms-answer-actions">
         <button class="btn btn-gold" data-act="mguess-open">${esc(t('om.makeGuess'))}</button>
@@ -862,7 +887,8 @@ function huntOverViewHTML(){
 }
 function continueHTML(){
   return `<div class="og-continue">
-      ${net.you === net.hostId ? `<button class="btn btn-primary btn-xl" data-act="rematch">${esc(t('on.nextMatch'))}</button>` : `<p class="lobby-wait">${esc(t('on.nextMatchWaiting'))}</p>`}
+      ${net.you === net.hostId ? `<button class="btn btn-primary btn-xl" data-act="again">${esc(t('on.playAgain'))}</button>
+      <button class="btn btn-ghost" data-act="rematch">${esc(t('on.nextMatch'))}</button>` : `<p class="lobby-wait">${esc(t('on.nextMatchWaiting'))}</p>`}
     </div>`;
 }
 
@@ -987,8 +1013,9 @@ function huntTick(){
   const ms = ({ cards: net.cd, impostor: net.im, career: net.cp })[net.game] || net.ms, el = document.getElementById('om-clock');
   if (!el || !ms.endsAt) return;
   const left = Math.max(0, Math.ceil((ms.endsAt - (Date.now() + ms.offset)) / 1000));
-  if (el.textContent === left + 's') return;
-  el.textContent = left + 's';
+  const say = TB.secs(left);
+  if (el.textContent === say) return;
+  el.textContent = say;
   const table = net.game === 'cards' && document.querySelector('.cd-table');
   if (table){ table.style.setProperty('--left', Math.min(1, left / C.RULES.turnSeconds)); table.classList.toggle('late', left <= 10); }
 }
@@ -1004,7 +1031,7 @@ function tick(){
   const whole = Math.ceil(left);
   if (num && whole !== s.lastWhole){
     s.lastWhole = whole;
-    num.textContent = whole + 's';
+    num.textContent = TB.secs(whole);
     if (whole <= 5 && whole > 0 && !s.locked) Sound.tick();
   }
   if (wrap) wrap.classList.toggle('low', left <= Math.min(6, s.clock * 0.3));
@@ -1104,7 +1131,7 @@ function quizQuestionHTML(){
       <p class="q-text">${esc(qTxt)}</p>
       <p class="q-unit">${esc(t('oq.yourGuess', { unit }))}</p>
       <div class="answer-display ${input === '' ? 'empty' : 'filled'}" id="oq-answer">${input === '' ? '?' : esc(input)}</div>
-      ${clock > 0 ? `<div class="clock" id="oq-clock"><div class="clock-bar"><div class="clock-fill" id="oq-clock-fill"></div></div><span class="clock-num" id="oq-clock-num">${clock}s</span></div>` : ''}
+      ${clock > 0 ? `<div class="clock" id="oq-clock"><div class="clock-bar"><div class="clock-fill" id="oq-clock-fill"></div></div><span class="clock-num" id="oq-clock-num">${esc(TB.secs(clock))}</span></div>` : ''}
       <div class="keypad" id="oq-keypad">${keys}</div>
       <button type="button" class="captain-toggle${capUsed ? ' used' : ''}" data-act="qcaptain" aria-pressed="${armed ? 'true' : 'false'}" ${capUsed ? 'disabled' : ''}>
         <span class="cap-icon" aria-hidden="true">🎖️</span>
@@ -1321,7 +1348,9 @@ function swapTargetsHTML(){
 function cardHTML(id, extra){
   const c = C.CARDS[id], o = extra || {};
   const kit = c.kind === 'club' ? ` style="--card:${c.c}"` : '';
-  const inner = `<span class="fc-kind">${esc(t(KIND_KEY + c.kind))}</span><span class="fc-ico${c.icon && c.kind !== 'pen' ? '' : ' fc-init'}" aria-hidden="true">${c.icon || esc(initials(c.en))}</span><span class="fc-name">${esc(cName(id))}</span>`;
+  const art = c.kit ? `<span class="art ${c.kind === 'club' ? 'shield' : 'shirt'}" aria-hidden="true"><i class="k-${c.kit[0]}" style="--a:${c.kit[1]};--b:${c.kit[2]};--ink:${c.kit[3]}">${c.kind === 'player' ? esc(initials(c.en)) : ''}</i></span>`
+    : `<span class="fc-ico${c.icon && c.kind !== 'pen' ? '' : ' fc-init'}" aria-hidden="true">${c.icon || esc(initials(c.en))}</span>`;
+  const inner = `<span class="fc-kind">${esc(t(KIND_KEY + c.kind))}</span>${art}<span class="fc-name">${esc(cName(id))}</span>`;
   return o.uid == null ? `<div class="fcard fc-${c.kind}${o.cls || ''}"${kit}>${inner}</div>`
     : `<button type="button" class="fcard fc-${c.kind}${o.cls || ''}" data-act="cpick" data-uid="${o.uid}" aria-pressed="${!!o.sel}"${kit}${o.off ? ' disabled' : ''}>${inner}</button>`;
 }
@@ -1639,7 +1668,7 @@ function onRootClick(e){
     renderGame(); return;
   }
   if (act === 'mcat'){
-    net.ms.turnCat = el.dataset.cat; Sound.key(); renderGame(); return;
+    net.ms.turnCat = net.ms.turnCat === el.dataset.cat ? '' : el.dataset.cat; Sound.key(); $('om-qlist').innerHTML = askListHTML(); return;
   }
   if (act === 'mask'){
     const ms = net.ms, qid = el.dataset.qid;
@@ -1704,11 +1733,12 @@ function onRootClick(e){
     sendMsg({ type: 'quizReady' });
     renderGame(); return;
   }
-  if (act === 'rematch'){ Sound.unlock(); sendMsg({ type: 'rematch' }); return; }
+  if (act === 'rematch' || act === 'again'){ Sound.unlock(); el.disabled = true; sendMsg({ type: 'rematch', again: act === 'again' }); return; }
 }
 
 function onRootInput(e){
   if (e.target.id === 'im-clue'){ net.im.text = e.target.value; return; }
+  if (e.target.id === 'om-qsearch'){ net.ms.qQuery = e.target.value; $('om-qlist').innerHTML = askListHTML(); return; }
   const tgt = e.target.closest('[data-ms-search]'); if (!tgt) return;
   const which = tgt.dataset.msSearch;
   if (which === 'pick'){ net.ms.query = tgt.value; net.ms.sel = null; } else { net.ms.guessQuery = tgt.value; net.ms.guessSel = null; }

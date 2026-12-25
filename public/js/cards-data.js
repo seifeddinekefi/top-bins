@@ -89,11 +89,35 @@ M.MYSTERY_PLAYERS.forEach(p => add('player', p.id, {
 }));
 PEOPLE.FOOTBALLERS.forEach(([id, en, ar, nation, clubs, leagues, won]) => add('player', id, { en, ar, nation, clubs, leagues, won }));
 PEOPLE.COACHES.forEach(([id, en, ar, nation, clubs, leagues, won, teams]) => add('coach', id, { en, ar, nation, clubs, leagues, won, teams }));
-Object.keys(CLUBS).forEach(k => add('club', k, Object.assign({ icon: '🛡️', nation: (LEAGUES[CLUBS[k].league] || {}).nation }, CLUBS[k])));
-Object.keys(NATION_WON).forEach(k => add('nation', k, { en: M.NATIONS[k].en, ar: M.NATIONS[k].ar, icon: '🎽', won: NATION_WON[k] }));
+/* The look of a card: [pattern, colour, second colour, lettering]. Colours only, never a real badge or shirt design.
+   Patterns are drawn in app.css (.k-…). Clubs get a shield, countries and their footballers a shirt. */
+const CLUB_KITS = {
+  real: ['trim', '#f7f5ec', '#c9a227'], barca: ['stripes', '#004d98', '#a50044'], utd: ['chief', '#da291c', '#141414'],
+  liverpool: ['trim', '#c8102e', '#f6eb61'], chelsea: ['trim', '#034694', '#ffffff'], arsenal: ['sides', '#ef0107', '#ffffff'],
+  city: ['chief', '#6cabdd', '#1c2c5b'], bayern: ['base', '#dc052d', '#0066b2'], juventus: ['stripes', '#f5f5f5', '#111111'],
+  psg: ['band', '#0b2a5b', '#da291c'], inter: ['stripes', '#0068a8', '#111111'], milan: ['stripes', '#d8101f', '#111111'],
+  atletico: ['stripes', '#cb3524', '#ffffff'], dortmund: ['chief', '#fde100', '#111111'], napoli: ['trim', '#12a0d7', '#ffffff'],
+  roma: ['halves', '#8e1f2f', '#f0bc42'], marseille: ['base', '#ffffff', '#2faee0'], ajax: ['band', '#ffffff', '#d2122e'],
+  porto: ['stripes', '#ffffff', '#0a4fa3']
+};
+const NATION_KITS = {
+  IT: ['trim', '#1f66c1', '#ffffff', '#ffffff'], ES: ['trim', '#c60b1e', '#ffc400', '#ffd84d'], DE: ['chief', '#ffffff', '#1b1b1b', '#111111'],
+  BE: ['trim', '#b5121b', '#fdda25', '#fdda25'], BR: ['trim', '#ffdf00', '#009739', '#00602b'], NL: ['trim', '#ff6a13', '#1b1b1b', '#1b1b1b'],
+  EN: ['trim', '#ffffff', '#14284b', '#14284b'], CA: ['trim', '#d52b1e', '#ffffff', '#ffffff'], PT: ['base', '#a5122a', '#046a38', '#ffffff'],
+  SN: ['trim', '#ffffff', '#00853f', '#00853f'], AR: ['stripes', '#ffffff', '#8cc4ec', '#10233f'], FR: ['trim', '#21304f', '#ffffff', '#ffffff'],
+  HR: ['checks', '#ffffff', '#e4002b', '#0b1f5c'], CI: ['trim', '#f77f00', '#009e60', '#0b3b24'], NO: ['trim', '#ba0c2f', '#00205b', '#ffffff'],
+  EG: ['trim', '#ce1126', '#111111', '#ffffff'], PL: ['trim', '#ffffff', '#dc143c', '#c30f33'], CM: ['trim', '#007a5e', '#ce1126', '#fcd116'],
+  SE: ['trim', '#fecc02', '#006aa7', '#004f7d'], DZ: ['trim', '#ffffff', '#006233', '#006233'], CZ: ['trim', '#d7141a', '#11457e', '#ffffff'],
+  CR: ['trim', '#ce1126', '#002b7f', '#ffffff'], MA: ['trim', '#c1272d', '#006233', '#ffffff'], UY: ['trim', '#7cb9e8', '#111111', '#111111'],
+  WA: ['trim', '#c8102e', '#00843d', '#ffffff'], UA: ['trim', '#ffd500', '#005bbb', '#004a99'], LR: ['stripes', '#ffffff', '#bf0a30', '#002868'],
+  NG: ['trim', '#008751', '#ffffff', '#ffffff'], SC: ['trim', '#0b2545', '#ffffff', '#ffffff']
+};
+Object.keys(CLUBS).forEach(k => add('club', k, Object.assign({ kit: CLUB_KITS[k], nation: (LEAGUES[CLUBS[k].league] || {}).nation }, CLUBS[k])));
+Object.keys(NATION_WON).forEach(k => add('nation', k, { en: M.NATIONS[k].en, ar: M.NATIONS[k].ar, kit: NATION_KITS[k], won: NATION_WON[k] }));
 Object.keys(LEAGUES).forEach(k => add('league', k, Object.assign({ icon: '🏟️' }, LEAGUES[k])));
 Object.keys(HONOURS).forEach(k => add('honour', k, HONOURS[k]));
 Object.keys(SPECIALS).forEach(k => add(k, '', SPECIALS[k]));
+Object.values(CARDS).forEach(c => { if (c.kind === 'player') c.kit = NATION_KITS[c.nation]; });
 
 function isSpecial(id){ return !!SPECIALS[id]; }
 const ORDER = ['player', 'coach', 'club', 'nation', 'league', 'honour'];

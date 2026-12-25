@@ -26,6 +26,7 @@ function showScreen(id){
   hooks.forEach(fn => { try { fn(id, prev); } catch (e) { console.error(e); } });
   syncHistory();
   keepAwake();
+  requestAnimationFrame(TB.placeToast);      // a message still showing must not cover a button here
 }
 function onShow(fn){ hooks.push(fn); }
 

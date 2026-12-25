@@ -319,14 +319,14 @@ function startClock(){
   const started = performance.now();
   let lastWhole = total;
   fill.style.width = '100%';
-  num.textContent = total + 's';
+  num.textContent = TB.secs(total);
   state.timer = setInterval(() => {
     const left = Math.max(0, total - (performance.now() - started) / 1000);
     fill.style.width = (left / total * 100).toFixed(2) + '%';
     const whole = Math.ceil(left);
     if (whole !== lastWhole){
       lastWhole = whole;
-      num.textContent = whole + 's';
+      num.textContent = TB.secs(whole);
       if (whole <= 5 && whole > 0) Sound.tick();
     }
     wrap.classList.toggle('low', left <= Math.min(6, total * 0.3));

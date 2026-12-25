@@ -76,7 +76,7 @@ async function httpGet(p, headers){
 function startServer(){
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
-      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800', MYSTERY_TURN_MS: '2500', CARD_TURN_MS: '2500', BOT_THINK_MS: '25', AWAY_TURN_MS: '700', IMPOSTOR_PHASE_MS: '2500', CAREER_STEP_MS: '900', LIVE_DATA: 'off' }), stdio: ['ignore', 'pipe', 'pipe']
+      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800', MYSTERY_TURN_MS: '2500', CARD_TURN_MS: '2500', BOT_THINK_MS: '25', AWAY_TURN_MS: '700', IMPOSTOR_PHASE_MS: '2500', CAREER_STEP_MS: '900', LIVE_DATA: 'off', RENDER_EXTERNAL_URL: 'https://play.test' }), stdio: ['ignore', 'pipe', 'pipe']
     });
     let out = '';
     const to = setTimeout(() => reject(new Error('server did not start:\n' + out)), 8000);
@@ -114,6 +114,9 @@ async function testStatic(){
   const saved = JSON.parse(/const SHELL = (\[.*?\]);/.exec(sw.body)[1]);
   ok(new Set(saved).size === saved.length, 'the offline copy names each file once, or browsers refuse to save it');
   ok(!saved.some(s => /footballers\.js|mind-data\.js/.test(s)), 'the big lists are not downloaded on the first visit');
+  const robots = await httpGet('/robots.txt'), map = await httpGet('/sitemap.xml'), priv = await httpGet('/privacy');
+  ok(/Sitemap: https:\/\/play\.test\/sitemap\.xml/.test(robots.body) && map.body.includes('<loc>https://play.test/privacy</loc>'), 'search engines get the list of pages');
+  ok(priv.status === 200 && /lang="ar" dir="rtl"/.test(priv.body) && !/__\w+__/.test(priv.body), 'the privacy page opens, in both languages');
   const miss = await httpGet('/nope.html');
   ok(miss.status === 404, 'unknown file → 404');
   const trav = await httpGet('/..%2fserver.js');
@@ -802,6 +805,44 @@ async function testCards(){
   await B2.wait(m => m.type === 'lobby' && m.game === 'cards' && m.options.hand === 5, 3000, from);
   ok(true, 'back to the room with the same settings');
   A.close(); B2.close();
+  await testPlayAgain();
+}
+/* One tap against the computer, then "Play again" from the result. */
+async function testPlayAgain(){
+  console.log('\nStraight to the table, and play again');
+  const A = new Client('Quick'); await A.opened;
+  A.send({ type: 'create', game: 'cards', name: 'Ana', bots: 2, quick: true });
+  const st = await A.wait(m => m.type === 'cardsState');
+  await sleep(300);
+  const lobbies = A.msgs.filter(m => m.type === 'lobby');
+  ok(st.players.length === 3 && lobbies.length === 1 && lobbies[0].starting === true, 'the match starts at once, and a late QR code does not bring the room page back');
+  A.close();
+  const C = new Client('Cara'), D = new Client('Dan'); await Promise.all([C.opened, D.opened]);
+  C.send({ type: 'create', game: 'career', name: 'Cara', quick: true });
+  const lb = await C.wait(m => m.type === 'lobby');
+  ok(!lb.starting, 'a room for people still opens the room page');
+  D.send({ type: 'join', code: lb.code, name: 'Dan' });
+  await C.wait(m => m.type === 'lobby' && m.players.length === 2);
+  const finish = async () => {
+    C.send({ type: 'setGame', game: 'mystery' });
+    C.send({ type: 'start' });
+    let from = C.mark();
+    await C.wait(m => m.type === 'mysteryState' && m.phase === 'pick');
+    C.send({ type: 'mysteryPick', pid: 'messi' }); D.send({ type: 'mysteryPick', pid: 'pele' });
+    const t = await C.wait(m => m.type === 'mysteryState' && m.phase === 'turn', 3000, from);
+    from = C.mark();
+    (t.turnId === t.players[0].id ? C : D).send({ type: 'mysteryGuess', pid: 'zidane' });
+    await C.wait(m => m.type === 'mysteryOver', 3000, from);
+  };
+  await finish();
+  let from = D.mark();
+  D.send({ type: 'rematch', again: true });
+  await sleep(100);
+  ok(!D.msgs.slice(from).some(m => m.type === 'lobby'), 'only the host can start again');
+  C.send({ type: 'rematch', again: true });
+  const next = await D.wait(m => m.type === 'mysteryState', 3000, from);
+  ok(next.phase === 'pick' && D.msgs.slice(from).filter(m => m.type === 'lobby').every(m => m.starting), 'play again opens a fresh match for everyone, without the room page');
+  C.close(); D.close();
 }
 async function testBots(){
   console.log('\nLink-Up against the computer');

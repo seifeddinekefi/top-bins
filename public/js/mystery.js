@@ -5,10 +5,9 @@ const { t } = window.TB_I18N;
 const TB = window.TB;
 const M = window.TB_MYSTERY;
 const { $, $$, esc, toast, Sound, Confetti } = TB;
-const { MYSTERY_QUESTIONS, MYSTERY_CATS, POSITIONS, NATIONS } = M;
+const { POSITIONS, NATIONS } = M;
 
 const STORE_NAMES = 'rakcha_ms_names_v1';
-const CAT_LIST = ['all', 'pos', 'nat', 'honors', 'league', 'club', 'era'];
 const KIT_C = [
   { c: '#ff5252', ci: '#ffffff' },
   { c: '#3d8bff', ci: '#ffffff' }
@@ -32,7 +31,7 @@ const game = {
   reason: null,
   pickSel: null, pickQuery: '',
   guessSelId: null, guessQuery: '',
-  turnCat: 'all',
+  turnCat: '',
   fxDone: false
 };
 
@@ -73,7 +72,7 @@ function resetDuel(){
   game.pending = null; game.guessSelId = null;
   game.winner = null; game.loser = null; game.guessId = null; game.reason = null;
   game.pickSel = null; game.pickQuery = ''; game.guessQuery = '';
-  game.turnCat = 'all';
+  game.turnCat = '';
   game.fxDone = false;
 }
 
@@ -201,14 +200,13 @@ function renderTurn(){
   earlyBtn.hidden = false;
   earlyBtn.textContent = t('ms.makeGuess');
 
-  // category pills + question grid
-  $('ms-q-cats').innerHTML = CAT_LIST.map(c => `<button type="button" class="pill${game.turnCat === c ? ' active' : ''}" data-cat="${c}">${esc(c === 'all' ? t('ms.posAll') : M.MYSTERY_CATS[c][window.TB_I18N.getLang()])}</button>`).join('');
   renderTurnGrid();
 }
 function showTurn(){ TB.show('screen-ms-turn'); renderTurn(); }
 
 function askQuestion(qid){
   if (game.phase !== 'turn' || game.used[qid]) return;
+  $('ms-q-search').value = '';
   const rival = 1 - game.turn;
   const yes = M.answerQuestion(qid, game.secrets[rival]);
   game.used[qid] = { by: game.turn, yes };
@@ -358,16 +356,11 @@ function bind(){
   $('btn-ms-handoff-go').addEventListener('click', handoffGo);
 
   /* turn screen */
-  $('ms-q-cats').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-cat]'); if (!b) return;
-    game.turnCat = b.dataset.cat; Sound.key();
-    $$('#ms-q-cats .pill').forEach(x => x.classList.toggle('active', x.dataset.cat === game.turnCat));
-    // re-render grid with category dimming/highlighting: show that category first
-    renderTurnGrid();
-  });
+  $('ms-q-search').addEventListener('input', renderTurnGrid);
   $('ms-q-grid').addEventListener('click', (e) => {
-    const b = e.target.closest('.qopt[data-qid]'); if (!b || b.disabled) return;
-    askQuestion(b.dataset.qid);
+    const g = e.target.closest('[data-cat]'), q = e.target.closest('[data-qid]');
+    if (g){ game.turnCat = game.turnCat === g.dataset.cat ? '' : g.dataset.cat; Sound.key(); renderTurnGrid(); }
+    else if (q && !q.disabled) askQuestion(q.dataset.qid);
   });
   $('btn-ms-guess-after').addEventListener('click', openGuess);
   $('btn-ms-guess-early').addEventListener('click', openGuess);
@@ -392,19 +385,7 @@ function bind(){
   $('btn-ms-change').addEventListener('click', openSetup);
 }
 
-/* Turn grid honours the category filter chips: show chosen category only (or all). */
-function renderTurnGrid(){
-  const grid = $('ms-q-grid');
-  if (!grid) return;
-  grid.innerHTML = MYSTERY_QUESTIONS.filter(q => game.turnCat === 'all' || q.cat === game.turnCat).map(q => {
-    const used = game.used[q.id];
-    const catName = M.MYSTERY_CATS[q.cat][window.TB_I18N.getLang()];
-    return `<button type="button" class="qopt${used ? ' used' : ''}" data-qid="${q.id}" data-cat="${q.cat}" ${used ? 'disabled' : ''}>
-      <span>${esc(M.questionText(q, window.TB_I18N.getLang()))}</span>
-      ${used ? `<span class="qopt-ans ${used.yes ? 'yes' : 'no'}">${esc(used.yes ? t('ms.answerYes') : t('ms.answerNo'))}</span>` : `<span class="mp-num" aria-hidden="true">${esc(catName)}</span>`}
-    </button>`;
-  }).join('');
-}
+function renderTurnGrid(){ $('ms-q-grid').innerHTML = TB.questionsHTML(game.used, game.turnCat, $('ms-q-search').value); }
 
 function init(){ bind(); }
 

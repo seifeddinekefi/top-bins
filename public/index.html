@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#05130d">
 <title>RAKCHA KOURAA — Football Party Games</title>
 <meta name="description" content="Football party games for you and your friends, on one phone or online. English and Arabic.">
+<link rel="canonical" href="__ORIGIN__/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="RAKCHA KOURAA">
 <meta property="og:title" content="RAKCHA KOURAA — Football Party Games">
@@ -238,6 +239,7 @@
 
     <footer class="home-foot">
       <span class="foot-note" data-i18n="home.footNote"></span>
+      <a class="foot-link" href="/privacy" data-i18n="home.privacy"></a>
     </footer>
   </section>
 
@@ -527,8 +529,8 @@
         <h3 class="panel-title" data-i18n="ms.askTitle"></h3>
         <p class="ms-ask-sub" id="ms-ask-sub"></p>
       </div>
-      <div class="pill-row" id="ms-q-cats"></div>
-      <div class="ms-qgrid" id="ms-q-grid"></div>
+      <input id="ms-q-search" class="q-search" type="search" autocomplete="off" spellcheck="false" data-i18n-ph="ms.qSearch" data-i18n-aria="ms.qSearch">
+      <div id="ms-q-grid"></div>
     </div>
 
     <button class="btn btn-ghost btn-guess-early" id="btn-ms-guess-early" type="button" data-i18n="ms.makeGuess"></button>
@@ -608,9 +610,13 @@
         </div>
       </div>
       <p class="online-hint"><span aria-hidden="true">📶</span> <span id="on-hint" data-i18n="on.wifiHint"></span></p>
-      <p class="away-note" id="on-waking" role="status" data-i18n="on.waking" hidden></p>
       <p class="online-err" id="on-error" role="alert" hidden></p>
     </div>
+    <div class="panel wait-panel" id="online-quick" hidden>
+      <div class="wait-ico" aria-hidden="true">🃏</div>
+      <h3 class="wait-title" data-i18n="on.dealing"></h3>
+    </div>
+    <p class="away-note" id="on-waking" role="status" data-i18n="on.waking" hidden></p>
 
     <div id="online-lobby" hidden>
       <div class="panel lobby-code-panel">
@@ -620,7 +626,6 @@
           <img id="lobby-qr" alt="QR code to join">
           <div class="lobby-share">
             <p class="lobby-scan" id="lobby-scan" data-i18n="on.scanQr"></p>
-            <p class="lobby-game" id="lobby-game"></p>
             <p class="lobby-url-label" data-i18n="on.linkLabel"></p>
             <code class="lobby-url" id="lobby-url"></code>
             <div class="share-row">
@@ -634,8 +639,11 @@
       <div class="panel">
         <h3 class="panel-title"><span data-i18n="on.players"></span> <span class="count-pill" id="lobby-count">0</span></h3>
         <div class="lobby-players" id="lobby-players"></div>
-        <div class="lobby-options" id="lobby-games"></div>
-        <div class="lobby-options" id="lobby-options"></div>
+        <details class="lobby-set" id="lobby-set">
+          <summary><span class="ls-text"><small id="lobby-set-title"></small><b id="lobby-set-now"></b></span></summary>
+          <div class="lobby-options" id="lobby-games"></div>
+          <div class="lobby-options" id="lobby-options"></div>
+        </details>
       </div>
 
       <div class="lobby-actions">

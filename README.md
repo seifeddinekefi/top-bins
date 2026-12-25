@@ -62,7 +62,7 @@ Notes:
 
 ### One room for the whole night
 
-A room holds up to 8 players. After each match the host opens the room again and can switch between the games; nobody needs a new code. Each match won adds a 🏆 to the room's scoreboard, and the scoreboard follows each phone into every new room that night. It starts again after 12 hours without playing.
+A room holds up to 8 players. After each match the host taps "Play again" for the same game, or goes back to the room to switch between the games; nobody needs a new code. Each match won adds a 🏆 to the room's scoreboard, and the scoreboard follows each phone into every new room that night. It starts again after 12 hours without playing.
 
 Browsers can't read a phone's MAC address, so each browser makes a random id the first time and sends it when it creates or joins a room (`lib/night.js`). Other players never see it. The phone keeps a copy of its own total in case the server restarts. Private windows, another browser or clearing the site's data count as a new phone. The same id lets a phone that restarted get its seat back by typing the room code.
 
@@ -94,6 +94,10 @@ Good to know: the free plan sleeps after 15 minutes without traffic and takes ab
 
 ---
 
+### Search engines and privacy
+
+With `PUBLIC_URL` set, the server answers `/robots.txt` and `/sitemap.xml` (`lib/site.js`). `/privacy` is `public/privacy.html`: update it whenever the site starts keeping something new about players.
+
 ## Game 1 — ⭐ Mystery Star (main game)
 
 A 1 v 1 duel. Each player secretly picks any footballer they can think of (see [Any footballer](#any-footballer)); then you take turns trying to work out **your opponent's** secret star.
@@ -122,7 +126,8 @@ Play a card that connects to the last one. No card fits? Take one from the deck:
 - **Cards:** 110 footballers, 14 coaches, 19 clubs, 9 countries, 5 leagues and 7 achievements (such as "Won 3+ Champions Leagues").
 - **Connections:** a player to his clubs, country, leagues and achievements; two players who share a club, country or league; a club to its league, country and trophies, or to another club in the same league; a country to its league and trophies. A coach connects to the clubs and national teams he coached, his country, leagues and trophies won as a coach, footballers who played for a club he coached or share his country, and other coaches in the same way.
 - **Special cards:** 🟥 skips the next player, 🔄 changes direction (another turn with two players), 🃏 connects to anything. **+2** makes the next player take 2 cards and lose the turn, unless they answer with their own +2, which adds up and moves on. 🔀 swaps your whole hand with a player you choose. Only 🃏 changes the card to match.
-- **Computer players:** the host can add them in the room, or start from "Play vs computer" on the home page. A person who joins a full room takes a computer's seat. They only use what a person in their seat can see (`lib/cards-bot.js`), and have three skill levels. A win counts for trophies only when at least two people played.
+- **Computer players:** the host can add them in the room, or start with one tap from "Play vs computer" on the home page, which skips the room page. A person who joins a full room takes a computer's seat. They only use what a person in their seat can see (`lib/cards-bot.js`), and have three skill levels. A win counts for trophies only when at least two people played.
+- **Look:** clubs get a shield and countries and footballers a shirt, in their colours (`CLUB_KITS` and `NATION_KITS` in `public/js/cards-data.js`). Colours only: no real badges or shirt designs.
 - **Last card!** With one card left, press the button. Two seconds later the others can catch you if you haven't, and you draw 2.
 - **Time:** 45 seconds a turn; running out draws a card and passes. If the player whose turn it is loses connection, the turn is cut to 15 seconds.
 - **Room settings:** 5, 7 or 10 cards each. Hints on lights up the cards that fit; hints off means a wrong card costs one extra card and the turn.
@@ -290,6 +295,6 @@ E:\node\node.exe tools\check-ids.js      :: DOM id audit
 
 WebSocket JSON messages on the same port as the site.
 
-- Client → server: `create {game:'mystery'|'quiz', name}`, `join {code, name, token?}`, `resume {code, token}`, `hb`, `leave`, `setGame {game}` (host, lobby), `setOptions {options:{rounds,clock}}` (host, quiz, lobby), `start` (host), `rematch` (host, after game over), `mysteryPick {pid}`, `mysteryAsk {qid}`, `mysteryEndTurn`, `mysteryGuess {pid}`, `impClue {text}`, `impVote {target}`, `impGuess {pid}`, `cardPlay {uid}`, `cardDraw`, `cardPass`, `quizSubmit {value,captain}`, `quizReady`.
+- Client → server: `create {game:'mystery'|'quiz', name}`, `join {code, name, token?}`, `resume {code, token}`, `hb`, `leave`, `setGame {game}` (host, lobby), `setOptions {options:{rounds,clock}}` (host, quiz, lobby), `start` (host), `rematch {again?}` (host, after game over; `again: true` starts the same game at once), `mysteryPick {pid}`, `mysteryAsk {qid}`, `mysteryEndTurn`, `mysteryGuess {pid}`, `impClue {text}`, `impVote {target}`, `impGuess {pid}`, `cardPlay {uid}`, `cardDraw`, `cardPass`, `quizSubmit {value,captain}`, `quizReady`.
 - Server → client: `joined`, `lobby` (players, options, `joinUrl`, QR data URL), `error` (`ROOM_NOT_FOUND`, `ROOM_FULL`, `ROOM_STARTED`, `SEAT_GONE`, `REPLACED`, `SERVER_BUSY`), `mysteryState` (never contains secrets), `mysteryOver` (reveals both secrets), `quizState` (question/ reveal /final; answers and other players' guesses are never sent during a question).
 - Rooms are 4-character codes (unambiguous alphabet), in-memory only, and are deleted when the last player leaves or stays away for 60 seconds. `joined` carries a private seat `token` used by `resume`. Server pings clients every 25s to drop dead sockets.

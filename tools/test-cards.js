@@ -26,6 +26,7 @@ const deck = D.deckList(), ids = Object.keys(D.CARDS);
 ids.forEach(id => {
   const c = D.CARDS[id];
   ok(c.en && /[\u0600-\u06FF]/.test(c.ar), 'card has both names: ' + id);
+  if (['club', 'nation', 'player'].includes(c.kind)) ok(c.kit && c.kit.length >= 3, 'card has its colours: ' + id);
   const n = deck.filter(x => x !== id && D.link(id, x)).length;
   ok(n >= deck.length * 0.12, `card is not a dead end: ${id} (${n})`);
 });

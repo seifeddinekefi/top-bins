@@ -35,6 +35,11 @@ function kitName(k){ return window.TB_I18N.isRTL() ? k.nameAr : k.name; }
 function initials(name){
   const clean = String(name || '').trim();
   if (!clean) return '?';
+  /* Arabic: skip the article, keep the letters apart, and keep a number ("اللاعب 1" gives "ل1"). */
+  if (/^[\u0600-\u06ff]/.test(clean)){
+    const words = clean.split(/\s+/).map(w => (/^\d+$/.test(w) ? w.slice(0, 2) : Array.from(w.replace(/^ال(?=..)/, ''))[0]));
+    return words.slice(0, 2).join('\u200c');
+  }
   const parts = clean.split(/\s+/).filter(Boolean);
   if (parts.length >= 2) return (Array.from(parts[0])[0] + Array.from(parts[1])[0]).toUpperCase();
   return Array.from(clean).slice(0, 2).join('').toUpperCase();
@@ -101,12 +106,50 @@ function suggestHTML(query, picked, opts){
   return found.map(row).join('') + (wait || (found.length ? '' : `<p class="ms-empty">${esc(t('pk.none'))}</p>`));
 }
 
+/* The questions of Mystery Star: groups that open with a tap, or everything that matches a search.
+   used: question id -> { yes }. The page handles taps on [data-cat] and [data-qid]. */
+const CAT_ICONS = { pos: '📍', nat: '🌍', honors: '🏆', league: '🏟️', club: '🛡️', era: '📅' };
+function questionsHTML(used, open, query){
+  const M = window.TB_MYSTERY, fold = window.TB_SEARCH.fold, lang = window.TB_I18N.getLang(), t = window.TB_I18N.t;
+  const row = q => {
+    const u = used[q.id];
+    return `<button type="button" class="qopt${u ? ' used' : ''}" data-act="mask" data-qid="${q.id}" ${u ? 'disabled' : ''}><span>${esc(M.questionText(q, lang))}</span>${
+      u ? `<span class="qopt-ans ${u.yes ? 'yes' : 'no'}">${esc(u.yes ? t('ms.answerYes') : t('ms.answerNo'))}</span>` : ''}</button>`;
+  };
+  const words = fold(query || '').split(' ').filter(Boolean);
+  if (words.length){
+    const found = M.MYSTERY_QUESTIONS.filter(q => {
+      const c = M.MYSTERY_CATS[q.cat], text = fold([q.en, q.ar, c.en, c.ar].join(' '));
+      return words.every(w => text.includes(w));
+    });
+    return found.length ? `<div class="ms-qgrid">${found.map(row).join('')}</div>` : `<p class="ms-empty">${esc(t('ms.qNone'))}</p>`;
+  }
+  return Object.keys(M.MYSTERY_CATS).map(c => {
+    const qs = M.MYSTERY_QUESTIONS.filter(q => q.cat === c), left = qs.filter(q => !used[q.id]).length;
+    return `<button type="button" class="q-group" data-act="mcat" data-cat="${c}" aria-expanded="${open === c}"><span aria-hidden="true">${CAT_ICONS[c]}</span><b>${esc(M.MYSTERY_CATS[c][lang])}</b><small>${esc(t('ms.qLeft', { n: left }))}</small></button>${
+      open === c ? `<div class="ms-qgrid">${qs.map(row).join('')}</div>` : ''}`;
+  }).join('');
+}
+const secs = n => window.TB_I18N.t('g.secs', { n });
+
+/* The highest place under the top bar where a message covers no button, box or "your turn" line. */
+function toastSpot(el){
+  const box = s => Array.from(document.querySelectorAll(s)).map(x => x.getBoundingClientRect()).filter(r => r.height && r.bottom > 0 && r.top < innerHeight);
+  const bar = box('.screen.active > .topbar, .screen.active > .og-top, .screen.active > .home-top')[0];
+  const busy = box('.screen.active button, .screen.active input, .screen.active select, .screen.active .turn-banner, .screen.active [role="alert"]');
+  const w = el.offsetWidth, h = el.offsetHeight, x = (innerWidth - w) / 2, first = Math.max(12, bar ? bar.bottom + 6 : 0);
+  for (let y = first; y + h < innerHeight - 12; y += 6){
+    if (!busy.some(r => r.left < x + w && r.right > x && r.top < y + h + 4 && r.bottom > y - 4)) return y;
+  }
+  return first;
+}
+function placeToast(){ const el = $('toast'); el.style.top = toastSpot(el) + 'px'; }
 let toastTimer = null;
 function toast(msg){
   const el = $('toast');
   if (!el) return;
   el.textContent = msg;
-  el.classList.add('show');
+  requestAnimationFrame(() => { placeToast(); el.classList.add('show'); });
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
 }
@@ -369,7 +412,7 @@ function recordMatchResult(players, winnerIds){
 }
 
 window.TB = Object.assign(window.TB || {}, {
-  KITS, $, $$, esc, shuffle, pick, randInt, kitOf, kitName, initials, crestHTML,
+  KITS, questionsHTML, secs, placeToast, $, $$, esc, shuffle, pick, randInt, kitOf, kitName, initials, crestHTML,
   loadJSON, saveJSON, seen, night, suggestHTML, toast, Sound, Confetti, renderGoalLine, renderHallOfFame, recordMatchResult,
   STORE_HOF
 });

@@ -70,13 +70,13 @@ html[lang="ar"] .rule-list li{padding-inline-start:0}
 .pill:hover{background:rgba(255,255,255,.09);color:var(--ink)}
 .pill.active{background:var(--lime);color:var(--lime-ink);border-color:transparent}
 .field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;font-size:.78rem;font-weight:800;letter-spacing:.05em;color:var(--ink-faint)}
-.join-form input,.join-inline input,.field input,.field select,.ms-name-row input,.ms-tools input{
+.join-form input,.join-inline input,.field input,.field select,.ms-name-row input,.ms-tools input,.q-search{
   height:52px;padding:0 16px;border-radius:14px;
   background:rgba(0,0,0,.28);border:1px solid var(--line-strong);
   color:var(--ink);font:600 1rem var(--font-b);outline:none;min-width:0;width:100%;
 }
-.join-form input::placeholder,.join-inline input::placeholder,.field input::placeholder,.ms-tools input::placeholder,.ms-name-row input::placeholder{color:var(--ink-faint)}
-.join-form input:focus,.join-inline input:focus,.field input:focus,.field select:focus,.ms-name-row input:focus,.ms-tools input:focus{
+.join-form input::placeholder,.join-inline input::placeholder,.field input::placeholder,.ms-tools input::placeholder,.q-search::placeholder,.ms-name-row input::placeholder{color:var(--ink-faint)}
+.join-form input:focus,.join-inline input:focus,.field input:focus,.field select:focus,.ms-name-row input:focus,.ms-tools input:focus,.q-search:focus{
   border-color:var(--lime);box-shadow:0 0 0 3px rgba(198,255,58,.18);
 }
 .field select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--ink-dim) 50%),linear-gradient(135deg,var(--ink-dim) 50%,transparent 50%);background-position:calc(100% - 20px) 24px,calc(100% - 14px) 24px;background-size:6px 6px;background-repeat:no-repeat;padding-inline-end:40px}
@@ -339,7 +339,7 @@ html[lang="ar"] .msc-name{font-size:1.1rem;line-height:1.4}
 /* ---------------- Group rooms ---------------- */
 .lp-wins{font-weight:800;color:var(--gold);white-space:nowrap}
 .qp-dot.gone{opacity:.45;text-decoration:line-through}
-#om-clock{margin-inline-start:auto;font-variant-numeric:tabular-nums}
+#om-clock{margin-inline-start:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
 #lobby-games .seg{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
 
 /* ---------------- Link-Up cards ---------------- */
@@ -392,8 +392,8 @@ button.fcard.sel{transform:translateY(-5px);border-color:var(--gold);background:
 .lobby-player.im-sel{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
 .im-center{text-align:center;min-height:0}
 
-/* Messages sit at the top so they never cover the main button. */
-#toast{top:calc(12px + env(safe-area-inset-top));bottom:auto;transform:translateX(-50%) translateY(-18px)}
+/* Messages sit near the top; toastSpot in core.js picks a place that covers no button. */
+#toast{width:max-content;top:calc(12px + env(safe-area-inset-top));bottom:auto;transform:translateX(-50%) translateY(-18px)}
 
 /* ---------- Invites, waiting and slow connections ---------- */
 .join-panel.invited{border:2px solid var(--gold)}
@@ -695,3 +695,58 @@ html[lang="ar"] .fx-moment b{font-style:normal;line-height:1.25}
   .tb-mid .fcard.big .fc-ico{font-size:1.5rem}
 }
 @media (prefers-reduced-motion:reduce){.tb-way rect{animation:none}}
+
+/* ---------- Card art: shields in club colours, shirts in country colours ---------- */
+.art{display:grid;width:var(--art,46px);aspect-ratio:1;padding:2px;background:rgba(255,255,255,.6)}
+.art i{display:grid;place-items:center;font:900 calc(var(--art,46px)*.34)/1 var(--font-d);color:var(--ink);background:var(--a);padding-top:12%}
+.art.shield,.art.shield i{-webkit-mask:var(--shape) center/100% 100% no-repeat;mask:var(--shape) center/100% 100% no-repeat;
+  --shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44' preserveAspectRatio='none'%3E%3Cpath d='M22 0 40 5v18c0 11-8 17-18 21C12 40 4 34 4 23V5z'/%3E%3C/svg%3E")}
+.art.shirt,.art.shirt i{-webkit-mask:var(--shape) center/100% 100% no-repeat;mask:var(--shape) center/100% 100% no-repeat;
+  --shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44' preserveAspectRatio='none'%3E%3Cpath d='M15 1 4 6 0 18l8 3 1-3v25h26V18l1 3 8-3L40 6 29 1q-7 8-14 0z'/%3E%3C/svg%3E")}
+.art .k-trim{background:linear-gradient(var(--b) 0 11%,var(--a) 11% 90%,var(--b) 90%)}
+.art .k-stripes{background:repeating-linear-gradient(90deg,var(--b) 0 14.29%,var(--a) 14.29% 28.58%)}
+.art .k-halves{background:linear-gradient(90deg,var(--a) 50%,var(--b) 50%)}
+.art .k-band{background:linear-gradient(90deg,var(--a) 34%,var(--b) 34% 66%,var(--a) 66%)}
+.art .k-sides{background:linear-gradient(90deg,var(--b) 24%,var(--a) 24% 76%,var(--b) 76%)}
+.art .k-chief{background:linear-gradient(var(--b) 30%,var(--a) 30%)}
+.art .k-base{background:linear-gradient(var(--a) 64%,var(--b) 64%)}
+.art .k-checks{background:conic-gradient(var(--b) 25%,var(--a) 0 50%,var(--b) 0 75%,var(--a) 0) 0 0/33.4% 33.4%}
+.art .k-stripes,.art .k-checks{text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff}
+.art .k-chief{padding-top:26%}
+.fcard.big{--art:60px}
+@media (max-width:560px){.cd-hand{--art:38px}}
+@media (max-width:720px){.tb-mid .fcard{--art:38px}.tb-mid .fcard.big{--art:46px}}
+
+/* ---------- Room: settings behind one button ---------- */
+.lobby-set{margin-top:14px}
+.lobby-set summary{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 14px;border-radius:14px;cursor:pointer;list-style:none;background:rgba(255,255,255,.055);border:1px solid var(--line-strong)}
+.lobby-set summary::-webkit-details-marker{display:none}
+.lobby-set summary::after{content:"▾";margin-inline-start:auto;font-size:1.1rem}
+.lobby-set[open] summary::after{transform:rotate(180deg)}
+.ls-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ls-text small{font-size:.78rem;color:var(--ink-dim)}
+.ls-text b{font-size:.92rem;line-height:1.35}
+@media (max-width:560px){
+  .lobby-code-panel{padding:12px 14px}
+  .lobby-code{font-size:3rem}
+  .lobby-qr-wrap{flex-wrap:nowrap;gap:12px;margin-top:6px}
+  #lobby-qr{width:112px;height:112px;padding:5px;border-radius:12px}
+  .lobby-share{min-width:0}
+  .lobby-scan{font-size:.95rem}
+  .lobby-url-label,.lobby-url{display:none}
+  .share-row,.share-row .btn{width:100%}
+}
+
+/* ---------- Mystery Star questions: search and groups ---------- */
+.q-search{width:100%;margin-bottom:8px}
+.q-group{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:8px 14px;margin-top:8px;border-radius:14px;text-align:start;color:var(--ink);background:rgba(255,255,255,.055);border:1px solid var(--line)}
+.q-group b{flex:1}
+.q-group small{color:var(--ink-dim)}
+.q-group[aria-expanded="true"]{border-color:var(--lime)}
+.q-group + .ms-qgrid{margin-top:8px}
+
+.online-err{margin:8px 0;padding:10px 12px;border-radius:12px;background:rgba(255,95,95,.13);border:1px solid rgba(255,95,95,.45)}
+input[aria-invalid="true"]{border-color:#ff7b7b}
+.og-continue .btn{width:100%}
+.og-continue .btn + .btn{margin-top:10px}
+.foot-link{display:inline-block;padding:12px;color:var(--ink-dim);font-size:.85rem}
