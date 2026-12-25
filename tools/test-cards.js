@@ -87,5 +87,12 @@ for (let k = 0; k < 300; k++){
   if (!g.winnerId || g.out[g.winnerId] || uids.length !== deck.length || new Set(uids).size !== deck.length){ ok(false, `match ${k} with ${n} players broke`); break; }
   pass++;
 }
+/* ---- missed turns: three in a row with no sign of life ---- */
+{
+  const g = G.create(['a', 'b'], { hints: false }), miss = id => { g.turnId = id; g.drew = false; return G.timeUp(g).missed; };
+  ok(miss('a') === 1 && miss('b') === 1 && miss('a') === 2, 'missed turns are counted per player');
+  g.turnId = 'a'; g.drew = false; G.draw(g, 'a');
+  ok(G.timeUp(g).missed === 0 && miss('a') === 1, 'any move starts the count again');
+}
 console.log(`Link-Up cards: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -64,6 +64,10 @@ Notes:
 
 A room holds up to 8 players. After each match the host opens the room again and can switch between the games; nobody needs a new code. Each match won adds a 🏆 to the room's scoreboard, which lasts as long as the room.
 
+### Removing players
+
+The host sees a ✕ next to each player in the room, and a 👥 button during a match. The first tap asks, the second removes. In Link-Up and the Mystery Star group hunt, a player who does nothing for three turns in a row is removed automatically (`missedTurns` in `public/js/cards-data.js`). A removed player can come back with the room code after the match and keeps their trophies.
+
 ### Losing connection
 
 If a phone locks, changes network or refreshes, it returns to its seat by itself. The seat is held for 60 seconds. In a duel, not returning in time is a forfeit. In the quiz, a question waits up to 15 seconds, then the match goes on, and the player can still come back later by typing the room code on the same device. Pressing **Leave** gives the seat up.
@@ -116,7 +120,7 @@ Play a card that connects to the last one. No card fits? Take one from the deck:
 - **Cards:** 64 footballers, 12 clubs, 8 countries, 5 leagues and 7 achievements (such as "Won 3+ Champions Leagues").
 - **Connections:** a player to his clubs, country, leagues and achievements; two players who share a club, country or league; a club to its league, country and trophies, or to another club in the same league; a country to its league and trophies.
 - **Special cards:** 🟥 skips the next player, 🔄 changes direction (another turn with two players), 🃏 connects to anything. After 🟥 or 🔄 the card to match stays the same.
-- **Time:** 45 seconds a turn; running out draws a card and passes.
+- **Time:** 45 seconds a turn; running out draws a card and passes. If the player whose turn it is loses connection, the turn is cut to 15 seconds.
 - **Room settings:** 5, 7 or 10 cards each. Hints on lights up the cards that fit; hints off means a wrong card costs one extra card and the turn.
 
 To change the rules or the deck, edit `RULES` and the card tables at the top of `public/js/cards-data.js`. The rules engine is `lib/cards-game.js`.
@@ -209,7 +213,7 @@ rakcha-kouraa/
 └─ tools/
    ├─ test-data.js           Data validation (bilingual coverage, balances, duplicates)
    ├─ test-logic.js          Logic + i18n + HTML shell checks
-   ├─ test-online.js         End-to-end protocol tests against a spawned server (193 checks)
+   ├─ test-online.js         End-to-end protocol tests against a spawned server (201 checks)
    ├─ check-keys.js          Every data-i18n key used exists in i18n.js
    └─ check-ids.js           Every getElementById target exists in index.html
 ```
@@ -235,7 +239,7 @@ rakcha-kouraa/
 set "PATH=E:\node;%PATH%"
 E:\node\node.exe tools\test-data.js      :: data integrity (bilingual, balances, no duplicates)
 E:\node\node.exe tools\test-logic.js     ::  bank, roster, i18n, shell
-E:\node\node.exe tools\test-online.js    :: 193 checks: static server + full online protocol (≈25s, includes a real 20s clock test)
+E:\node\node.exe tools\test-online.js    :: 201 checks: static server + full online protocol (≈25s, includes a real 20s clock test)
 E:\node\node.exe tools\check-keys.js     :: i18n key audit
 E:\node\node.exe tools\check-ids.js      :: DOM id audit 
 ```

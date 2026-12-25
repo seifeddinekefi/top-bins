@@ -75,7 +75,7 @@ async function httpGet(p, headers){
 function startServer(){
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
-      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800', MYSTERY_TURN_MS: '2500', CARD_TURN_MS: '2500', IMPOSTOR_PHASE_MS: '2500', CAREER_STEP_MS: '900', LIVE_DATA: 'off' }), stdio: ['ignore', 'pipe', 'pipe']
+      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800', MYSTERY_TURN_MS: '2500', CARD_TURN_MS: '2500', AWAY_TURN_MS: '700', IMPOSTOR_PHASE_MS: '2500', CAREER_STEP_MS: '900', LIVE_DATA: 'off' }), stdio: ['ignore', 'pipe', 'pipe']
     });
     let out = '';
     const to = setTimeout(() => reject(new Error('server did not start:\n' + out)), 8000);
@@ -875,6 +875,54 @@ async function testCareer(){
   ok(!!(await A.wait(m => m.type === 'lobby', 3000, from)), 'back to the room afterwards');
   A.close(); B2.close();
 }
+async function testRemoving(){
+  console.log('\nRemoving players');
+  const { A, B, jA, jB, code } = await openRoom('cards');
+  const st = (c, pred, from) => c.wait(m => m.type === 'cardsState' && (!pred || pred(m)), 9000, from);
+  const C3 = new Client('C'); await C3.opened;
+  C3.send({ type: 'join', code, name: 'Cy' });
+  const jC = await C3.wait(m => m.type === 'joined');
+  B.send({ type: 'kick', id: jC.you });
+  A.send({ type: 'kick', id: jA.you });
+  A.send({ type: 'kick', id: 'nobody' });
+  await sleep(150);
+  ok(!C3.msgs.some(m => m.type === 'error') && !A.msgs.some(m => m.type === 'error'), 'only the host can remove, and not themselves');
+  let from = A.mark();
+  A.send({ type: 'kick', id: jC.you });
+  const lb = await A.wait(m => m.type === 'lobby', 3000, from);
+  await C3.wait(m => m.type === 'error' && m.code === 'REMOVED');
+  ok(lb.players.length === 2 && !!(await B.wait(m => m.type === 'removed' && m.name === 'Cy' && m.why === 'host')), 'the host removes a player and the others are told');
+  C3.send({ type: 'join', code, name: 'Cy' });
+  await C3.wait(m => m.type === 'joined' && m.you !== jC.you);
+  ok(true, 'a removed player can come back with the code');
+  // Ben's phone sleeps: the connection stays open but he never plays
+  A.send({ type: 'start' });
+  const play = c => { let n = 0; return setInterval(() => { const v = c.msgs.filter(m => m.type === 'cardsState').pop(); if (v && v.phase === 'turn' && v.turnId === v.you2 && n++ < 60) c.send({ type: v.drew ? 'cardPass' : 'cardDraw' }); }, 60); };
+  const youOf = { A: jA.you, C: C3.msgs.filter(m => m.type === 'joined').pop().you };
+  const tag = (c, id) => { const t = setInterval(() => c.msgs.forEach(m => { if (m.type === 'cardsState') m.you2 = id; }), 20); return t; };
+  const timers = [tag(A, youOf.A), tag(C3, youOf.C), play(A), play(C3)];
+  await B.wait(m => m.type === 'error' && m.code === 'REMOVED_IDLE', 14000);
+  let s = await st(A, m => m.players.find(p => p.id === jB.you).out);
+  timers.forEach(clearInterval);
+  ok(s.phase === 'turn' && s.turnId !== jB.you && !s.players.find(p => p.id === jA.you).out, 'three missed turns in a row: removed, and the match goes on');
+  from = A.mark();
+  A.send({ type: 'kick', id: youOf.C });
+  s = await st(A, m => m.phase === 'over', from);
+  ok(s.winnerId === jA.you && s.reason === 'left', 'the host can remove during a match; the last one left wins');
+  from = A.mark(); A.send({ type: 'rematch' });
+  ok((await A.wait(m => m.type === 'lobby', 3000, from)).players.length === 1, 'removed players are not in the next match');
+  A.close(); B.close(); C3.close();
+  // a phone that dies during its own turn
+  const R = await openRoom('cards');
+  R.A.send({ type: 'start' });
+  const t = await st(R.A), dead = t.turnId === R.jA.you ? R.A : R.B, alive = dead === R.A ? R.B : R.A;
+  from = alive.mark(); dead.close();
+  s = await st(alive, m => m.players.some(p => !p.connected), from);
+  ok(s.endsAt - s.now <= 800, 'nobody waits the full time for a dropped player');
+  s = await st(alive, m => m.phase === 'over', from);
+  ok(s.reason === 'left', 'and the seat is freed when they do not return');
+  alive.close();
+}
 async function testDaily(){
   console.log('\nDaily games and no repeats');
   const r = await httpGet('/daily.json'), d = JSON.parse(r.body);
@@ -912,7 +960,7 @@ async function testPublicUrl(){
     await testStatic();
     await testMystery();
     await testQuiz();
-    await Promise.all([testTimeoutAndDisconnect(), testRejoin(), testGroupRoom(), testCards(), testImpostor(), testCareer(), testDaily(), testPublicUrl()]);   // separate rooms
+    await Promise.all([testTimeoutAndDisconnect(), testRejoin(), testGroupRoom(), testCards(), testImpostor(), testCareer(), testRemoving(), testDaily(), testPublicUrl()]);   // separate rooms
     console.log(`\nAll ${passed} online checks passed.`);
   } catch (e) {
     console.error('\n' + (e && e.stack || e));

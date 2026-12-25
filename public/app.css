@@ -445,3 +445,15 @@ button.fcard.sel{transform:translateY(-5px);border-color:var(--gold);background:
 .dy-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 .dy-actions .btn{min-height:52px;padding:12px 20px;font-size:1.1rem}
 .dy-root .btn[hidden]{display:none}
+
+/* ---------- Main game card, removing players ---------- */
+.gc-main{border-color:rgba(180,140,255,.55)}
+.gc-main .gc-ico{width:76px;height:76px;font-size:2.5rem}
+.gc-main .gc-title{font-size:2.2rem}
+html[lang="ar"] .gc-main .gc-title{font-size:1.7rem}
+.kick-btn{margin-inline-start:auto;flex:0 0 auto;min-width:44px;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line-strong);background:rgba(255,95,95,.1);color:#ff9b9b;font-weight:800;font-size:.9rem}
+.lp-wins + .kick-btn,.lp-badge + .kick-btn{margin-inline-start:0}
+.kick-btn.sure{background:#d93636;border-color:#d93636;color:#fff}
+#btn-og-people[hidden],#og-people[hidden]{display:none}
+#og-people{margin-bottom:12px}
+.gc-main .gc-ribbon{position:static;align-self:flex-start;justify-self:start}

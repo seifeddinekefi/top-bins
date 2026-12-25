@@ -31,12 +31,14 @@ const Daily = require('./lib/daily.js');
 const LiveData = require('./lib/live-data.js');
 const { createSite } = require('./lib/site.js');
 
-const GAMES = ['mystery', 'quiz', 'cards', 'impostor', 'career'];
+const GAMES = ['cards', 'mystery', 'quiz', 'impostor', 'career'];
 const minPlayersOf = game => (game === 'impostor' ? Impostor.RULES.minPlayers : 2);
 
 const PORT = Math.max(1, Number(process.env.PORT) || 3000);
 const envMs = (key, dflt) => { const n = Number(process.env[key]); return n > 0 ? n : dflt; };
 const REJOIN_GRACE_MS = envMs('REJOIN_GRACE_MS', 60000);  // how long a dropped player's seat is kept
+const AWAY_TURN_MS = envMs('AWAY_TURN_MS', 15000);        // a card turn is cut to this when its player drops
+const MISSED_TURNS = CARDS.RULES.missedTurns;             // turns in a row without a sign of life: the seat is freed
 const REJOIN_HOLD_MS = envMs('REJOIN_HOLD_MS', 15000);    // how long a quiz question waits for a dropped player
 const TURN_MS = envMs('MYSTERY_TURN_MS', 60000);          // group hunt: time for one turn
 const CARD_TURN_MS = envMs('CARD_TURN_MS', CARDS.RULES.turnSeconds * 1000);
@@ -233,7 +235,7 @@ function bindWs(ws, room, player){ ws.roomCode = room.code; ws.playerId = player
 function handleCreate(ws, msg){
   leaveCurrent(ws);
   if (rooms.size >= MAX_ROOMS){ sendErr(ws, 'SERVER_BUSY', 'Too many rooms'); return; }
-  const game = GAMES.includes(msg.game) ? msg.game : 'mystery';
+  const game = GAMES.includes(msg.game) ? msg.game : 'cards';
   const name = cleanName(msg.name);
   const room = newRoom(game, msg.options);
   room.joinUrl = `${ws.baseUrl}/?code=${room.code}`;
@@ -395,6 +397,24 @@ function handleRematch(ws){
   broadcastLobby(room);
 }
 
+/* Take a player out of the room: why is 'host' (removed by the host) or 'idle' (kept missing turns).
+   They can come back with the room code once the match is over, and keep their trophies. */
+function removePlayer(room, player, why){
+  if (!player || !(player.connected || player.away)) return;
+  const ws = player.ws;
+  rememberWins(room, player);
+  player.token = null;
+  if (ws){ ws.roomCode = null; ws.playerId = null; sendErr(ws, why === 'idle' ? 'REMOVED_IDLE' : 'REMOVED', 'Removed from the room'); }
+  log(`${player.name} removed from room ${room.code} (${why})`);
+  handlePlayerExit(room, player);
+  if (rooms.get(room.code) === room) broadcast(room, { type: 'removed', name: player.name, why });
+}
+function handleKick(ws, msg){
+  const room = requireRoom(ws); const player = requirePlayer(room, ws);
+  if (!room || !player || room.hostId !== player.id || msg.id === player.id) return;
+  removePlayer(room, room.players.find(p => p.id === msg.id), 'host');
+}
+
 function handleLeave(ws){ leaveCurrent(ws); }
 
 /* The socket closed without a "leave": keep the seat for a while so the player can come back. */
@@ -410,6 +430,7 @@ function dropCurrent(ws){
     player.holdTimer = setTimeout(() => { player.holding = false; checkQuizProgress(room); }, REJOIN_HOLD_MS);
   }
   log(`${player.name} lost connection to room ${room.code}`);
+  if (room.cards && room.state === 'playing' && room.cards.turnId === player.id) hurryCardTurn(room);
   if (room.imp && room.state === 'playing'){          // the vote does not wait for someone who dropped
     const before = impostorStep(room.imp);
     if (Impostor.closeVoteIfDone(room.imp, connectedIn(room))){ afterImpostorMove(room, null, before); return; }
@@ -535,7 +556,7 @@ function startHunt(room){
   const star = pickStar(room);
   room.state = 'playing';
   room.mystery = {
-    mode: 'group', phase: 'turn', star, out: {}, misses: [], turnId: null, endsAt: null,
+    mode: 'group', phase: 'turn', star, out: {}, missed: {}, misses: [], turnId: null, endsAt: null,
     picked: {}, used: {}, order: [], pending: null,
     winnerId: null, loserId: null, reason: null, guessId: null
   };
@@ -550,7 +571,10 @@ function armHuntTurn(room){
   clearTimer(room);
   m.endsAt = nowMs() + TURN_MS;
   room.timer = setTimeout(() => {
-    if (room.mystery === m && m.phase !== 'over') nextHuntTurn(room, { kind: 'endTurn', by: m.turnId, timeUp: true });
+    if (room.mystery !== m || m.phase === 'over') return;
+    const by = m.turnId, missed = m.missed[by] = m.phase === 'turn' ? (m.missed[by] || 0) + 1 : 0;
+    nextHuntTurn(room, { kind: 'endTurn', by, timeUp: true });
+    if (missed >= MISSED_TURNS) removePlayer(room, room.players.find(p => p.id === by), 'idle');
   }, TURN_MS);
 }
 function nextHuntTurn(room, event){
@@ -678,9 +702,21 @@ function armCardTurn(room){
   const g = room.cards;
   clearTimer(room);
   g.endsAt = nowMs() + CARD_TURN_MS;
-  room.timer = setTimeout(() => {
-    if (room.cards === g && !g.winnerId) afterCardMove(room, CardsGame.timeUp(g, connectedIn(room)), true);
-  }, CARD_TURN_MS);
+  room.timer = setTimeout(() => cardTimeUp(room, g), CARD_TURN_MS);
+}
+function cardTimeUp(room, g){
+  if (room.cards !== g || g.winnerId) return;
+  const event = CardsGame.timeUp(g, connectedIn(room));
+  afterCardMove(room, event, true);
+  if (event.missed >= MISSED_TURNS) removePlayer(room, room.players.find(p => p.id === event.by), 'idle');
+}
+/* The player whose turn it is lost connection: no need for everyone to wait the full time. */
+function hurryCardTurn(room){
+  const g = room.cards, left = g.endsAt - nowMs();
+  if (left <= AWAY_TURN_MS) return;
+  clearTimer(room);
+  g.endsAt = nowMs() + AWAY_TURN_MS;
+  room.timer = setTimeout(() => cardTimeUp(room, g), AWAY_TURN_MS);
 }
 /* Everyone gets the table; each player gets only their own hand. */
 function broadcastCards(room, event){
@@ -690,7 +726,7 @@ function broadcastCards(room, event){
     phase: g.winnerId ? 'over' : 'turn', turnId: g.turnId, dir: g.dir, drew: g.drew, hints: g.hints,
     top: g.pile[g.pile.length - 1].id, match: g.match, deck: g.deck.length,
     winnerId: g.winnerId, reason: g.reason, endsAt: g.winnerId ? null : g.endsAt, event: event || null, now: nowMs(),
-    players: room.players.map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, wins: p.wins, cards: g.hands[p.id].length, out: !!g.out[p.id] }))
+    players: room.players.map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, wins: p.wins, cards: g.hands[p.id].length, missed: g.missed[p.id] || 0, out: !!g.out[p.id] }))
   };
   room.players.forEach(p => { if (p.connected) send(p.ws, Object.assign({}, base, { hand: g.hands[p.id] })); });
 }
@@ -1075,6 +1111,7 @@ wss.on('connection', (ws, req) => {
         case 'setOptions': handleSetOptions(ws, msg); break;
         case 'setGame': handleSetGame(ws, msg); break;
         case 'start': handleStart(ws); break;
+        case 'kick': handleKick(ws, msg); break;
         case 'rematch': handleRematch(ws); break;
         case 'mysteryPick': handleMysteryPick(ws, msg); break;
         case 'mysteryAsk': handleMysteryAsk(ws, msg); break;
@@ -1102,7 +1139,7 @@ const heartbeat = setInterval(() => {
     ws.isAlive = false;
     try { ws.ping(); } catch (e) {}
   });
-}, 25000);
+}, 15000);                                            // a phone that died is noticed within 30 seconds
 heartbeat.unref();
 
 /* ---------------- Boot ---------------- */

@@ -11,6 +11,7 @@ const RULES = {
   handSizes: [5, 7, 10],
   handSize: 7,
   turnSeconds: 45,
+  missedTurns: 3,               // turns in a row that may run out before the player is removed
   wrongCardPenalty: 1,          // cards drawn for a wrong card when hints are off
   copies: { player: 1, club: 2, nation: 1, league: 3, honour: 2, red: 6, sub: 6, wild: 10 }
 };

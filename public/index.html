@@ -73,6 +73,25 @@
       <p class="join-err" id="home-join-err" role="alert" hidden></p>
     </div>
 
+    <article class="game-card gc-violet gc-main" id="card-cards">
+      <span class="gc-ribbon" data-i18n="home.badge"></span>
+      <div class="gc-head">
+        <div class="gc-ico" aria-hidden="true">🃏</div>
+        <div class="gc-text">
+          <h3 class="gc-title" data-i18n="home.cdTitle"></h3>
+          <span class="gc-players" data-i18n="home.p2to8"></span>
+        </div>
+      </div>
+      <p class="gc-sub" data-i18n="home.cdSub"></p>
+      <div class="gc-actions">
+        <button class="btn btn-gold" id="btn-cd-online" type="button" data-i18n="home.tbOnline"></button>
+      </div>
+      <details class="gc-how">
+        <summary data-i18n="home.howPlay"></summary>
+        <p data-i18n="cd.note"></p>
+      </details>
+    </article>
+
     <div class="dy-head"><h2 class="section-title" data-i18n="dy.section"></h2><span class="dy-next" id="dy-next"></span></div>
     <div class="game-cards">
       <article class="game-card gc-gold">
@@ -106,7 +125,6 @@
     <h2 class="section-title" data-i18n="home.pickGame"></h2>
     <div class="game-cards">
       <article class="game-card gc-gold" id="card-mystery">
-        <span class="gc-ribbon" data-i18n="home.badge"></span>
         <div class="gc-head">
           <div class="gc-ico" aria-hidden="true">⭐</div>
           <div class="gc-text">
@@ -127,23 +145,6 @@
             <li data-i18n="ms.rule3"></li>
             <li data-i18n="ms.rule4"></li>
           </ol>
-        </details>
-      </article>
-      <article class="game-card gc-violet" id="card-cards">
-        <div class="gc-head">
-          <div class="gc-ico" aria-hidden="true">🃏</div>
-          <div class="gc-text">
-            <h3 class="gc-title" data-i18n="home.cdTitle"></h3>
-            <span class="gc-players" data-i18n="home.p2to8"></span>
-          </div>
-        </div>
-        <p class="gc-sub" data-i18n="home.cdSub"></p>
-        <div class="gc-actions">
-          <button class="btn btn-gold" id="btn-cd-online" type="button" data-i18n="home.tbOnline"></button>
-        </div>
-        <details class="gc-how">
-          <summary data-i18n="home.howPlay"></summary>
-          <p data-i18n="cd.note"></p>
         </details>
       </article>
       <article class="game-card gc-red" id="card-impostor">
@@ -534,9 +535,9 @@
         </label>
         <label class="field"><span data-i18n="on.gameLabel"></span>
           <select id="on-game">
+            <option value="cards" data-i18n="on.gameCards"></option>
             <option value="mystery" data-i18n="on.gameMystery"></option>
             <option value="quiz" data-i18n="on.gameQuiz"></option>
-            <option value="cards" data-i18n="on.gameCards"></option>
             <option value="impostor" data-i18n="on.gameImpostor"></option>
             <option value="career" data-i18n="on.gameCareer"></option>
           </select>
@@ -596,8 +597,10 @@
       <span class="chip chip-cat" id="og-game-chip"></span>
       <span class="og-spacer"></span>
       <button class="pill-btn lang-btn" type="button"><span aria-hidden="true">🌐</span> <span class="lang-label" data-i18n="lang.switch"></span></button>
+      <button class="icon-btn" id="btn-og-people" type="button" data-i18n-aria="on.manageAria" aria-controls="og-people" hidden>👥</button>
       <button class="icon-btn" id="btn-og-leave" type="button" aria-label="Leave room">✕</button>
     </div>
+    <div class="panel" id="og-people" hidden></div>
     <div id="og-root"></div>
   </section>
 </div>
