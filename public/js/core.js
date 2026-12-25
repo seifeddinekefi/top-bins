@@ -85,6 +85,22 @@ const night = {
   save(wins){ saveJSON(STORE_NIGHT, { wins: wins || 0, at: Date.now() }); }
 };
 
+/* Suggestions under a "type a name" box. The page handles taps on [data-pid]. */
+function suggestHTML(query, picked, opts){
+  const o = opts || {}, S = window.TB_SEARCH, M = window.TB_MYSTERY, ar = window.TB_I18N.getLang() === 'ar', t = window.TB_I18N.t;
+  const row = id => {
+    const p = M.findPlayer(id), nat = M.NATIONS[p.nat], pos = M.POSITIONS[p.pos];
+    return `<button type="button" class="ms-pick${picked === id ? ' sel' : ''}" ${o.act ? `data-act="${o.act}" ` : ''}data-pid="${id}" aria-pressed="${picked === id}">
+      <span class="mp-main"><span class="mp-name">${esc(M.playerName(p, ar ? 'ar' : 'en'))}</span>
+      <span class="mp-pos">${esc([ar ? nat.ar : nat.en, ar ? pos.ar : pos.en, p.born].filter(Boolean).join(' · '))}</span></span></button>`;
+  };
+  if (picked && M.findPlayer(picked)) return row(picked);
+  const wait = S.loading() ? `<p class="ms-empty">${esc(t('pk.loading'))}</p>` : '';
+  if (!S.ready(query)) return wait || `<p class="ms-empty">${esc(t('pk.hint'))}</p>`;
+  const found = S.find(query, o.skip);
+  return found.map(row).join('') + (wait || (found.length ? '' : `<p class="ms-empty">${esc(t('pk.none'))}</p>`));
+}
+
 let toastTimer = null;
 function toast(msg){
   const el = $('toast');
@@ -343,7 +359,7 @@ function recordMatchResult(players, winnerIds){
 
 window.TB = Object.assign(window.TB || {}, {
   KITS, $, $$, esc, shuffle, pick, randInt, kitOf, kitName, initials, crestHTML,
-  loadJSON, saveJSON, seen, night, toast, Sound, Confetti, renderGoalLine, renderHallOfFame, recordMatchResult,
+  loadJSON, saveJSON, seen, night, suggestHTML, toast, Sound, Confetti, renderGoalLine, renderHallOfFame, recordMatchResult,
   STORE_HOF
 });
 })();

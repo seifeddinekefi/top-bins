@@ -9,9 +9,8 @@ const C = window.TB_CARDS;
 const GAME_TITLES = { cards: 'home.cdTitle', mystery: 'home.msTitle', quiz: 'home.tbTitle', impostor: 'home.imTitle', career: 'home.cpTitle' };
 const GAME_LABELS = { mystery: 'on.gameMystery', quiz: 'on.gameQuiz', cards: 'on.gameCards', impostor: 'on.gameImpostor', career: 'on.gameCareer' };
 const { $, $$, esc, toast, Sound, Confetti, initials, crestHTML, kitOf } = TB;
-const { MYSTERY_PLAYERS, MYSTERY_QUESTIONS, MYSTERY_CATS, POSITIONS, NATIONS } = M;
+const { MYSTERY_QUESTIONS, MYSTERY_CATS, POSITIONS, NATIONS } = M;
 
-const POS_LIST = ['all', 'GK', 'DF', 'MF', 'FW'];
 const CAT_LIST = ['all', 'pos', 'nat', 'honors', 'league', 'club', 'era'];
 
 function isAr(){ return getLang() === 'ar'; }
@@ -28,7 +27,7 @@ function defaultMs(){
   return {
     players: [], phase: null, turnId: null, picked: [], order: [], pending: null,
     sel: null, pos: 'all', query: '', pickSent: false, askSent: false, turnCat: 'all',
-    guessOpen: false, guessSel: null, guessPos: 'all', guessQuery: '', guessSent: false,
+    guessOpen: false, guessSel: null, guessQuery: '', guessSent: false,
     over: null, overKey: '',
     mode: 'duel', out: [], misses: [], endsAt: null, offset: 0
   };
@@ -463,7 +462,11 @@ function renderPeople(){
     `<div class="lobby-player${p.connected ? '' : ' away'}">${crestHTML(p, 'crest-sm')}<span class="lp-name">${esc(p.name)}</span>${p.connected ? '' : `<span class="lp-badge">${esc(t('on.away'))}</span>`}${kickButtonHTML(p)}</div>`).join('')}</div>` : '';
 }
 
+/* Games where people name footballers need the long list, also to show names others typed. */
+const NAMING = ['mystery', 'impostor', 'career'];
+function listReady(){ if (NAMING.includes(net.game) && TB.screen() === 'screen-online-game') renderGame(); }
 function showGameScreen(){
+  if (NAMING.includes(net.game)) window.TB_SEARCH.load(listReady);
   TB.show('screen-online-game');
   $('og-room-chip').textContent = t('on.roomChip', { code: net.code || '----' });
   $('og-game-chip').textContent = t(GAME_TITLES[net.game]);
@@ -527,7 +530,7 @@ function handleMysteryState(m){
   if (ev.kind){
     ms.guessOpen = false; ms.guessSel = null;
     if (ev.kind === 'start' || ev.kind === 'duelStart' || ev.kind === 'endTurn'){ ms.sel = null; }
-    if (ev.kind === 'start' || ev.kind === 'duelStart'){ ms.pos = 'all'; ms.query = ''; ms.turnCat = 'all'; }
+    if (ev.kind === 'start' || ev.kind === 'duelStart'){ ms.query = ''; ms.turnCat = 'all'; }
   }
   // sounds / toasts
   if (ev.kind === 'pick'){
@@ -574,30 +577,19 @@ function handleMysteryOver(m){
   }
 }
 
-function posPillsHTML(which){
-  const ms = net.ms;
-  const cur = which === 'guess' ? ms.guessPos : ms.pos;
-  return POS_LIST.map(pos => `<button type="button" class="pill${cur === pos ? ' active' : ''}" data-act="mpos" data-which="${which}" data-pos="${pos}">${esc(pos === 'all' ? t('ms.posAll') : (isAr() ? POSITIONS[pos].shortAr : POSITIONS[pos].shortEn))}</button>`).join('');
-}
+/* The name search: guess = naming someone's star, otherwise choosing your own. */
 function mysteryRosterHTML(guess){
   const ms = net.ms;
-  const pos = guess ? ms.guessPos : ms.pos;
-  const rawQ = (guess ? ms.guessQuery : ms.query) || '';
-  const sel = guess ? ms.guessSel : ms.sel;
-  const q = rawQ.trim().toLowerCase();
-  const list = MYSTERY_PLAYERS.filter(p => (pos === 'all' || p.pos === pos) && (!q || p.name.en.toLowerCase().includes(q) || p.name.ar.includes(q) || p.id.includes(q)));
-  if (!list.length) return `<p class="ms-empty">${esc(t('ms.noResults'))}</p>`;
-  return list.map(p => {
-    const nat = NATIONS[p.nat];
-    const posTxt = isAr() ? POSITIONS[p.pos].shortAr : POSITIONS[p.pos].shortEn;
-    return `<button type="button" class="ms-pick${sel === p.id ? ' sel' : ''}" data-act="mpick" data-pid="${p.id}">
-      <span class="mp-main">
-        <span class="mp-name">${esc(M.playerName(p, lang()))}</span>
-        <span class="mp-pos">${esc(posTxt)} · ${esc(isAr() && nat ? nat.ar : (nat ? nat.en : p.nat))}</span>
-      </span>
-      <span class="mp-num">#${p.num}</span>
-    </button>`;
-  }).join('');
+  return TB.suggestHTML(guess ? ms.guessQuery : ms.query, guess ? ms.guessSel : ms.sel, { act: 'mpick' });
+}
+function pickBoxHTML(guess){
+  const ms = net.ms;
+  return `<div class="panel ms-pick-panel">
+      <div class="ms-tools">
+        <input id="om-search" data-ms-search="${guess ? 'guess' : 'pick'}" type="search" value="${esc(guess ? ms.guessQuery : ms.query)}" placeholder="${esc(t('pk.ph'))}" autocomplete="off" spellcheck="false" aria-label="${esc(t('ms.searchPlayer'))}">
+      </div>
+      <div class="ms-roster" id="om-roster">${mysteryRosterHTML(guess)}</div>
+    </div>`;
 }
 function updateMysteryList(){
   const ms = net.ms;
@@ -640,13 +632,7 @@ function mysteryPickViewHTML(){
       <h2 class="ms-title">${esc(t('om.pickTitle', { name: me.name }))}</h2>
       <p class="ms-note">${esc(t('om.pickNote', { other: opp.name }))}</p>
     </div>
-    <div class="panel ms-pick-panel">
-      <div class="ms-tools">
-        <input id="om-search" data-ms-search="pick" type="search" value="${esc(ms.query)}" placeholder="${esc(t('ms.searchPlayer'))}" autocomplete="off" spellcheck="false" aria-label="${esc(t('ms.searchPlayer'))}">
-        <div class="pill-row">${posPillsHTML('pick')}</div>
-      </div>
-      <div class="ms-roster" id="om-roster">${mysteryRosterHTML(false)}</div>
-    </div>
+    ${pickBoxHTML(false)}
     <div class="ms-sticky">
       <button class="btn btn-primary btn-xl" id="btn-om-confirm" data-act="mpick-confirm" ${(sel && !ms.pickSent) ? '' : 'disabled'}>${esc(sel ? t('ms.pickConfirm', { name: pName(sel.id) }) : t('ms.pickHint'))}</button>
     </div>`;
@@ -699,13 +685,7 @@ function mysteryTurnViewHTML(){
         <h2 class="ms-title">${esc(t('om.guessTitle', { name: opp.name }))}</h2>
         <p class="ms-warn">${esc(t('om.guessWarn'))}</p>
       </div>
-      <div class="panel ms-pick-panel">
-        <div class="ms-tools">
-          <input id="om-search" data-ms-search="guess" type="search" value="${esc(ms.guessQuery)}" placeholder="${esc(t('ms.searchPlayer'))}" autocomplete="off" spellcheck="false" aria-label="${esc(t('ms.searchPlayer'))}">
-          <div class="pill-row">${posPillsHTML('guess')}</div>
-        </div>
-        <div class="ms-roster" id="om-roster">${mysteryRosterHTML(true)}</div>
-      </div>
+      ${pickBoxHTML(true)}
       <div class="ms-sticky ms-sticky-pair">
         <button class="btn btn-ghost" data-act="mguess-back" ${ms.guessSent ? 'disabled' : ''}>${esc(t('om.guessBack'))}</button>
         <button class="btn btn-gold" id="btn-om-confirm" data-act="mguess-confirm" ${(sel && !ms.guessSent) ? '' : 'disabled'}>${esc(ms.guessSent ? t('om.guessWait') : (sel ? t('om.guessConfirm', { name: pName(sel.id) }) : t('om.guessNeedPick')))}</button>
@@ -801,13 +781,7 @@ function huntViewHTML(){
         <h2 class="ms-title">${esc(t('oh.guessTitle'))}</h2>
         <p class="ms-warn">${esc(t('oh.guessWarn'))}</p>
       </div>
-      <div class="panel ms-pick-panel">
-        <div class="ms-tools">
-          <input id="om-search" data-ms-search="guess" type="search" value="${esc(ms.guessQuery)}" placeholder="${esc(t('ms.searchPlayer'))}" autocomplete="off" spellcheck="false" aria-label="${esc(t('ms.searchPlayer'))}">
-          <div class="pill-row">${posPillsHTML('guess')}</div>
-        </div>
-        <div class="ms-roster" id="om-roster">${mysteryRosterHTML(true)}</div>
-      </div>
+      ${pickBoxHTML(true)}
       <div class="ms-sticky ms-sticky-pair">
         <button class="btn btn-ghost" data-act="mguess-back" ${ms.guessSent ? 'disabled' : ''}>${esc(t('om.guessBack'))}</button>
         <button class="btn btn-gold" id="btn-om-confirm" data-act="mguess-confirm" ${(sel && !ms.guessSent) ? '' : 'disabled'}>${esc(ms.guessSent ? t('om.guessWait') : (sel ? t('om.guessConfirm', { name: pName(sel.id) }) : t('om.guessNeedPick')))}</button>
@@ -1446,7 +1420,7 @@ function handleImpostorState(m){
     if (m.phase === 'clue' && m.turnId === net.you && ev.kind !== 'start') Sound.tick();
     if (m.phase === 'vote' && was === 'clue') Sound.whistle('double');
   }
-  if (m.phase === 'guess' && was !== 'guess'){ Object.assign(net.ms, { guessOpen: true, guessSel: null, guessPos: 'all', guessQuery: '', guessSent: false }); Sound.riser(); }
+  if (m.phase === 'guess' && was !== 'guess'){ Object.assign(net.ms, { guessOpen: true, guessSel: null, guessQuery: '', guessSent: false }); Sound.riser(); }
   if (m.phase === 'over') stopTick(); else ensureTick();
   showGameScreen();
   if (m.phase === 'over' && !im.overKey){
@@ -1510,13 +1484,7 @@ function impostorViewHTML(){
       <div class="panel wait-panel"><div class="wait-ico" aria-hidden="true">🕵️</div><h2 class="wait-title">${esc(t('im.lastChance', { name: imName(im.impostorId) }))}</h2></div>${cluesHTML()}`;
   const ms = net.ms, sel = ms.guessSel ? M.findPlayer(ms.guessSel) : null;
   return `${banner(t('im.youCaught'), true)}${cluesHTML()}
-    <div class="panel ms-pick-panel">
-      <div class="ms-tools">
-        <input id="om-search" data-ms-search="guess" type="search" value="${esc(ms.guessQuery)}" placeholder="${esc(t('ms.searchPlayer'))}" autocomplete="off" spellcheck="false" aria-label="${esc(t('ms.searchPlayer'))}">
-        <div class="pill-row">${posPillsHTML('guess')}</div>
-      </div>
-      <div class="ms-roster" id="om-roster">${mysteryRosterHTML(true)}</div>
-    </div>
+    ${pickBoxHTML(true)}
     <div class="ms-sticky"><button class="btn btn-gold" id="btn-om-confirm" data-act="mguess-confirm" ${(sel && !ms.guessSent) ? '' : 'disabled'}>${esc(ms.guessSent ? t('om.guessWait') : (sel ? t('om.guessConfirm', { name: pName(sel.id) }) : t('om.guessNeedPick')))}</button></div>`;
 }
 const IM_REASONS = { guessed: 'im.overGuessed', caught: 'im.overCaught', wrongVote: 'im.overWrongVote', tie: 'im.overTie', impostorLeft: 'im.overImpostorLeft', crewLeft: 'im.overCrewLeft' };
@@ -1557,7 +1525,7 @@ function handleCareerState(m){
   TB.seen.add('career', m.star);
   Object.assign(cp, m, { offset: (m.now || Date.now()) - Date.now() });
   ms.guessOpen = true; ms.guessSent = false;
-  if (newRound){ ms.guessSel = null; ms.guessPos = 'all'; ms.guessQuery = ''; }
+  if (newRound){ ms.guessSel = null; ms.guessQuery = ''; }
   if (ev.kind === 'round') Sound.whistle('double');
   else if (ev.kind === 'club') Sound.pop();
   else if (ev.kind === 'nobody') Sound.ooh();
@@ -1604,13 +1572,7 @@ function careerViewHTML(){
   if (me.out) return `${top}<p class="away-note">${esc(t('im.watching'))}</p>`;
   if (locked) return `${top}<p class="away-note" role="status">${esc(t(all ? 'cp.lockedLast' : 'cp.locked'))}</p>`;
   return `${top}
-    <div class="panel ms-pick-panel">
-      <div class="ms-tools">
-        <input id="om-search" data-ms-search="guess" type="search" value="${esc(ms.guessQuery)}" placeholder="${esc(t('ms.searchPlayer'))}" autocomplete="off" spellcheck="false" aria-label="${esc(t('ms.searchPlayer'))}">
-        <div class="pill-row">${posPillsHTML('guess')}</div>
-      </div>
-      <div class="ms-roster" id="om-roster">${mysteryRosterHTML(true)}</div>
-    </div>
+    ${pickBoxHTML(true)}
     <div class="ms-sticky"><button class="btn btn-gold" id="btn-om-confirm" data-act="mguess-confirm" ${(sel && !ms.guessSent) ? '' : 'disabled'}>${esc(ms.guessSent ? t('om.guessWait') : (sel ? t('om.guessConfirm', { name: pName(sel.id) }) : t('om.guessNeedPick')))}</button></div>`;
 }
 function careerOverHTML(){
@@ -1639,14 +1601,9 @@ function onRootClick(e){
   if (act === 'mpick'){
     const ms = net.ms, pid = el.dataset.pid; if (!pid) return;
     const guess = ms.guessOpen && ms.phase !== 'pick';
-    if (guess){ if (ms.guessSent) return; ms.guessSel = pid; }
-    else { if (ms.pickSent) return; ms.sel = pid; }
+    if (guess){ if (ms.guessSent) return; ms.guessSel = pid; ms.guessQuery = pName(pid); }
+    else { if (ms.pickSent) return; ms.sel = pid; ms.query = pName(pid); }
     Sound.pop(); renderGame(); return;
-  }
-  if (act === 'mpos'){
-    const ms = net.ms, which = el.dataset.which, pos = el.dataset.pos;
-    if (which === 'guess') ms.guessPos = pos; else ms.pos = pos;
-    Sound.key(); renderGame(); return;
   }
   if (act === 'mpick-confirm'){
     const ms = net.ms; if (ms.pickSent || !ms.sel) return;
@@ -1666,7 +1623,7 @@ function onRootClick(e){
   }
   if (act === 'mguess-open'){
     const ms = net.ms;
-    ms.guessOpen = true; ms.guessSel = null; ms.guessPos = 'all'; ms.guessQuery = ''; ms.guessSent = false;
+    ms.guessOpen = true; ms.guessSel = null; ms.guessQuery = ''; ms.guessSent = false;
     Sound.pop(); renderGame(); return;
   }
   if (act === 'mguess-back'){
@@ -1727,7 +1684,7 @@ function onRootInput(e){
   if (e.target.id === 'im-clue'){ net.im.text = e.target.value; return; }
   const tgt = e.target.closest('[data-ms-search]'); if (!tgt) return;
   const which = tgt.dataset.msSearch;
-  if (which === 'pick') net.ms.query = tgt.value; else net.ms.guessQuery = tgt.value;
+  if (which === 'pick'){ net.ms.query = tgt.value; net.ms.sel = null; } else { net.ms.guessQuery = tgt.value; net.ms.guessSel = null; }
   updateMysteryList();
 }
 

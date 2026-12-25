@@ -208,9 +208,9 @@ const MYSTERY_PLAYERS = RAW.map((r, index) => {
   };
 });
 
-const BY_ID = {};
+const BY_ID = Object.create(null);
 MYSTERY_PLAYERS.forEach(p => { BY_ID[p.id] = p; });
-const Q_BY_ID = {};
+const Q_BY_ID = Object.create(null);
 MYSTERY_QUESTIONS.forEach(q => { Q_BY_ID[q.id] = q; });
 
 /* Clubs a footballer joined after this file was checked: [{ key, leagues }]. Replaces the last call's. */
@@ -228,11 +228,47 @@ function setNewClubs(id, list){
   put(p.leagues, base.leagues, 'league_', [].concat(...list.map(c => c.leagues)));
 }
 
-function findPlayer(id){ return BY_ID[id] || null; }
+/* Everyone else (footballers.js): thousands of footballers who can be picked and guessed, but are never
+   chosen as the secret one by the game. Records are only unpacked when somebody asks for them. */
+const FLAGS = [].concat(
+  ['real', 'barca', 'utd', 'liverpool', 'chelsea', 'arsenal', 'city', 'bayern', 'juventus', 'psg', 'inter', 'milan'].map(k => 'club_' + k),
+  ['pl', 'laliga', 'seriea', 'bundesliga', 'ligue1', 'mls', 'saudi'].map(k => 'league_' + k),
+  ['wc', 'ucl', 'bdor', 'euro', 'copa', 'afcon', 'wcfinal'], ['era_2000', 'era_2010']);
+const OTHERS = new Map();                                    // id -> packed row
+let LIST = MYSTERY_PLAYERS.map(p => ({ id: p.id, en: p.name.en, ar: p.name.ar }));
+/* nations: { code: [English, Arabic] }. rows, most famous first: a known id alone, or id|English|Arabic|country|position|born|flags. */
+function addPlayers(data){
+  Object.keys(data.nations).forEach(k => { if (!NATIONS[k]) NATIONS[k] = { en: data.nations[k][0], ar: data.nations[k][1] }; });
+  data.africa.forEach(k => AFRICA.add(k));
+  data.southAmerica.forEach(k => SOUTH_AMERICA.add(k));
+  LIST = data.rows.split('\n').map(row => {
+    const f = row.split('|');
+    if (BY_ID[f[0]]) return { id: f[0], en: BY_ID[f[0]].name.en, ar: BY_ID[f[0]].name.ar };
+    OTHERS.set(f[0], f);
+    return { id: f[0], en: f[1], ar: f[2] || f[1] };
+  });
+}
+function unpack(f){
+  const bits = parseInt(f[6] || '0', 36), attrs = { [f[4].toLowerCase()]: true }, has = FLAGS.filter((k, i) => Math.floor(bits / 2 ** i) % 2);
+  has.forEach(k => { attrs[k] = true; });
+  if (Q_BY_ID['nat_' + f[3].toLowerCase()] && f[3] !== 'SA') attrs['nat_' + f[3].toLowerCase()] = true;
+  if (AFRICA.has(f[3])) attrs.nat_africa = true;
+  if (SOUTH_AMERICA.has(f[3])) attrs.nat_sa = true;
+  const list = prefix => has.filter(k => k.startsWith(prefix)).map(k => k.slice(prefix.length));
+  return {
+    id: f[0], name: { en: f[1], ar: f[2] || f[1] }, nat: f[3], pos: f[4], born: Number(f[5]) || null,
+    clubs: list('club_'), leagues: list('league_'), eras: list('era_'),
+    honors: has.filter(k => !/_|^wcfinal$/.test(k)), attrs
+  };
+}
+function findPlayer(id){
+  if (!BY_ID[id] && OTHERS.has(id)){ const p = unpack(OTHERS.get(id)); OTHERS.delete(id); BY_ID[id] = p; }
+  return BY_ID[id] || null;
+}
 function findQuestion(id){ return Q_BY_ID[id] || null; }
 /* The engine's source of truth: true/false for a given secret player. */
 function answerQuestion(qid, playerOrId){
-  const p = typeof playerOrId === 'string' ? BY_ID[playerOrId] : playerOrId;
+  const p = typeof playerOrId === 'string' ? findPlayer(playerOrId) : playerOrId;
   if (!p || !Q_BY_ID[qid]) return false;
   return p.attrs[qid] === true;
 }
@@ -241,6 +277,7 @@ function questionText(q, lang){ return lang === 'ar' ? q.ar : q.en; }
 
 return {
   POSITIONS, NATIONS, MYSTERY_CATS, MYSTERY_QUESTIONS, MYSTERY_PLAYERS,
+  FLAGS, addPlayers, everyone: () => LIST, wide: () => LIST.length > MYSTERY_PLAYERS.length,
   findPlayer, findQuestion, answerQuestion, setNewClubs, playerName, questionText
 };
 });

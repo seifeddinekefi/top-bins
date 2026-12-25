@@ -17,11 +17,13 @@
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="manifest" href="site.webmanifest">
+<link id="footballers-file" rel="footballers" href="js/footballers.js">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="app.css">
 <script defer src="js/questions.js"></script>
 <script defer src="js/questions-ar.js"></script>
 <script defer src="js/mystery-data.js"></script>
+<script defer src="js/player-search.js"></script>
 <script defer src="js/cards-people.js"></script>
 <script defer src="js/cards-data.js"></script>
 <script defer src="js/i18n.js"></script>
@@ -220,7 +222,7 @@
     <div class="dy-root" id="dy-root"></div>
     <div id="dy-form" class="dy-root" hidden>
       <div class="panel ms-pick-panel">
-        <div class="ms-tools"><input id="dy-search" type="search" data-i18n-ph="ms.searchPlayer" data-i18n-aria="ms.searchPlayer" autocomplete="off" spellcheck="false"></div>
+        <div class="ms-tools"><input id="dy-search" type="search" data-i18n-ph="pk.ph" data-i18n-aria="ms.searchPlayer" autocomplete="off" spellcheck="false"></div>
         <div class="ms-roster" id="dy-roster"></div>
       </div>
       <div class="ms-sticky ms-sticky-pair">
@@ -417,8 +419,7 @@
     </div>
     <div class="panel ms-pick-panel">
       <div class="ms-tools">
-        <input id="ms-pick-search" type="search" data-i18n-ph="ms.searchPlayer" autocomplete="off" spellcheck="false">
-        <div class="pill-row" id="ms-pick-pos"></div>
+        <input id="ms-pick-search" type="search" data-i18n-ph="pk.ph" autocomplete="off" spellcheck="false">
       </div>
       <div class="ms-roster" id="ms-pick-roster"></div>
     </div>
@@ -488,8 +489,7 @@
     </div>
     <div class="panel">
       <div class="ms-tools">
-        <input id="ms-guess-search" type="search" data-i18n-ph="ms.searchPlayer" autocomplete="off" spellcheck="false">
-        <div class="pill-row" id="ms-guess-pos"></div>
+        <input id="ms-guess-search" type="search" data-i18n-ph="pk.ph" autocomplete="off" spellcheck="false">
       </div>
       <div class="ms-roster" id="ms-guess-roster"></div>
     </div>

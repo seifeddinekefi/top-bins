@@ -47,6 +47,7 @@ const MAX_PLAYERS = 8;
 const MAX_ROOMS = envMs('MAX_ROOMS', 500);
 const MAX_MSGS_PER_SEC = 100;
 const PUBLIC_DIR = path.join(__dirname, 'public');
+MYSTERY.addPlayers(require('./public/js/footballers.js'));      // anyone can be picked or guessed
 const KNOWN = { quiz: new Set(QUESTIONS.map(q => q.id)), star: new Set(MYSTERY.MYSTERY_PLAYERS.map(p => p.id)), career: new Set(Career.STARS) };
 const nights = Night.create();
 const daily = Daily.createDaily([...KNOWN.star], Career.STARS);

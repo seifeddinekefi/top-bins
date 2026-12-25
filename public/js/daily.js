@@ -89,6 +89,7 @@ function leagueName(k){
   return c ? L(c) : t(k === 'mls' ? 'dy.mls' : 'dy.saudi');
 }
 function guessHTML(id, n){
+  if (!M.findPlayer(id)) return `<li class="panel dy-guess"><b class="dy-name">${n}. ${esc(t('pk.loading'))}</b></li>`;
   return `<li class="panel dy-guess"><b class="dy-name">${n}. ${esc(nameOf(id))}</b><div class="dy-cells">${compare(M.findPlayer(id), M.findPlayer(today.star)).map(c =>
     `<div class="dy-cell ${c.mark}"><small>${esc(c.label)} <span aria-label="${esc(t(c.mark === 'yes' ? 'dy.yes' : c.mark === 'part' ? 'dy.part' : 'dy.no'))}">${c.mark === 'yes' ? '✓' : c.mark === 'part' ? '≈' : '✕'}</span></small><span>${esc(c.text)}</span></div>`).join('')}</div></li>`;
 }
@@ -134,11 +135,7 @@ function render(){
   if (!done){ $('btn-dy-skip').hidden = mode === 'star' || left === 1; renderRoster(); }
 }
 function renderRoster(){
-  const g = gameOf(mode), q = query.trim().toLowerCase();
-  const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const list = M.MYSTERY_PLAYERS.filter(p => !g.tries.includes(p.id) && (!q || plain(p.name.en).includes(plain(q)) || p.name.ar.includes(q)));
-  $('dy-roster').innerHTML = list.map(p => `<button type="button" class="ms-pick${picked === p.id ? ' sel' : ''}" data-pid="${p.id}"><span class="mp-main"><span class="mp-name">${esc(nameOf(p.id))}</span></span></button>`).join('')
-    || `<p class="ms-empty">${esc(t('ms.noResults'))}</p>`;
+  $('dy-roster').innerHTML = TB.suggestHTML(query, picked, { skip: gameOf(mode).tries });
   const btn = $('btn-dy-guess');
   btn.disabled = !picked;
   btn.textContent = picked ? t('dy.guess', { name: nameOf(picked) }) : t('dy.pick');
@@ -152,9 +149,12 @@ function renderHome(){
   });
   $('dy-next').textContent = today ? timeLeft() : '';
 }
+/* The long list has arrived: earlier guesses may be in it too. */
+function listReady(){ if (TB.screen() === 'screen-daily') render(); }
 function open(kind){
   mode = kind; picked = null; query = ''; $('dy-search').value = '';
   if (!today) load();
+  window.TB_SEARCH.load(listReady);
   TB.show('screen-daily'); render();
 }
 
@@ -180,10 +180,10 @@ function init(){
   $('btn-dy-back').addEventListener('click', () => TB.show('screen-home'));
   $('btn-dy-guess').addEventListener('click', () => { if (picked && today) attempt(picked); });
   $('btn-dy-skip').addEventListener('click', () => { if (today) attempt(null); });
-  $('dy-search').addEventListener('input', e => { query = e.target.value; renderRoster(); });
+  $('dy-search').addEventListener('input', e => { query = e.target.value; picked = null; renderRoster(); });
   $('dy-roster').addEventListener('click', e => {
     const b = e.target.closest('[data-pid]');
-    if (b){ picked = b.dataset.pid; Sound.pop(); renderRoster(); }
+    if (b){ picked = b.dataset.pid; query = $('dy-search').value = nameOf(picked); Sound.pop(); renderRoster(); }
   });
   $('dy-root').addEventListener('click', e => {
     const b = e.target.closest('[data-dy]'); if (!b) return;

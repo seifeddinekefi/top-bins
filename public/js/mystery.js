@@ -5,10 +5,9 @@ const { t } = window.TB_I18N;
 const TB = window.TB;
 const M = window.TB_MYSTERY;
 const { $, $$, esc, toast, Sound, Confetti } = TB;
-const { MYSTERY_PLAYERS, MYSTERY_QUESTIONS, MYSTERY_CATS, POSITIONS, NATIONS } = M;
+const { MYSTERY_QUESTIONS, MYSTERY_CATS, POSITIONS, NATIONS } = M;
 
 const STORE_NAMES = 'rakcha_ms_names_v1';
-const POS_LIST = ['all', 'GK', 'DF', 'MF', 'FW'];
 const CAT_LIST = ['all', 'pos', 'nat', 'honors', 'league', 'club', 'era'];
 const KIT_C = [
   { c: '#ff5252', ci: '#ffffff' },
@@ -31,8 +30,8 @@ const game = {
   loser: null,
   guessId: null,
   reason: null,
-  pickSel: null, pickPos: 'all', pickQuery: '',
-  guessSelId: null, guessPos: 'all', guessQuery: '',
+  pickSel: null, pickQuery: '',
+  guessSelId: null, guessQuery: '',
   turnCat: 'all',
   fxDone: false
 };
@@ -73,50 +72,23 @@ function resetDuel(){
   game.turn = 0; game.turnNo = 0;
   game.pending = null; game.guessSelId = null;
   game.winner = null; game.loser = null; game.guessId = null; game.reason = null;
-  game.pickSel = null; game.pickPos = 'all'; game.pickQuery = '';
-  game.guessPos = 'all'; game.guessQuery = '';
+  game.pickSel = null; game.pickQuery = ''; game.guessQuery = '';
   game.turnCat = 'all';
   game.fxDone = false;
 }
 
 /* ---------------- Roster list (shared pick/guess widgets) ---------------- */
-function renderPosPills(containerId, which){
-  const cur = which === 'pick' ? game.pickPos : game.guessPos;
-  const box = $(containerId);
-  box.innerHTML = POS_LIST.map(pos => `<button type="button" class="pill${cur === pos ? ' active' : ''}" data-pos="${pos}">${esc(pos === 'all' ? t('ms.posAll') : (isAr() ? POSITIONS[pos].shortAr : POSITIONS[pos].shortEn))}</button>`).join('');
-}
-function filterRoster(which){
-  const pos = which === 'pick' ? game.pickPos : game.guessPos;
-  const q = (which === 'pick' ? game.pickQuery : game.guessQuery).trim().toLowerCase();
-  return MYSTERY_PLAYERS.filter(p => {
-    if (pos !== 'all' && p.pos !== pos) return false;
-    if (!q) return true;
-    return p.name.en.toLowerCase().includes(q) || p.name.ar.includes(q) || p.id.includes(q);
-  });
-}
 function rosterHTML(which){
-  const sel = which === 'pick' ? game.pickSel : game.guessSelId;
-  const list = filterRoster(which);
-  if (!list.length) return `<p class="ms-empty">${esc(t('ms.noResults'))}</p>`;
-  return list.map(p => {
-    const nat = NATIONS[p.nat];
-    const posTxt = isAr() ? POSITIONS[p.pos].shortAr : POSITIONS[p.pos].shortEn;
-    return `<button type="button" class="ms-pick${sel === p.id ? ' sel' : ''}" data-pid="${p.id}">
-      <span class="mp-main">
-        <span class="mp-name">${esc(pName(p))}</span>
-        <span class="mp-pos">${esc(posTxt)} · ${esc(isAr() && nat ? nat.ar : (nat ? nat.en : p.nat))}</span>
-      </span>
-      <span class="mp-num">#${p.num}</span>
-    </button>`;
-  }).join('');
+  return which === 'pick' ? TB.suggestHTML(game.pickQuery, game.pickSel) : TB.suggestHTML(game.guessQuery, game.guessSelId);
 }
+/* The long list has arrived: show it wherever a name is being typed. */
+function listReady(){ if (['screen-ms-pick', 'screen-ms-guess'].includes(TB.screen())) rerender(); }
 
 /* ---------------- Pick screen ---------------- */
 function renderPick(){
   const picker = game.picker, other = 1 - picker;
   $('ms-pick-title').textContent = picker === 0 ? t('ms.pickTitle', { name: game.names[0] }) : t('ms.pickTitleP2', { name: game.names[1] });
   $('ms-pick-note').textContent = t('ms.pickNote', { other: game.names[other] });
-  renderPosPills('ms-pick-pos', 'pick');
   $('ms-pick-roster').innerHTML = rosterHTML('pick');
   const btn = $('btn-ms-pick-confirm');
   const p = game.pickSel ? M.findPlayer(game.pickSel) : null;
@@ -124,6 +96,7 @@ function renderPick(){
   btn.textContent = p ? t('ms.pickConfirm', { name: pName(p) }) : t('ms.pickHint');
 }
 function showPick(){
+  window.TB_SEARCH.load(listReady);
   TB.show('screen-ms-pick');
   $('ms-pick-search').value = game.pickQuery;
   renderPick();
@@ -135,7 +108,7 @@ function lockPick(){
   Sound.lock();
   if (game.picker === 0){
     game.picker = 1;
-    game.pickSel = null; game.pickPos = 'all'; game.pickQuery = '';
+    game.pickSel = null; game.pickQuery = '';
     $('ms-pick-search').value = '';
     game.handoff = { mode: 'pick2', to: 1 };
     game.phase = 'handoff';
@@ -261,7 +234,6 @@ function endTurn(){
 function renderGuess(){
   const turn = game.turn, rival = 1 - turn;
   $('ms-guess-title').textContent = t('ms.guessTitle', { name: game.names[turn], other: game.names[rival] });
-  renderPosPills('ms-guess-pos', 'guess');
   $('ms-guess-roster').innerHTML = rosterHTML('guess');
   const btn = $('btn-ms-guess-confirm');
   const p = game.guessSelId ? M.findPlayer(game.guessSelId) : null;
@@ -270,6 +242,7 @@ function renderGuess(){
   $('btn-ms-guess-back').textContent = t('g.back');
 }
 function showGuess(){
+  window.TB_SEARCH.load(listReady);
   TB.show('screen-ms-guess');
   $('ms-guess-search').value = game.guessQuery;
   renderGuess();
@@ -278,7 +251,7 @@ function openGuess(){
   if (game.phase !== 'answer' && game.phase !== 'turn') return;
   Sound.pop();
   game.phase = 'guess';
-  game.guessSelId = null; game.guessPos = 'all'; game.guessQuery = '';
+  game.guessSelId = null; game.guessQuery = '';
   showGuess();
 }
 function backFromGuess(){
@@ -375,14 +348,10 @@ function bind(){
 
   /* pick screen */
   $('btn-ms-pick-confirm').addEventListener('click', lockPick);
-  $('ms-pick-search').addEventListener('input', (e) => { game.pickQuery = e.target.value; $('ms-pick-roster').innerHTML = rosterHTML('pick'); });
-  $('ms-pick-pos').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-pos]'); if (!b) return;
-    game.pickPos = b.dataset.pos; renderPosPills('ms-pick-pos', 'pick'); $('ms-pick-roster').innerHTML = rosterHTML('pick'); Sound.key();
-  });
+  $('ms-pick-search').addEventListener('input', (e) => { game.pickQuery = e.target.value; game.pickSel = null; renderPick(); });
   $('ms-pick-roster').addEventListener('click', (e) => {
     const b = e.target.closest('[data-pid]'); if (!b || game.phase !== 'pick') return;
-    game.pickSel = b.dataset.pid; renderPick(); Sound.pop();
+    game.pickSel = b.dataset.pid; game.pickQuery = $('ms-pick-search').value = pName(game.pickSel); renderPick(); Sound.pop();
   });
 
   /* handoff */
@@ -407,14 +376,10 @@ function bind(){
   /* guess screen */
   $('btn-ms-guess-back').addEventListener('click', backFromGuess);
   $('btn-ms-guess-confirm').addEventListener('click', makeGuess);
-  $('ms-guess-search').addEventListener('input', (e) => { game.guessQuery = e.target.value; $('ms-guess-roster').innerHTML = rosterHTML('guess'); });
-  $('ms-guess-pos').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-pos]'); if (!b) return;
-    game.guessPos = b.dataset.pos; renderPosPills('ms-guess-pos', 'guess'); $('ms-guess-roster').innerHTML = rosterHTML('guess'); Sound.key();
-  });
+  $('ms-guess-search').addEventListener('input', (e) => { game.guessQuery = e.target.value; game.guessSelId = null; renderGuess(); });
   $('ms-guess-roster').addEventListener('click', (e) => {
     const b = e.target.closest('[data-pid]'); if (!b || game.phase !== 'guess') return;
-    game.guessSelId = b.dataset.pid; renderGuess(); Sound.pop();
+    game.guessSelId = b.dataset.pid; game.guessQuery = $('ms-guess-search').value = pName(game.guessSelId); renderGuess(); Sound.pop();
   });
 
   /* game over */

@@ -929,6 +929,26 @@ async function testRemoving(){
   ok(s.reason === 'left', 'and the seat is freed when they do not return');
   alive.close();
 }
+async function testAnyone(){
+  console.log('\nPicking and guessing anyone');
+  const anyone = name => MYSTERY.everyone().find(e => e.en === name).id;
+  MYSTERY.addPlayers(require(path.join(ROOT, 'public/js/footballers.js')));
+  const { A, B, jA, jB } = await openRoom('mystery');
+  const crouch = anyone('Peter Crouch'), cech = anyone('Petr Čech');
+  A.send({ type: 'start' });
+  await A.wait(m => m.type === 'mysteryState');
+  A.send({ type: 'mysteryPick', pid: 'made-up' });
+  A.send({ type: 'mysteryPick', pid: crouch }); B.send({ type: 'mysteryPick', pid: cech });
+  const s = await A.wait(m => m.type === 'mysteryState' && m.phase === 'turn');
+  const mine = s.turnId === jA.you, asker = mine ? A : B;
+  asker.send({ type: 'mysteryAsk', qid: 'gk' });
+  const q = await asker.wait(m => m.type === 'mysteryState' && m.phase === 'answer');
+  ok(q.order[0].yes === mine, 'questions are answered about footballers from the long list');
+  asker.send({ type: 'mysteryGuess', pid: mine ? cech : crouch });
+  const o = await asker.wait(m => m.type === 'mysteryOver');
+  ok(o.reason === 'correct' && o.winnerId === (mine ? jA : jB).you, 'and they can be guessed');
+  A.close(); B.close();
+}
 async function testNight(){
   console.log('\nTonight’s scoreboard follows each phone');
   const phone = 'a1b2c3d4e5f6a7b8c9d0', other = 'ffeeddccbbaa99887766';
@@ -1003,7 +1023,7 @@ async function testPublicUrl(){
     await testStatic();
     await testMystery();
     await testQuiz();
-    await Promise.all([testTimeoutAndDisconnect(), testRejoin(), testGroupRoom(), testCards(), testImpostor(), testCareer(), testRemoving(), testNight(), testDaily(), testPublicUrl()]);   // separate rooms
+    await Promise.all([testTimeoutAndDisconnect(), testRejoin(), testGroupRoom(), testCards(), testImpostor(), testCareer(), testRemoving(), testNight(), testAnyone(), testDaily(), testPublicUrl()]);   // separate rooms
     console.log(`\nAll ${passed} online checks passed.`);
   } catch (e) {
     console.error('\n' + (e && e.stack || e));

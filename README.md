@@ -96,12 +96,12 @@ Good to know: the free plan sleeps after 15 minutes without traffic and takes ab
 
 ## Game 1 — ⭐ Mystery Star (main game)
 
-A 1 v 1 duel. Each player secretly picks a footballer from the 64-star roster; then you take turns trying to work out **your opponent's** secret star.
+A 1 v 1 duel. Each player secretly picks any footballer they can think of (see [Any footballer](#any-footballer)); then you take turns trying to work out **your opponent's** secret star.
 
 **Rules**
 1. Both players pick a secret footballer (kept on their own phone online, or on a hidden hand-off screen locally).
 2. Players alternate turns. On your turn you may **ask one question** chosen from the list — each question can be used **only once in the whole duel** (if you use it, your opponent can't).
-3. The answer is computed automatically from the roster data (YES / NO) and shown to both players; used questions stay visible with their answer, and become locked for both.
+3. The answer is computed automatically from the footballer's data (YES / NO) and shown to both players; used questions stay visible with their answer, and become locked for both.
 4. After seeing the answer you either **make a guess** or **end your turn** (passing the turn to your rival). You can also guess before asking.
 5. **Correct guess → you win immediately.** **Wrong guess → you lose immediately.** The game-over screen reveals both secret stars and the full question history.
 
@@ -109,7 +109,7 @@ A 1 v 1 duel. Each player secretly picks a footballer from the 64-star roster; t
 
 **Online with 3 to 8 players (group hunt):** the server hides one star and everyone hunts it. Players take turns (60 seconds each) to ask one question, and everybody sees the answers. A wrong guess knocks you out. The first correct guess wins, or the last player standing.
 
-**Question categories (42 questions):** Position (4), Nationality (10), Honours (7), Leagues played in (7), Clubs played for (12), Era (2). Questions are static historical facts about the 64 included players (e.g. "Has he won the World Cup?", "Has he scored in a World Cup final?"), each balanced to have at least 4 YES and 4 NO answers and every player has a unique answer fingerprint.
+**Question categories (42 questions):** Position (4), Nationality (10), Honours (7), Leagues played in (7), Clubs played for (12), Era (2). Questions are facts about the footballers (e.g. "Has he won the World Cup?", "Has he scored in a World Cup final?"), each balanced to have at least 4 YES and 4 NO answers among the 64 checked footballers, and each of those has a unique answer fingerprint.
 
 **Bilingual:** every footballer name, position, nation label and question exists in English and Arabic; the answer engine is shared by the browser and the server (`public/js/mystery-data.js`).
 
@@ -156,6 +156,15 @@ Clubs are in `lib/career-data.js` (checked against Wikipedia in December 2026; l
 - **Daily Career:** clubs in order, one more after each miss.
 
 Everyone gets the same two footballers, new at midnight UTC. `lib/daily.js` picks them: Daily Star only repeats after all 64, Daily Career after at least 35 days, and they never share a footballer within a week. `/daily.json` sends today's games; the phone keeps them, with the player's progress and streak.
+
+## Any footballer
+
+In Daily Star, Daily Career, Mystery Star, Career Path and the impostor's last guess, you type any footballer's name and tap the right spelling. No list is shown before you type.
+
+- **Two lists.** The 64 footballers in `public/js/mystery-data.js` are checked by hand, and only they can be the secret star the game chooses. `public/js/footballers.js` is the long list of about 17,000 that people can pick and guess from.
+- **Where it comes from.** The long list was made by a script from Wikipedia in December 2026: the big European leagues, World Cup squads since 1970 and the national teams of Algeria, Morocco, Tunisia and Egypt. Birth years, positions and big clubs of the 3,000 with the longest articles were compared with Wikidata. A club counts only after a league appearance for its first team. It is not updated automatically, and mistakes are possible. To correct someone, change their row (the format is at `addPlayers()` in `mystery-data.js`).
+- **Search.** `public/js/player-search.js` ignores accents, understands Arabic, forgives one wrong letter and shows the most famous first.
+- **Slow internet.** The long list is only downloaded when one of these games opens, then kept on the phone. Until it arrives, the 64 can be found.
 
 ## Keeping the data right
 
@@ -205,7 +214,9 @@ rakcha-kouraa/
 │  └─ js/
 │     ├─ questions.js        Numbers Quiz question bank (EN): CATEGORIES, QUESTIONS
 │     ├─ questions-ar.js     Arabic overlay for every question (attached by id)
-│     ├─ mystery-data.js     Mystery Star roster (64), questions (42), answerQuestion() engine
+│     ├─ mystery-data.js     The 64 checked footballers, questions (42), answerQuestion() engine
+│     ├─ footballers.js      The long list of footballers, downloaded when needed
+│     ├─ player-search.js    Finds a footballer by name
 │     ├─ i18n.js             EN/AR dictionary + helpers (t, L, pickLine, setLang, applyStaticI18n…)
 │     ├─ core.js             Shared helpers: sound, confetti, kits/crests, goal line, hall of fame
 │     ├─ quiz.js             Local pass-and-play Numbers Quiz
@@ -232,7 +243,7 @@ rakcha-kouraa/
 ## Controls
 
 - **Quiz guess:** on-screen keypad, or keyboard digits `0–9`, `Backspace`, `Delete`/`Esc` to clear, `Enter` to lock in. `Enter` also advances hand-off / reveal screens.
-- **Lists:** tap a footballer to select, then confirm (local Mystery Star and online).
+- **Footballers:** type a name, tap the footballer, then confirm.
 
 ---
 
@@ -247,7 +258,7 @@ E:\node\node.exe tools\check-keys.js     :: i18n key audit
 E:\node\node.exe tools\check-ids.js      :: DOM id audit 
 ```
 
-`npm test` runs these three plus `tools/test-cards.js` (connections, rules and 300 simulated card matches), `tools/test-impostor.js`, `tools/test-career.js` and `tools/test-daily.js`.
+`npm test` runs these three plus `tools/test-cards.js` (connections, rules and 300 simulated card matches), `tools/test-impostor.js`, `tools/test-career.js`, `tools/test-daily.js` and `tools/test-players.js` (the long list and the search).
 
 ---
 
