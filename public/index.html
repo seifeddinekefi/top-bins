@@ -80,6 +80,7 @@
       <p class="join-err" id="home-join-err" role="alert" hidden></p>
     </div>
 
+    <div class="game-cards">
     <article class="game-card gc-violet gc-main" id="card-cards">
       <span class="gc-ribbon" data-i18n="home.badge"></span>
       <div class="gc-head">
@@ -114,9 +115,10 @@
         <button class="btn btn-gold" id="btn-mr-play" type="button" data-i18n="mr.play"></button>
       </div>
     </article>
+    </div>
 
     <div class="dy-head"><h2 class="section-title" data-i18n="dy.section"></h2><span class="dy-next" id="dy-next"></span></div>
-    <div class="game-cards">
+    <div class="game-cards gc-daily">
       <article class="game-card gc-gold">
         <div class="gc-head">
           <div class="gc-ico" aria-hidden="true">🌟</div>
@@ -143,13 +145,6 @@
           <button class="btn btn-gold" id="btn-dy-career" type="button" data-i18n="dy.play"></button>
         </div>
       </article>
-    </div>
-
-    <div class="panel install-panel" id="install-panel" hidden>
-      <img src="icons/icon-192.png" alt="" width="48" height="48" loading="lazy">
-      <div class="install-text"><b data-i18n="ins.title"></b><p id="install-how" data-i18n="ins.sub"></p></div>
-      <button class="btn btn-gold" id="btn-install" type="button" data-i18n="ins.install"></button>
-      <button class="icon-btn" id="btn-install-close" type="button" data-i18n-aria="ins.close">✕</button>
     </div>
 
     <h2 class="section-title" data-i18n="home.pickGame"></h2>
@@ -229,6 +224,13 @@
           <p data-i18n="home.tbHow"></p>
         </details>
       </article>
+    </div>
+
+    <div class="panel install-panel" id="install-panel" hidden>
+      <img src="icons/icon-192.png" alt="" width="48" height="48" loading="lazy">
+      <div class="install-text"><b data-i18n="ins.title"></b><p id="install-how" data-i18n="ins.sub"></p></div>
+      <button class="btn btn-gold" id="btn-install" type="button" data-i18n="ins.install"></button>
+      <button class="icon-btn" id="btn-install-close" type="button" data-i18n-aria="ins.close">✕</button>
     </div>
 
     <div id="hall-of-fame" class="hof" hidden></div>
@@ -326,6 +328,7 @@
       <p class="handoff-note" id="hz-note"></p>
       <button class="btn btn-primary btn-xl" id="btn-hz-ready" type="button" data-i18n="quiz.imReady"></button>
     </div>
+    <button class="btn btn-ghost btn-sm quit-btn" type="button" data-quit data-i18n="g.quit"></button>
   </section>
 
   <!-- ================= QUIZ QUESTION ================= -->
@@ -474,6 +477,7 @@
     <div class="ms-sticky">
       <button class="btn btn-primary btn-xl" id="btn-ms-pick-confirm" type="button" disabled></button>
     </div>
+    <button class="btn btn-ghost btn-sm quit-btn" type="button" data-quit data-i18n="g.quit"></button>
   </section>
 
   <!-- ================= MYSTERY STAR — HANDOFF ================= -->
@@ -486,6 +490,7 @@
       <p class="handoff-note" id="ms-handoff-note"></p>
       <button class="btn btn-primary btn-xl" id="btn-ms-handoff-go" type="button"></button>
     </div>
+    <button class="btn btn-ghost btn-sm quit-btn" type="button" data-quit data-i18n="g.quit"></button>
   </section>
 
   <!-- ================= MYSTERY STAR — TURN ================= -->
@@ -526,6 +531,7 @@
     </div>
 
     <button class="btn btn-ghost btn-guess-early" id="btn-ms-guess-early" type="button" data-i18n="ms.makeGuess"></button>
+    <button class="btn btn-ghost btn-sm quit-btn" type="button" data-quit data-i18n="g.quit"></button>
   </section>
 
   <!-- ================= MYSTERY STAR — GUESS ================= -->

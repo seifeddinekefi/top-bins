@@ -24,8 +24,64 @@ function showScreen(id){
   try { window.scrollTo(0, 0); } catch (e) {}
   if (id === 'screen-home') TB.renderHallOfFame();
   hooks.forEach(fn => { try { fn(id, prev); } catch (e) { console.error(e); } });
+  syncHistory();
+  keepAwake();
 }
 function onShow(fn){ hooks.push(fn); }
+
+/* ---------------- The phone's Back button ----------------
+   Away from the home screen there is one extra step in the browser's history, so Back goes to the
+   screen before (and asks first during a match) instead of closing the site. */
+const BACK_BUTTONS = {
+  'screen-mind': 'btn-mr-back', 'screen-daily': 'btn-dy-back', 'screen-quiz-setup': 'btn-qs-back', 'screen-ms-setup': 'btn-mss-back',
+  'screen-ms-guess': 'btn-ms-guess-back', 'screen-online': 'btn-online-back', 'screen-online-game': 'btn-og-leave'
+};
+const FINISHED = ['screen-quiz-final', 'screen-ms-over'];
+let backStep = !!(history.state && history.state.rakcha), closing = false;
+function syncHistory(){
+  if (closing) return;                       // the answer to history.back() is still on its way
+  const home = currentScreen === 'screen-home';
+  if (!home && !backStep){ history.pushState({ rakcha: true }, ''); backStep = true; }
+  else if (home && backStep){ closing = true; history.back(); }
+}
+function quitLocal(){
+  if (FINISHED.indexOf(currentScreen) !== -1 || window.confirm(t('g.quitConfirm'))) showScreen('screen-home');
+}
+window.addEventListener('popstate', () => {
+  backStep = !!(history.state && history.state.rakcha);
+  const ours = closing;
+  closing = false;
+  if (!ours && !backStep && currentScreen !== 'screen-home'){
+    const btn = $(BACK_BUTTONS[currentScreen]);
+    if (btn) btn.click(); else quitLocal();
+  }
+  syncHistory();
+});
+
+/* ---------------- Keep the screen on while people play ---------------- */
+let awake = null, asking = false;
+async function keepAwake(){
+  const wanted = currentScreen !== 'screen-home' && !document.hidden;
+  if (!wanted){ if (awake){ awake.release().catch(() => {}); awake = null; } return; }
+  if (awake || asking || !navigator.wakeLock) return;
+  asking = true;
+  try {
+    const lock = awake = await navigator.wakeLock.request('screen');
+    lock.addEventListener('release', () => { if (awake === lock) awake = null; });
+  } catch (e) { /* low battery or not allowed: the phone decides */ }
+  asking = false;
+  if (awake && (currentScreen === 'screen-home' || document.hidden)) keepAwake();
+}
+
+/* ---------------- "Your turn": a short buzz, and the tab's name when the site is in the background ---------------- */
+let myTurn = false;
+function setMyTurn(on){
+  if (on && !myTurn && soundOn && navigator.vibrate){ try { navigator.vibrate(document.hidden ? [90, 70, 90] : 70); } catch (e) {} }
+  myTurn = on;
+  showTitle();
+}
+function showTitle(){ document.title = myTurn && document.hidden ? '⚽ ' + t('g.yourTurnTitle') : t('app.title'); }
+document.addEventListener('visibilitychange', () => { keepAwake(); showTitle(); });
 
 /* ---------------- Sound ---------------- */
 function updateSoundUI(){
@@ -60,6 +116,7 @@ function rerenderDynamic(){
   if (window.TB_MIND_SCREEN) TB_MIND_SCREEN.rerender();
   TB.renderHallOfFame();
   updateSoundUI();
+  showTitle();
   $('btn-install').hidden = false;
   renderInstall();
 }
@@ -128,6 +185,7 @@ function bind(){
   on('btn-cp-online', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'career' }); });
   on('btn-install', 'click', onInstall);
   on('btn-install-close', 'click', () => { saveJSON(STORE_INSTALL, true); renderInstall(); });
+  $$('[data-quit]').forEach(b => b.addEventListener('click', quitLocal));
   on('btn-home-join', 'click', homeJoin);
   on('home-join-name', 'keydown', (e) => { if (e.key === 'Enter'){ e.preventDefault(); homeJoin(); } });
   on('home-join-code', 'keydown', (e) => { if (e.key === 'Enter'){ e.preventDefault(); homeJoin(); } });
@@ -153,6 +211,7 @@ function init(){
 TB.show = showScreen;
 TB.screen = () => currentScreen;
 TB.onShow = onShow;
+TB.setMyTurn = setMyTurn;
 TB.savedPlayerName = savedPlayerName;
 TB.savePlayerName = savePlayerName;
 

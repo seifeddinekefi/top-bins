@@ -20,6 +20,9 @@ const STORE_LANG = 'rakcha_lang_v1';
 const STR = {
   /* ---------- global ---------- */
   'app.title': ['RAKCHA KOURAA — Football Party Games', 'ركشة كورة — ألعاب كرة القدم'],
+  'g.quit': ['End game', 'إنهاء اللعبة'],
+  'g.quitConfirm': ['End this game and go back to the home page?', 'إنهاء اللعبة والعودة إلى الصفحة الرئيسية؟'],
+  'g.yourTurnTitle': ['Your turn!', 'دورك!'],
   'g.back': ['Back', 'رجوع'],
   'g.home': ['Home', 'الرئيسية'],
   'g.cancel': ['Cancel', 'إلغاء'],
@@ -584,7 +587,7 @@ const STR = {
   'im.votes': ['Votes', 'الأصوات'],
   'im.votedFor': ['{a} voted for {b}', '{a} صوّت ضد {b}'],
   'on.goHome': ['Back to home', 'العودة للرئيسية'],
-  'on.roomChip': ['ROOM {code}', 'غرفة {code}'],
+  'on.roomWord': ['ROOM', 'غرفة'],
   'on.shareLink': ['Invite more players — share this link:', 'ادعُ المزيد من اللاعبين — شارك هذا الرابط:'],
   'on.optionsSummary': ['{rounds} rounds · {clock}', '{rounds} جولات · {clock}'],
   'on.noClock': ['No shot clock', 'بدون مؤقّت تسديد'],

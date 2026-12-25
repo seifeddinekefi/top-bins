@@ -209,6 +209,7 @@ function resetRoomState(){
   net.you = null; net.code = null; net.game = null; net.hostId = null; net.inRoom = false;
   net.lobby = null; net.ms = defaultMs(); net.qz = defaultQz(); net.cd = defaultCd(); net.im = defaultIm(); net.cp = defaultCp(); net.errorKey = null;
   const root = $('og-root'); if (root) root.innerHTML = '';
+  TB.setMyTurn(false);
   const og = $('og-room-chip'); if (og) og.textContent = '';
   const ogc = $('og-game-chip'); if (ogc) ogc.textContent = '';
 }
@@ -479,7 +480,7 @@ function listReady(){ if (NAMING.includes(net.game) && TB.screen() === 'screen-o
 function showGameScreen(){
   if (NAMING.includes(net.game)) window.TB_SEARCH.load(listReady);
   TB.show('screen-online-game');
-  $('og-room-chip').textContent = t('on.roomChip', { code: net.code || '----' });
+  $('og-room-chip').innerHTML = `<span>${esc(t('on.roomWord'))} </span>${esc(net.code || '----')}`;
   $('og-game-chip').textContent = t(GAME_TITLES[net.game]);
   const lv = $('btn-og-leave'); if (lv) lv.setAttribute('aria-label', t('on.leave'));
   renderGame();
@@ -500,6 +501,7 @@ function renderGame(){
   else if (net.game === 'impostor') html = impostorViewHTML();
   else if (net.game === 'career') html = careerViewHTML();
   root.innerHTML = html;
+  TB.setMyTurn(!!root.querySelector('.turn-banner:not(.opp)'));
   renderPeople();
   const box = typing && $(typing);
   if (box){ box.focus({ preventScroll: true }); box.setSelectionRange(box.value.length, box.value.length); }
@@ -1379,7 +1381,7 @@ function cardsViewHTML(){
     ${owed ? `<p class="away-note" role="alert">${esc(t('cd.owed', { n: owed }))}</p>` : ''}
     ${lastCardHTML()}
     ${stuck ? `<p class="away-note" role="status">${esc(t(lastSpecial ? 'cd.lastSpecial' : 'cd.stuck'))}</p>` : ''}
-    ${me.out ? `<p class="away-note">${esc(t('cd.youLeft'))}</p>` : `<div class="cd-hand">${hand}</div>`}
+    ${me.out ? `<p class="away-note">${esc(t('cd.youLeft'))}</p>` : `<div class="cd-hand${mine ? '' : ' rest'}">${hand}</div>`}
     ${swapping ? swapTargetsHTML() : ''}
     ${actions}`;
 }
