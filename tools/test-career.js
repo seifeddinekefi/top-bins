@@ -19,7 +19,7 @@ Object.keys(CAREERS).forEach(id => {
   const sig = keys.join();
   ok(!seen.has(sig), 'path is unique: ' + id); seen.set(sig, id);
   /* must agree with the clubs used by Mystery Star and Link-Up */
-  ok(BIG.every(k => keys.includes(k) === p.clubs.includes(k)), 'big clubs match the roster: ' + id + ' ' + keys + ' / ' + p.clubs);
+  ok(BIG.every(k => keys.includes(k) === (p.clubs.includes(k) || (D.CARDS['player:' + id].more || []).includes(k))), 'big clubs match the roster: ' + id + ' ' + keys + ' / ' + p.clubs);
 });
 Object.keys(CLUBS).forEach(k => ok(used.has(k) && /[\u0600-\u06FF]/.test(CLUBS[k][1]), 'club is used and has an Arabic name: ' + k));
 ok(G.STARS.length >= 40, 'plenty of footballers');

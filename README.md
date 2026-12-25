@@ -62,7 +62,9 @@ Notes:
 
 ### One room for the whole night
 
-A room holds up to 8 players. After each match the host opens the room again and can switch between the games; nobody needs a new code. Each match won adds a 🏆 to the room's scoreboard, which lasts as long as the room.
+A room holds up to 8 players. After each match the host opens the room again and can switch between the games; nobody needs a new code. Each match won adds a 🏆 to the room's scoreboard, and the scoreboard follows each phone into every new room that night. It starts again after 12 hours without playing.
+
+Browsers can't read a phone's MAC address, so each browser makes a random id the first time and sends it when it creates or joins a room (`lib/night.js`). Other players never see it. The phone keeps a copy of its own total in case the server restarts. Private windows, another browser or clearing the site's data count as a new phone. The same id lets a phone that restarted get its seat back by typing the room code.
 
 ### Removing players
 
@@ -117,13 +119,14 @@ A 1 v 1 duel. Each player secretly picks a footballer from the 64-star roster; t
 
 Play a card that connects to the last one. No card fits? Take one from the deck: if it connects you can play it, otherwise your turn passes. The first player with no cards left wins.
 
-- **Cards:** 64 footballers, 12 clubs, 8 countries, 5 leagues and 7 achievements (such as "Won 3+ Champions Leagues").
-- **Connections:** a player to his clubs, country, leagues and achievements; two players who share a club, country or league; a club to its league, country and trophies, or to another club in the same league; a country to its league and trophies.
-- **Special cards:** 🟥 skips the next player, 🔄 changes direction (another turn with two players), 🃏 connects to anything. After 🟥 or 🔄 the card to match stays the same.
+- **Cards:** 110 footballers, 14 coaches, 19 clubs, 9 countries, 5 leagues and 7 achievements (such as "Won 3+ Champions Leagues").
+- **Connections:** a player to his clubs, country, leagues and achievements; two players who share a club, country or league; a club to its league, country and trophies, or to another club in the same league; a country to its league and trophies. A coach connects to the clubs and national teams he coached, his country, leagues and trophies won as a coach, footballers who played for a club he coached or share his country, and other coaches in the same way.
+- **Special cards:** 🟥 skips the next player, 🔄 changes direction (another turn with two players), 🃏 connects to anything. **+2** makes the next player take 2 cards and lose the turn, unless they answer with their own +2, which adds up and moves on. 🔀 swaps your whole hand with a player you choose. Only 🃏 changes the card to match.
+- **Last card!** With one card left, press the button. Two seconds later the others can catch you if you haven't, and you draw 2.
 - **Time:** 45 seconds a turn; running out draws a card and passes. If the player whose turn it is loses connection, the turn is cut to 15 seconds.
 - **Room settings:** 5, 7 or 10 cards each. Hints on lights up the cards that fit; hints off means a wrong card costs one extra card and the turn.
 
-To change the rules or the deck, edit `RULES` and the card tables at the top of `public/js/cards-data.js`. The rules engine is `lib/cards-game.js`.
+To change the rules or the deck, edit `RULES` and the card tables at the top of `public/js/cards-data.js`; the extra footballers and the coaches are in `public/js/cards-people.js`. The rules engine is `lib/cards-game.js`.
 
 ---
 
@@ -213,7 +216,7 @@ rakcha-kouraa/
 └─ tools/
    ├─ test-data.js           Data validation (bilingual coverage, balances, duplicates)
    ├─ test-logic.js          Logic + i18n + HTML shell checks
-   ├─ test-online.js         End-to-end protocol tests against a spawned server (201 checks)
+   ├─ test-online.js         End-to-end protocol tests against a spawned server (over 200 checks)
    ├─ check-keys.js          Every data-i18n key used exists in i18n.js
    └─ check-ids.js           Every getElementById target exists in index.html
 ```
@@ -239,7 +242,7 @@ rakcha-kouraa/
 set "PATH=E:\node;%PATH%"
 E:\node\node.exe tools\test-data.js      :: data integrity (bilingual, balances, no duplicates)
 E:\node\node.exe tools\test-logic.js     ::  bank, roster, i18n, shell
-E:\node\node.exe tools\test-online.js    :: 201 checks: static server + full online protocol (≈25s, includes a real 20s clock test)
+E:\node\node.exe tools\test-online.js    :: over 200 checks: static server + full online protocol (≈25s, includes a real 20s clock test)
 E:\node\node.exe tools\check-keys.js     :: i18n key audit
 E:\node\node.exe tools\check-ids.js      :: DOM id audit 
 ```

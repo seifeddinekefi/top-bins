@@ -12,7 +12,11 @@ const how = (a, b) => (D.link(a, b) || {}).how || null;
  ['honour:ucl3', 'player:kaka', null], ['nation:PT', 'player:figo', 'player_nation'], ['nation:PT', 'honour:wc', null],
  ['nation:EN', 'league:pl', 'nation_league'], ['club:milan', 'club:inter', 'both_league'], ['club:milan', 'club:psg', null],
  ['player:mane', 'club:bayern', 'player_club'], ['player:donnarumma', 'club:milan', 'player_club'], ['player:pele', 'player:neymar', 'both_nation'],
- ['player:xavi', 'player:messi', 'both_club'], ['league:pl', 'league:laliga', null], ['wild', 'player:pele', 'any'], ['red', 'club:city', 'any']
+ ['player:xavi', 'player:messi', 'both_club'], ['league:pl', 'league:laliga', null], ['wild', 'player:pele', 'any'], ['red', 'club:city', 'any'],
+ ['pen', 'club:city', 'any'], ['swap', 'player:pele', 'any'], ['coach:ancelotti', 'club:real', 'coach_club'], ['coach:ancelotti', 'nation:BR', 'coach_team'],
+ ['coach:ancelotti', 'nation:IT', 'coach_nation'], ['coach:guardiola', 'player:messi', 'player_coach_club'], ['coach:simeone', 'player:messi', 'player_coach_nation'],
+ ['coach:klopp', 'coach:tuchel', 'both_coached'], ['coach:wenger', 'honour:ucl', null], ['coach:ferguson', 'league:pl', 'coach_league'], ['coach:scaloni', 'honour:wc', 'coach_honour'],
+ ['club:ajax', 'nation:NL', 'club_nation'], ['club:ajax', 'club:porto', null], ['club:porto', 'league:laliga', null], ['player:salah', 'club:roma', 'player_club'], ['player:casillas', 'club:porto', 'player_club']
 ].forEach(([a, b, want]) => {
   ok(how(a, b) === want, `${a} + ${b} should be ${want}, got ${how(a, b)}`);
   ok(how(b, a) === want, `${b} + ${a} works the same both ways`);
@@ -69,17 +73,64 @@ g = rig(P3, { a: spare, b: spare, c: spare }, 'club:barca');
 G.remove(g, 'a'); ok(g.turnId === 'b' && !g.winnerId, 'leaving passes the turn');
 G.remove(g, 'c'); ok(g.winnerId === 'b' && g.reason === 'left', 'last player left wins');
 
+/* Penalty cards */
+g = rig(P3, { a: ['pen', 'club:real'], b: spare, c: spare }, 'club:barca');
+ev = G.play(g, 'a', g.hands.a[0].uid);
+ok(ev.took.id === 'b' && ev.took.n === 2 && g.hands.b.length === 4 && g.turnId === 'c' && g.match === 'club:barca' && !g.owed, 'penalty: the next player takes 2 and loses the turn');
+g = rig(P3, { a: ['pen', 'club:real'], b: ['pen', 'club:real', 'club:real'], c: spare }, 'club:barca');
+ev = G.play(g, 'a', g.hands.a[0].uid);
+ok(!ev.took && g.turnId === 'b' && g.owed === 2 && G.play(g, 'b', g.hands.b[1].uid) === null, 'holding a penalty card: answer it or take the cards');
+ev = G.play(g, 'b', g.hands.b[0].uid);
+ok(ev.took.id === 'c' && ev.took.n === 4 && g.turnId === 'a', 'answered penalties add up');
+g = rig(P3, { a: ['pen', 'club:real'], b: ['pen', 'club:real'], c: spare }, 'club:barca');
+G.play(g, 'a', g.hands.a[0].uid); ev = G.draw(g, 'b');
+ok(ev.kind === 'penalty' && ev.drawn === 2 && g.hands.b.length === 4 && g.turnId === 'c', 'a player may take the penalty instead');
+g = rig(P3, { a: ['pen', 'club:real'], b: ['pen', 'club:real'], c: spare }, 'club:barca');
+G.play(g, 'a', g.hands.a[0].uid); ev = G.timeUp(g);
+ok(ev.kind === 'penalty' && ev.missed === 1 && g.hands.b.length === 4 && !g.owed, 'running out of time takes the penalty');
+g = rig(P3, { a: ['pen', 'club:real'], b: ['pen', 'club:real'], c: spare }, 'club:barca');
+G.play(g, 'a', g.hands.a[0].uid); G.remove(g, 'b');
+ok(!g.owed && g.turnId === 'c', 'a penalty goes away with the player who leaves');
+g = rig(P3, { a: ['pen'], b: spare, c: spare }, 'club:barca');
+G.play(g, 'a', g.hands.a[0].uid); ok(g.winnerId === 'a', 'a penalty can be the winning card');
+g = rig(['a', 'b'], { a: ['pen', 'club:real', 'club:real'], b: spare }, 'club:barca');
+G.play(g, 'a', g.hands.a[0].uid, id => id === 'a');
+ok(g.hands.a.length === 2 && g.hands.b.length === 4 && g.turnId === 'a', 'a player is never hit by their own penalty');
+
+/* Transfer card */
+g = rig(P3, { a: ['swap', 'club:real', 'club:city'], b: spare, c: ['wild'] }, 'club:barca');
+ok(G.play(g, 'a', g.hands.a[0].uid) === null && G.play(g, 'a', g.hands.a[0].uid, null, 'a') === null && G.play(g, 'a', g.hands.a[0].uid, null, 'zz') === null, 'a transfer needs another player');
+ev = G.play(g, 'a', g.hands.a[0].uid, null, 'c');
+ok(ev.target === 'c' && g.hands.a.length === 1 && g.hands.a[0].id === 'wild' && g.hands.c.length === 2 && g.turnId === 'b', 'hands are swapped');
+ok(g.last.a === 'open' && !g.last.c, 'a one-card hand from a transfer must be called too');
+g = rig(P3, { a: ['swap'], b: spare, c: spare }, 'club:barca');
+G.play(g, 'a', g.hands.a[0].uid); ok(g.winnerId === 'a', 'a transfer can be the winning card');
+
+/* Last card! */
+let clock = 1000;
+const lastRig = () => { const x = rig(P3, { a: ['club:real', 'club:real'], b: spare, c: spare }, 'club:barca'); x.now = () => clock; G.play(x, 'a', x.hands.a[0].uid); return x; };
+g = lastRig();
+ok(g.last.a === 'open' && G.catchLast(g, 'b', 'a') === null, 'down to one card: a short head start to say it');
+clock += D.RULES.catchAfterMs;
+ok(G.catchLast(g, 'a', 'a') === null && G.catchLast(g, 'b', 'c') === null, 'only a silent player can be caught, by someone else');
+ev = G.catchLast(g, 'c', 'a');
+ok(ev.drawn === 2 && g.hands.a.length === 3 && !g.last.a && g.turnId === 'b', 'caught: 2 extra cards, and the turn does not change');
+ok(G.catchLast(g, 'b', 'a') === null, 'only caught once');
+g = lastRig(); clock += D.RULES.catchAfterMs;
+ok(G.sayLast(g, 'b') === null && G.sayLast(g, 'a').kind === 'last' && G.catchLast(g, 'b', 'a') === null, 'said it in time: safe');
+
 /* Whole matches: always finish, never lose or duplicate a card */
 for (let k = 0; k < 300; k++){
   const n = 2 + k % 7, ps = Array.from({ length: n }, (_, i) => 'p' + i);
   g = G.create(ps, { handSize: D.RULES.handSizes[k % 3], hints: k % 2 === 0 });
   let turns = 0;
   while (!g.winnerId && ++turns < 5000){
-    const me = g.turnId, fit = () => g.hands[me].find(c => D.link(g.match, c.id));
+    const me = g.turnId, fit = () => g.hands[me].find(c => g.owed ? c.id === 'pen' : D.link(g.match, c.id));
     if (!fit()) G.draw(g, me);
     if (g.turnId !== me) continue;
-    if (k % 2 && turns % 11 === 0) G.play(g, me, g.hands[me][0].uid);
-    else if (fit()) G.play(g, me, fit().uid);
+    const other = ps.find(p => p !== me && !g.out[p]);
+    if (k % 2 && !g.owed && turns % 11 === 0) G.play(g, me, g.hands[me][0].uid, null, other);
+    else if (fit()) G.play(g, me, fit().uid, null, other);
     else G.pass(g, me);
     if (k % 10 === 0 && turns === 12 && n > 3) G.remove(g, ps[1]);
   }

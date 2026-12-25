@@ -35,7 +35,17 @@ const NATIONS = {
   EG: { en: 'Egypt',     ar: 'مصر' },
   PL: { en: 'Poland',    ar: 'بولندا' },
   SE: { en: 'Sweden',    ar: 'السويد' },
-  DZ: { en: 'Algeria',   ar: 'الجزائر' }
+  DZ: { en: 'Algeria',   ar: 'الجزائر' },
+  // only on Link-Up cards
+  CZ: { en: 'Czech Republic', ar: 'التشيك' },
+  CR: { en: 'Costa Rica', ar: 'كوستاريكا' },
+  MA: { en: 'Morocco',   ar: 'المغرب' },
+  UY: { en: 'Uruguay',   ar: 'الأوروغواي' },
+  WA: { en: 'Wales',     ar: 'ويلز' },
+  UA: { en: 'Ukraine',   ar: 'أوكرانيا' },
+  LR: { en: 'Liberia',   ar: 'ليبيريا' },
+  NG: { en: 'Nigeria',   ar: 'نيجيريا' },
+  SC: { en: 'Scotland',  ar: 'اسكتلندا' }
 };
 
 const AFRICA = new Set(['SN', 'CI', 'CM', 'EG', 'GH', 'NG', 'DZ', 'MA', 'TN', 'LR', 'ZA', 'ML', 'BF', 'TZ', 'ZM']);

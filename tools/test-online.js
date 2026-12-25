@@ -773,15 +773,21 @@ async function testCards(){
   b = await st(B2);
   ok(b.hand.map(c => c.uid).sort().join() === mine || b.hand.length === mine.split(',').length + 1, 'coming back restores the same hand');
   // play to the end
-  let s = b, over = null;
+  let s = b, over = null, said = false;
   for (let i = 0; i < 4000 && !over; i++){     // most matches take under 100 turns, a few take several hundred
     const c = by[s.turnId];
     let v = c.msgs.filter(m => m.type === 'cardsState').pop();
     if (v.phase === 'over'){ over = v; break; }
     if (v.turnId !== s.turnId){ s = v; continue; }
-    const fit = v.hand.find(h => D.link(v.match, h.id));
+    const me = v.turnId, rival = Object.keys(by).find(id => id !== me);
+    if (!said && v.calls[me] === 'open'){
+      from = by[rival].mark(); c.send({ type: 'cardLast' });
+      said = (await st(by[rival], m => m.event && m.event.kind === 'last', from)).calls[me] === 'said';
+      ok(said, 'everyone is told when a player says “Last card!”');
+    }
+    const fit = v.hand.find(h => v.owed ? h.id === 'pen' : D.link(v.match, h.id));
     from = c.mark();
-    c.send(fit ? { type: 'cardPlay', uid: fit.uid } : { type: v.drew ? 'cardPass' : 'cardDraw' });
+    c.send(fit ? { type: 'cardPlay', uid: fit.uid, target: rival } : { type: v.drew ? 'cardPass' : 'cardDraw' });
     s = await st(c, m => m.event, from);
     if (s.phase === 'over') over = s;
     await sleep(12);                                  // stay under the per-second message limit
@@ -923,6 +929,43 @@ async function testRemoving(){
   ok(s.reason === 'left', 'and the seat is freed when they do not return');
   alive.close();
 }
+async function testNight(){
+  console.log('\nTonight’s scoreboard follows each phone');
+  const phone = 'a1b2c3d4e5f6a7b8c9d0', other = 'ffeeddccbbaa99887766';
+  const meet = async (device, wins, dev2) => {
+    const A = new Client('A'), B = new Client('B'); await Promise.all([A.opened, B.opened]);
+    A.send({ type: 'create', game: 'cards', name: 'Ann', device, wins });
+    const { code } = await A.wait(m => m.type === 'lobby');
+    B.send({ type: 'join', code, name: 'Ben', device: dev2 });
+    const lb = await A.wait(m => m.type === 'lobby' && m.players.length === 2);
+    return { A, B, code, lb, wins: name => lb.players.find(p => p.name === name).wins };
+  };
+  let r = await meet(phone, 0, other);
+  ok(r.wins('Ann') === 0 && !JSON.stringify(r.lb).includes(phone), 'starts at zero, and the phone id is not shown to others');
+  r.A.send({ type: 'start' }); await r.A.wait(m => m.type === 'cardsState');
+  r.B.send({ type: 'leave' });
+  await r.A.wait(m => m.type === 'cardsState' && m.phase === 'over');
+  r.A.close(); r.B.close();
+  r = await meet(phone, 0, other);
+  ok(r.wins('Ann') === 1 && r.wins('Ben') === 0, 'a new room keeps the trophies');
+  const T = new Client('T'); await T.opened;
+  T.send({ type: 'join', code: r.code, name: 'Tab', device: phone, wins: 5 });
+  const three = await r.A.wait(m => m.type === 'lobby' && m.players.length === 3);
+  ok(three.players.find(p => p.name === 'Tab').wins === 0, 'a second player on the same phone starts at zero');
+  T.send({ type: 'leave' });
+  // a phone that restarted: no seat token left, only its id
+  await r.A.wait(m => m.type === 'lobby' && m.players.length === 2, 3000, r.A.msgs.indexOf(three));
+  r.A.send({ type: 'start' }); await r.B.wait(m => m.type === 'cardsState');
+  const from = r.A.mark(); r.B.ws.terminate();
+  await r.A.wait(m => m.type === 'cardsState' && m.players.some(p => !p.connected), 3000, from);
+  const N = new Client('N'); await N.opened;
+  N.send({ type: 'join', code: r.code, name: 'Ben', device: other });
+  ok((await N.wait(m => m.type === 'joined')).resumed === true, 'a restarted phone gets its seat back with the code');
+  r.A.close(); N.close(); T.close();
+  r = await meet('0123456789abcdef0123', 4, 'x');
+  ok(r.wins('Ann') === 4, 'the phone’s own copy is used when the server does not know it');
+  r.A.close(); r.B.close();
+}
 async function testDaily(){
   console.log('\nDaily games and no repeats');
   const r = await httpGet('/daily.json'), d = JSON.parse(r.body);
@@ -960,7 +1003,7 @@ async function testPublicUrl(){
     await testStatic();
     await testMystery();
     await testQuiz();
-    await Promise.all([testTimeoutAndDisconnect(), testRejoin(), testGroupRoom(), testCards(), testImpostor(), testCareer(), testRemoving(), testDaily(), testPublicUrl()]);   // separate rooms
+    await Promise.all([testTimeoutAndDisconnect(), testRejoin(), testGroupRoom(), testCards(), testImpostor(), testCareer(), testRemoving(), testNight(), testDaily(), testPublicUrl()]);   // separate rooms
     console.log(`\nAll ${passed} online checks passed.`);
   } catch (e) {
     console.error('\n' + (e && e.stack || e));

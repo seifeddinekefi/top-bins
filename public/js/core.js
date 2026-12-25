@@ -69,6 +69,22 @@ const seen = {
   }
 };
 
+/* Tonight's trophies follow this phone from room to room. A web page can't read a MAC address, so the
+   phone makes its own random id once. The server keeps the total; ours is the spare copy. */
+const STORE_PHONE = 'rakcha_phone_v1', STORE_NIGHT = 'rakcha_night_v1', NIGHT_MS = 12 * 60 * 60 * 1000;
+const night = {
+  hello(){
+    let id = loadJSON(STORE_PHONE, null);
+    if (typeof id !== 'string'){
+      id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+      saveJSON(STORE_PHONE, id);
+    }
+    const n = loadJSON(STORE_NIGHT, null);
+    return { device: id, wins: n && Date.now() - n.at < NIGHT_MS ? n.wins : 0 };
+  },
+  save(wins){ saveJSON(STORE_NIGHT, { wins: wins || 0, at: Date.now() }); }
+};
+
 let toastTimer = null;
 function toast(msg){
   const el = $('toast');
@@ -327,7 +343,7 @@ function recordMatchResult(players, winnerIds){
 
 window.TB = Object.assign(window.TB || {}, {
   KITS, $, $$, esc, shuffle, pick, randInt, kitOf, kitName, initials, crestHTML,
-  loadJSON, saveJSON, seen, toast, Sound, Confetti, renderGoalLine, renderHallOfFame, recordMatchResult,
+  loadJSON, saveJSON, seen, night, toast, Sound, Confetti, renderGoalLine, renderHallOfFame, recordMatchResult,
   STORE_HOF
 });
 })();

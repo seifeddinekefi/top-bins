@@ -41,7 +41,7 @@ function defaultQz(){
     endsAt: null, clock: 0, offset: 0
   };
 }
-function defaultCd(){ return { players: [], phase: null, hand: [], sel: null, sent: false, last: null, endsAt: null, offset: 0, overKey: '' }; }
+function defaultCd(){ return { players: [], phase: null, hand: [], sel: null, target: null, calls: {}, callAt: {}, sent: false, last: null, endsAt: null, offset: 0, overKey: '' }; }
 function defaultIm(){ return { players: [], clues: [], phase: null, text: '', peek: false, sel: null, sent: false, endsAt: null, offset: 0, overKey: '' }; }
 function defaultCp(){ return { players: [], clubs: [], locked: [], winners: [], phase: null, round: 0, endsAt: null, offset: 0, overKey: '' }; }
 const net = {
@@ -261,7 +261,7 @@ function doCreate(){
   TB.savePlayerName(name);
   const btn = $('btn-create-room'); btn.disabled = true; btn.textContent = t('on.connecting');
   dial().then(() => {
-    if (!sendMsg({ type: 'create', game, name: name, seen: TB.seen.all() })) throw new Error('send');
+    if (!sendMsg({ type: 'create', game, name: name, seen: TB.seen.all(), ...TB.night.hello() })) throw new Error('send');
   }).catch(dialFailed).finally(() => {
     btn.disabled = false; btn.textContent = t('on.createBtn');
   });
@@ -274,7 +274,7 @@ function doJoin(name, code){
   const btn = $('btn-join-room'); btn.disabled = true; btn.textContent = t('on.connecting');
   dial().then(() => {
     const seat = readSeat(deviceStore);
-    if (!sendMsg({ type: 'join', code: code, name: name, token: seat && seat.code === code ? seat.token : undefined, seen: TB.seen.all() })) throw new Error('send');
+    if (!sendMsg({ type: 'join', code: code, name: name, token: seat && seat.code === code ? seat.token : undefined, seen: TB.seen.all(), ...TB.night.hello() })) throw new Error('send');
   }).catch(dialFailed).finally(() => {
     btn.disabled = false; btn.textContent = t('on.joinBtn');
   });
@@ -284,6 +284,8 @@ function doJoin(name, code){
    SERVER MESSAGES
    ============================================================ */
 function handleServer(m){
+  const mine = m.players && m.players.find(p => p.id === net.you);
+  if (mine && mine.wins != null) TB.night.save(mine.wins);
   switch (m.type){
     case 'joined':
       net.you = m.you; net.code = m.code; net.game = m.game; net.hostId = m.hostId; net.inRoom = true;
@@ -1281,14 +1283,21 @@ function handleCardsState(m){
   const cd = net.cd, ev = m.event || {};
   notePresence(cd.players, m.players);
   net.hostId = m.hostId; net.game = 'cards'; net.code = m.code; net.inRoom = true; net.resumed = false;
+  const before = cd.calls || {};
   Object.assign(cd, m, { sent: false, offset: (m.now || Date.now()) - Date.now() });
-  if (!cd.hand.some(c => c.uid === cd.sel) || ev.kind) cd.sel = null;
+  if (!cd.hand.some(c => c.uid === cd.sel) || (ev.kind && ev.kind !== 'last' && ev.kind !== 'caught')){ cd.sel = null; cd.target = null; }
+  noteLastCards(before);
   if (ev.kind && ev.kind !== 'start') cd.last = ev;
   if (m.phase === 'turn') ensureTick(); else stopTick();
   const mine = ev.by === net.you;
   if (ev.kind === 'start')Sound.whistle('double');
-  else if (ev.kind === 'play'){ if (mine) Sound.lock(); else Sound.pop(); if (ev.left === 1) toast(t(mine ? 'cd.lastCardYou' : 'cd.lastCard', { name: cdName(ev.by) })); }
+  else if (ev.kind === 'play'){
+    if (mine) Sound.lock(); else Sound.pop();
+    if (ev.took && ev.took.id === net.you) toast(t('cd.youTook', { n: ev.took.n }));
+    if (ev.target === net.you) toast(t('cd.youSwapped', { name: cdName(ev.by) }));
+  }
   else if (ev.kind === 'wrong') Sound.ooh();
+  else if (ev.kind === 'caught'){ Sound.ooh(); if (ev.target === net.you) toast(t('cd.youCaught', { name: cdName(ev.by), n: ev.drawn })); }
   else if (ev.kind === 'draw' && mine && ev.drawn){
     Sound.key();
     toast(t(ev.passed ? 'cd.youDrewPass' : 'cd.youDrew', { card: cName(cd.hand[cd.hand.length - 1].id) }));
@@ -1301,10 +1310,34 @@ function handleCardsState(m){
   }
 }
 
+/* Someone is down to one card. They get a head start before the catch button appears for the others. */
+function noteLastCards(before){
+  const cd = net.cd, open = id => cd.calls[id] === 'open';
+  Object.keys(cd.calls).forEach(id => {
+    if (!open(id) || (before[id] === 'open' && cd.callAt[id])) return;
+    cd.callAt[id] = Date.now();
+    if (id === net.you) toast(t('cd.lastCardYou'));
+    else setTimeout(() => { if (net.game === 'cards' && net.cd === cd && cd.phase === 'turn' && open(id)) renderGame(); }, C.RULES.catchAfterMs + 150);
+  });
+  Object.keys(cd.callAt).forEach(id => { if (!open(id)) delete cd.callAt[id]; });
+}
+function lastCardHTML(){
+  const cd = net.cd, me = cd.players.find(p => p.id === net.you) || {};
+  if (cd.calls[net.you] === 'open') return `<button type="button" class="btn btn-gold cd-call" data-act="clast">${esc(t('cd.sayLast'))}</button>`;
+  if (me.out) return '';
+  return cd.players.filter(p => cd.calls[p.id] === 'open' && Date.now() - cd.callAt[p.id] >= C.RULES.catchAfterMs)
+    .map(p => `<button type="button" class="btn cd-call cd-catch" data-act="ccatch" data-id="${p.id}">${esc(t('cd.catch', { name: p.name }))}</button>`).join('');
+}
+/* A transfer card needs someone to swap hands with. */
+function swapTargetsHTML(){
+  const cd = net.cd;
+  return `<div class="panel cd-swap"><h3 class="panel-title">${esc(t('cd.swapWith'))}</h3><div class="lobby-players">${cd.players.filter(p => p.id !== net.you && !p.out).map(p =>
+    `<button type="button" class="lobby-player im-pick${cd.target === p.id ? ' im-sel' : ''}" data-act="cswap" data-id="${p.id}" aria-pressed="${cd.target === p.id}">${crestHTML(p, 'crest-sm')}<span class="lp-name">${esc(p.name)}</span> <span class="lp-badge">🃏 ${p.cards}</span></button>`).join('')}</div></div>`;
+}
 function cardHTML(id, extra){
   const c = C.CARDS[id], o = extra || {};
   const kit = c.kind === 'club' ? ` style="--card:${c.c}"` : '';
-  const inner = `<span class="fc-kind">${esc(t(KIND_KEY + c.kind))}</span><span class="fc-ico${c.icon ? '' : ' fc-init'}" aria-hidden="true">${c.icon || esc(initials(c.en))}</span><span class="fc-name">${esc(cName(id))}</span>`;
+  const inner = `<span class="fc-kind">${esc(t(KIND_KEY + c.kind))}</span><span class="fc-ico${c.icon && c.kind !== 'pen' ? '' : ' fc-init'}" aria-hidden="true">${c.icon || esc(initials(c.en))}</span><span class="fc-name">${esc(cName(id))}</span>`;
   return o.uid == null ? `<div class="fcard fc-${c.kind}${o.cls || ''}"${kit}>${inner}</div>`
     : `<button type="button" class="fcard fc-${c.kind}${o.cls || ''}" data-act="cpick" data-uid="${o.uid}" aria-pressed="${!!o.sel}"${kit}${o.off ? ' disabled' : ''}>${inner}</button>`;
 }
@@ -1315,10 +1348,14 @@ function lastMoveText(){
     const what = t('cd.played', { name, card: cName(e.card) });
     const why = e.link.how === 'any' ? '' : ' ' + linkText(e.link);
     const skip = e.skipped ? ' ' + t('cd.skipped', { name: cdName(e.skipped) }) : (C.CARDS[e.card].kind === 'sub' ? ' ' + t('cd.reversed') : '');
-    return what + why + skip;
+    const more = e.took ? ' ' + t('cd.took', { name: cdName(e.took.id), n: e.took.n }) : e.target ? ' ' + t('cd.swapped', { name: cdName(e.target) }) : '';
+    return what + why + skip + more;
   }
   if (e.kind === 'wrong') return t('cd.wrong', { name, card: cName(e.card), top: cName(e.against) });
   if (e.kind === 'draw') return t('cd.drew', { name });
+  if (e.kind === 'penalty') return t('cd.took', { name, n: e.drawn });
+  if (e.kind === 'last') return t('cd.saidLast', { name });
+  if (e.kind === 'caught') return t('cd.caught', { target: cdName(e.target), n: e.drawn });
   if (e.missed > 1) return t('cd.missed', { name, n: e.missed, max: C.RULES.missedTurns });
   return t(e.timeUp ? 'cd.timeUp' : 'cd.passed', { name });
 }
@@ -1330,15 +1367,16 @@ function cardsViewHTML(){
   const ring = cd.dir === 1 ? cd.players : cd.players.slice().reverse();
   const strip = ring.filter(p => !p.out).map(p => `<span class="qp-dot${p.id === cd.turnId ? ' done' : ''}${p.id === net.you ? ' you' : ''}${p.out || !p.connected ? ' gone' : ''}">${esc(p.name)} <b>${p.cards}</b></span>`).join(`<span class="cd-arrow" aria-hidden="true">›</span>`);
   const special = C.isSpecial(cd.top) && cd.match !== cd.top;
-  const stuck = mine && !cd.drew && cd.hints && !cd.hand.some(c => C.link(cd.match, c.id));
+  const owed = mine ? cd.owed : 0, stuck = mine && !owed && !cd.drew && cd.hints && !cd.hand.some(c => C.link(cd.match, c.id));
   const hand = cd.hand.slice().sort((a, b) => a.uid - b.uid).map(c => {
-    const fits = !!C.link(cd.match, c.id);
-    return cardHTML(c.id, { uid: c.uid, sel: cd.sel === c.uid, off: !mine || (cd.hints && !fits), cls: (cd.sel === c.uid ? ' sel' : '') + (mine && cd.hints && fits ? ' fits' : '') });
+    const fits = owed ? C.CARDS[c.id].kind === 'pen' : !!C.link(cd.match, c.id);
+    return cardHTML(c.id, { uid: c.uid, sel: cd.sel === c.uid, off: !mine || ((owed || cd.hints) && !fits), cls: (cd.sel === c.uid ? ' sel' : '') + (mine && (owed || cd.hints) && fits ? ' fits' : '') });
   }).join('');
   const sel = cd.hand.find(c => c.uid === cd.sel);
+  const swapping = mine && sel && C.CARDS[sel.id].kind === 'swap' && cd.hand.length > 1;
   const actions = !mine ? '' : stuck ? `<div class="ms-sticky cd-actions"><button class="btn btn-gold" data-act="cdraw">${esc(t('cd.draw'))}</button></div>` : `<div class="ms-sticky ms-sticky-pair cd-actions">
-      ${cd.drew ? `<button class="btn btn-ghost" data-act="cpass">${esc(t('cd.pass'))}</button>` : `<button class="btn btn-ghost" data-act="cdraw">${esc(t('cd.draw'))}</button>`}
-      <button class="btn btn-gold" data-act="cplay" ${sel ? '' : 'disabled'}>${esc(sel ? t('cd.play', { card: cName(sel.id) }) : t('cd.pick'))}</button>
+      ${cd.drew ? `<button class="btn btn-ghost" data-act="cpass">${esc(t('cd.pass'))}</button>` : `<button class="btn btn-ghost" data-act="cdraw">${esc(owed ? t('cd.take', { n: owed }) : t('cd.draw'))}</button>`}
+      <button class="btn btn-gold" data-act="cplay" ${sel && (!swapping || cd.target) ? '' : 'disabled'}>${esc(!sel ? t('cd.pick') : swapping && !cd.target ? t('cd.pickPlayer') : t('cd.play', { card: cName(sel.id) }))}</button>
     </div>`;
   return `<div class="quiz-progress cd-strip">${strip}</div>
     <div class="turn-banner${mine ? '' : ' opp'}"><span class="turn-dot" aria-hidden="true"></span><span>${esc(mine ? t('om.yourTurn') : t('om.theirTurn', { name: cdName(cd.turnId) }))}</span> <b id="om-clock"></b></div>
@@ -1351,8 +1389,11 @@ function cardsViewHTML(){
       <p class="cd-last" role="status">${esc(lastMoveText())}</p>
     </div>
     ${mine && me.missed === C.RULES.missedTurns - 1 ? `<p class="away-note" role="alert">${esc(t('cd.lastChance'))}</p>` : ''}
+    ${owed ? `<p class="away-note" role="alert">${esc(t('cd.owed', { n: owed }))}</p>` : ''}
+    ${lastCardHTML()}
     ${stuck ? `<p class="away-note" role="status">${esc(t('cd.stuck'))}</p>` : ''}
     ${me.out ? `<p class="away-note">${esc(t('cd.youLeft'))}</p>` : `<div class="cd-hand">${hand}</div>`}
+    ${swapping ? swapTargetsHTML() : ''}
     ${actions}`;
 }
 function cardsOverHTML(){
@@ -1647,13 +1688,20 @@ function onRootClick(e){
   }
   if (act === 'cpick'){
     const cd = net.cd, uid = Number(el.dataset.uid);
-    cd.sel = cd.sel === uid ? null : uid; Sound.pop(); renderGame(); return;
+    const rivals = cd.players.filter(p => p.id !== net.you && !p.out);
+    cd.sel = cd.sel === uid ? null : uid; cd.target = rivals.length === 1 ? rivals[0].id : null;
+    Sound.pop(); renderGame();
+    const who = document.querySelector('#og-root .cd-swap'); if (who) who.scrollIntoView({ block: 'center' });
+    return;
   }
+  if (act === 'cswap'){ net.cd.target = el.dataset.id; Sound.pop(); renderGame(); return; }
+  if (act === 'clast'){ el.disabled = true; Sound.lock(); sendMsg({ type: 'cardLast' }); return; }
+  if (act === 'ccatch'){ el.disabled = true; Sound.lock(); sendMsg({ type: 'cardCatch', id: el.dataset.id }); return; }
   if (act === 'cplay' || act === 'cdraw' || act === 'cpass'){
     const cd = net.cd;
     if (cd.sent || (act === 'cplay' && cd.sel == null)) return;
     cd.sent = true; Sound.lock();
-    sendMsg(act === 'cplay' ? { type: 'cardPlay', uid: cd.sel } : { type: act === 'cdraw' ? 'cardDraw' : 'cardPass' });
+    sendMsg(act === 'cplay' ? { type: 'cardPlay', uid: cd.sel, target: cd.target || undefined } : { type: act === 'cdraw' ? 'cardDraw' : 'cardPass' });
     return;
   }
 
