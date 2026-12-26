@@ -100,9 +100,11 @@ GitHub stores the code and runs the tests (`.github/workflows/ci.yml`); [Render]
 
 1. Push this folder to a GitHub repository, branch `main`.
 2. In Render, choose **New → Blueprint** and pick the repository.
-3. From then on, every push to `main` is tested, and deployed only if the tests pass.
+3. From then on, every push to `main` is tested, and deployed only if the tests pass and nobody is playing.
 
 Good to know: the free plan sleeps after 15 minutes without traffic and takes about a minute to wake. Rooms live in memory, so a deploy or restart ends matches in progress.
+
+**Updates wait for a quiet moment.** After the tests, `scripts/wait-quiet.js` asks the live site's `/busy` every 20 seconds how many rooms are in use, and lets the update through when nobody is playing, or after an hour. A room is in use while a match runs, or while two or more people are in it and did something in the last 5 minutes. For an urgent fix, write `[now]` in the commit message to skip the wait. A match that starts while Render installs the update can still be cut off.
 
 ### Slow connections
 
