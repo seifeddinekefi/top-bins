@@ -360,7 +360,7 @@ function handleServerError(m){
 function handleResult(m){
   net.result = m; net.cup = m.cup;
   $('toast').classList.remove('show');                   // a message about the last turn must not cover the winner
-  if (!net.watching) TB.stats.record(m, net.you);
+  if (!net.watching){ TB.stats.record(m, net.you); TB.count.finish(); }
   if (m.cup && m.cup.table.some(r => r.champion)) setTimeout(() => { if (net.result === m) Confetti.burst({ count: 150, x: 0.5, y: 0.3, power: 14, life: 2.8 }); }, 900);
 }
 
@@ -606,6 +606,7 @@ function showGameScreen(){
   if (NAMING.includes(net.game)) window.TB_SEARCH.load(listReady);
   closeSettings();                                       // a match starting closes the sheet for everyone
   TB.show('screen-online-game');
+  if (!net.watching && !net.result) TB.count.start(net.game, !!net.lobby && net.lobby.players.filter(p => !p.bot).length === 1);
   $('og-room-chip').innerHTML = `<span>${esc(t('on.roomWord'))} </span>${esc(net.code || '----')}`;
   $('og-game-chip').textContent = (net.cup ? `🏆 ${net.cup.played + (net.result ? 0 : 1)}/${net.cup.total} · ` : '') + t(GAME_TITLES[net.game]);
   const lv = $('btn-og-leave'); if (lv) lv.setAttribute('aria-label', t('on.leave'));

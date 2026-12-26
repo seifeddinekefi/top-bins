@@ -80,6 +80,10 @@ In the room settings the host picks a single match or a tournament of 3, 5 or 7.
 - **Share the result:** `public/js/share.js` draws the podium as a picture and opens the phone's share menu, or saves the picture.
 - **My stats:** wins, streaks and badges (`public/js/stats.js`), saved only on the phone. Matches against only computers are counted separately.
 
+### Visitor counter
+
+`public/js/counter.js` sends visits, games opened and matches started or finished to [GoatCounter](https://goatcounter.com/). Set `CODE` there to the account's code; while it is empty, nothing is sent. `public/privacy.html` describes what is sent, so change both together.
+
 ### Removing players
 
 The host sees a ✕ next to each player in the room, and a 👥 button during a match. The first tap asks, the second removes. In Link-Up and the Mystery Star group hunt, a player who does nothing for three turns in a row is removed automatically (`missedTurns` in `public/js/cards-data.js`). A removed player can come back with the room code after the match and keeps their trophies.
