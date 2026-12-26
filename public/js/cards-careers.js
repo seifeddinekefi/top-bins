@@ -1,0 +1,77 @@
+/* Link-Up: clubs that have no card of their own but still connect two people, such as Tottenham for Kane and Conte.
+   Checked against Wikipedia career tables in December 2026. key: [English, Arabic, footballers and coaches].
+   A footballer belongs to a club when they were in its first-team squad, also on loan or without a league match;
+   reserve and youth teams don't count. Coaches are listed for clubs they were in charge of, not as an assistant.
+   Add a club here when at least two people on cards share it. */
+(function(root, factory){
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.TB_CARD_CAREERS = factory();
+})(typeof self !== 'undefined' ? self : this, function(){
+'use strict';
+return {
+  alhilal: ['Al-Hilal', 'الهلال', 'koulibaly benzema neymar bounou'],
+  alittihad: ['Al-Ittihad', 'الاتحاد', 'benzema kante'],
+  alnassr: ['Al-Nassr', 'النصر', 'ronaldo mane'],
+  alsadd: ['Al Sadd', 'السد', 'xavi raul'],
+  anzhimakhachkala: ['Anzhi Makhachkala', 'أنجي محج قلعة', 'etoo rcarlos'],
+  atleticomineiro: ['Atlético Mineiro', 'أتلتيكو مينيرو', 'ronaldinho rcarlos'],
+  benfica: ['Benfica', 'بنفيكا', 'dias dimaria mourinho'],
+  bocajuniors: ['Boca Juniors', 'بوكا جونيورز', 'maradona batistuta'],
+  borussiamonchengladbach: ['Borussia Mönchengladbach', 'بوروسيا مونشنغلادباخ', 'matthaus terstegen'],
+  boulogne: ['Boulogne', 'بولوني', 'kante ribery'],
+  cannes: ['Cannes', 'كان', 'zidane vieira'],
+  cfmontreal: ['CF Montréal', 'مونتريال', 'drogba nesta'],
+  como: ['Como', 'كومو', 'fabregas varane'],
+  corinthians: ['Corinthians', 'كورينثيانز', 'r9 rcarlos'],
+  derbycounty: ['Derby County', 'ديربي كاونتي', 'cole rooney'],
+  everton: ['Everton', 'إيفرتون', 'etoo rooney ancelotti'],
+  fenerbahce: ['Fenerbahçe', 'فنربخشة', 'rcarlos kante ozil mourinho'],
+  fiorentina: ['Fiorentina', 'فيورنتينا', 'chiellini salah batistuta ribery'],
+  flamengo: ['Flamengo', 'فلامنغو', 'ronaldinho vinicius'],
+  fluminense: ['Fluminense', 'فلومينينسي', 'marcelo ronaldinho thiagosilva'],
+  galatasaray: ['Galatasaray', 'غلطة سراي', 'drogba sneijder ribery osimhen'],
+  genk: ['Genk', 'غينك', 'courtois koulibaly debruyne'],
+  girona: ['Girona', 'جيرونا', 'terstegen bounou'],
+  gremio: ['Grêmio', 'غريميو', 'ronaldinho suarez'],
+  groningen: ['Groningen', 'خرونينغن', 'vandijk suarez robben'],
+  hamburg: ['Hamburg', 'هامبورغ', 'beckenbauer vannistelrooy'],
+  intermiami: ['Inter Miami', 'إنتر ميامي', 'messi casemiro busquets suarez'],
+  juventude: ['Juventude', 'جوفينتودي', 'cafu thiagosilva'],
+  lagalaxy: ['LA Galaxy', 'لوس أنجلوس غالاكسي', 'cole gerrard zlatan beckham'],
+  lazio: ['Lazio', 'لاتسيو', 'klose nesta'],
+  leicestercity: ['Leicester City', 'ليستر سيتي', 'kane mahrez kante'],
+  levante: ['Levante', 'ليفانتي', 'keylor cruyff'],
+  losangelesfc: ['Los Angeles FC', 'لوس أنجلوس إف سي', 'chiellini bale'],
+  mainz05: ['Mainz 05', 'ماينتس', 'klopp tuchel'],
+  metz: ['Metz', 'ميتز', 'koulibaly mane ribery'],
+  monaco: ['Monaco', 'موناكو', 'carvalho yaya fabregas mbappe henry pogba weah wenger deschamps'],
+  newellsoldboys: ['Newell’s Old Boys', 'نيولز أولد بويز', 'maradona batistuta keylor'],
+  newyorkcityfc: ['New York City FC', 'نيويورك سيتي', 'pirlo lampard villa'],
+  newyorkcosmos: ['New York Cosmos', 'نيويورك كوزموس', 'beckenbauer pele'],
+  newyorkredbulls: ['New York Red Bulls', 'نيويورك ريد بولز', 'matthaus henry'],
+  nottinghamforest: ['Nottingham Forest', 'نوتنغهام فورست', 'keylor terry'],
+  olympiacos: ['Olympiacos', 'أولمبياكوس', 'marcelo yaya'],
+  orlandocity: ['Orlando City', 'أورلاندو سيتي', 'kaka griezmann'],
+  palmeiras: ['Palmeiras', 'بالميراس', 'cafu rcarlos'],
+  parma: ['Parma', 'بارما', 'buffon cannavaro ancelotti'],
+  psveindhoven: ['PSV Eindhoven', 'آيندهوفن', 'r9 vannistelrooy robben'],
+  pumasunam: ['Pumas UNAM', 'بوماس أونام', 'alves keylor'],
+  racingclub: ['Racing Club', 'راسينغ كلوب', 'lautaro simeone'],
+  realzaragoza: ['Real Zaragoza', 'ريال سرقسطة', 'pique bounou cafu villa'],
+  redbullsalzburg: ['Red Bull Salzburg', 'ريد بول سالزبورغ', 'haaland mane'],
+  riverplate: ['River Plate', 'ريفر بليت', 'batistuta simeone'],
+  santos: ['Santos', 'سانتوس', 'pele neymar'],
+  saopaulo: ['São Paulo', 'ساو باولو', 'alves kaka cafu casemiro'],
+  schalke04: ['Schalke 04', 'شالكه', 'neuer ozil raul'],
+  sevilla: ['Sevilla', 'إشبيلية', 'ramos alves maradona bounou'],
+  southampton: ['Southampton', 'ساوثهامبتون', 'vandijk mane bale'],
+  sportingcp: ['Sporting CP', 'سبورتينغ لشبونة', 'figo ronaldo'],
+  stuttgart: ['Stuttgart', 'شتوتغارت', 'rudiger lahm'],
+  tottenhamhotspur: ['Tottenham Hotspur', 'توتنهام هوتسبير', 'modric kane bale mourinho conte'],
+  vancouverwhitecaps: ['Vancouver Whitecaps', 'فانكوفر وايتكابس', 'davies muller'],
+  visselkobe: ['Vissel Kobe', 'فيسل كوبي', 'iniesta villa'],
+  werderbremen: ['Werder Bremen', 'فيردر بريمن', 'debruyne klose ozil'],
+  westhamunited: ['West Ham United', 'وست هام يونايتد', 'lampard ferdinand'],
+  wolfsburg: ['Wolfsburg', 'فولفسبورغ', 'debruyne osimhen']
+};
+});

@@ -14,7 +14,7 @@ const FOOTBALLERS = [
   ['keylor', 'Keylor Navas', 'كيلور نافاس', 'CR', ['real', 'psg'], ['laliga', 'ligue1', 'pl'], ['ucl', 'ucl3']],
   ['kahn', 'Oliver Kahn', 'أوليفر كان', 'DE', ['bayern'], ['bundesliga'], ['ucl', 'euro']],
   ['terstegen', 'Marc-André ter Stegen', 'مارك أندريه تير شتيغن', 'DE', ['barca', 'ajax'], ['bundesliga', 'laliga'], ['ucl']],
-  ['bounou', 'Yassine Bounou', 'ياسين بونو', 'MA', [], ['laliga'], []],
+  ['bounou', 'Yassine Bounou', 'ياسين بونو', 'MA', ['atletico'], ['laliga'], []],
   ['cafu', 'Cafu', 'كافو', 'BR', ['roma', 'milan'], ['laliga', 'seriea'], ['wc', 'ucl', 'copa']],
   ['rcarlos', 'Roberto Carlos', 'روبرتو كارلوس', 'BR', ['inter', 'real'], ['seriea', 'laliga'], ['wc', 'ucl', 'ucl3', 'copa']],
   ['cannavaro', 'Fabio Cannavaro', 'فابيو كانافارو', 'IT', ['napoli', 'inter', 'juventus', 'real'], ['seriea', 'laliga'], ['wc', 'bdor']],

@@ -8,6 +8,8 @@ let pass = 0, fail = 0;
 function ok(cond, msg){ if (cond) pass++; else { fail++; console.log('  ✗ ' + msg); } }
 
 /* ---- data ---- */
+/* Link-Up also counts a squad place without a league match; Career Path doesn't show it. */
+const SQUAD_ONLY = { chiellini: ['roma'] };
 const seen = new Map(), used = new Set();
 const BIG = Object.keys(D.CARDS).filter(id => id.startsWith('club:')).map(id => id.slice(5));
 Object.keys(CAREERS).forEach(id => {
@@ -20,7 +22,7 @@ Object.keys(CAREERS).forEach(id => {
   ok(!seen.has(sig), 'path is unique: ' + id); seen.set(sig, id);
   /* must agree with the clubs used by Mystery Star and Link-Up */
   const known = M.MYSTERY_PLAYERS.includes(p) ? BIG : BIG.filter(k => M.FLAGS.includes('club_' + k));     // the long list only knows the twelve biggest clubs
-  ok(known.every(k => keys.includes(k) === (p.clubs.includes(k) || ((D.CARDS['player:' + id] || {}).more || []).includes(k))), 'big clubs match the roster: ' + id + ' ' + keys + ' / ' + p.clubs);
+  ok(known.filter(k => !(SQUAD_ONLY[id] || []).includes(k)).every(k => keys.includes(k) === (p.clubs.includes(k) || ((D.CARDS['player:' + id] || {}).more || []).includes(k))), 'big clubs match the roster: ' + id + ' ' + keys + ' / ' + p.clubs);
 });
 Object.keys(CLUBS).forEach(k => ok(used.has(k) && /[\u0600-\u06FF]/.test(CLUBS[k][1]), 'club is used and has an Arabic name: ' + k));
 ok(G.STARS.length >= 40, 'plenty of footballers');

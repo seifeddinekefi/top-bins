@@ -1,9 +1,9 @@
 /* LINK-UP — the football card game: cards, connections and rules, shared by the browser and the server.
    Footballers come from the Mystery Star roster and cards-people.js (with the coaches); the rest is defined here. */
 (function(root, factory){
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./mystery-data.js'), require('./cards-people.js'));
-  else root.TB_CARDS = factory(root.TB_MYSTERY, root.TB_CARD_PEOPLE);
-})(typeof self !== 'undefined' ? self : this, function(M, PEOPLE){
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./mystery-data.js'), require('./cards-people.js'), require('./cards-careers.js'));
+  else root.TB_CARDS = factory(root.TB_MYSTERY, root.TB_CARD_PEOPLE, root.TB_CARD_CAREERS);
+})(typeof self !== 'undefined' ? self : this, function(M, PEOPLE, CAREERS){
 'use strict';
 
 /* Change the game here. copies = how many of each card are in the deck. */
@@ -40,11 +40,12 @@ const CLUBS = {
   ajax:      { en: 'Ajax', ar: 'أياكس', league: null, nation: 'NL', won: ['ucl', 'ucl3'], c: '#d2122e' },
   porto:     { en: 'Porto', ar: 'بورتو', league: null, nation: 'PT', won: ['ucl'], c: '#1f6fd0' }
 };
-/* These clubs are not in Mystery Star, so its footballers who played for them are listed here. */
+/* Clubs missing from a Mystery Star footballer's own list: not used in that game, or a squad place without a league match. */
 const ALSO_PLAYED_FOR = {
   casillas: ['porto'], courtois: ['atletico'], alisson: ['roma'], rudiger: ['roma'], cole: ['roma'], koulibaly: ['napoli'],
   carvalho: ['porto'], maradona: ['napoli'], debruyne: ['napoli'], rodri: ['atletico'], bellingham: ['dortmund'],
-  haaland: ['dortmund'], salah: ['roma'], lewandowski: ['dortmund'], drogba: ['marseille'], zlatan: ['ajax'], batistuta: ['roma']
+  haaland: ['dortmund'], salah: ['roma'], lewandowski: ['dortmund'], drogba: ['marseille'], zlatan: ['ajax'], batistuta: ['roma'],
+  chiellini: ['roma']
 };
 const LEAGUES = {
   pl:         { en: 'Premier League', ar: 'الدوري الإنجليزي', nation: 'EN' },
@@ -89,6 +90,11 @@ M.MYSTERY_PLAYERS.forEach(p => add('player', p.id, {
 }));
 PEOPLE.FOOTBALLERS.forEach(([id, en, ar, nation, clubs, leagues, won]) => add('player', id, { en, ar, nation, clubs, leagues, won }));
 PEOPLE.COACHES.forEach(([id, en, ar, nation, clubs, leagues, won, teams]) => add('coach', id, { en, ar, nation, clubs, leagues, won, teams }));
+/* Clubs without a card, on the people who share them. */
+Object.keys(CAREERS).forEach(key => CAREERS[key][2].split(' ').forEach(id => {
+  const c = CARDS['player:' + id] || CARDS['coach:' + id];
+  (c.other = c.other || []).push(key);
+}));
 /* The look of a card: [pattern, colour, second colour, lettering]. Colours only, never a real badge or shirt design.
    Patterns are drawn in app.css (.k-…). Clubs get a shield, countries and their footballers a shirt. */
 const CLUB_KITS = {
@@ -124,6 +130,13 @@ const ORDER = ['player', 'coach', 'club', 'nation', 'league', 'honour'];
 
 /* A footballer's clubs. Read fresh each time: the daily transfer check adds to c.clubs. */
 function clubsOf(c){ return c.more ? c.clubs.concat(c.more) : c.clubs; }
+/* The club two people share: one with a card if possible. A club without a card is named 'other:' + key. */
+function sharedClub(a, b){
+  const club = clubsOf(a).find(c => clubsOf(b).includes(c));
+  if (club) return 'club:' + club;
+  const other = (a.other || []).find(c => (b.other || []).includes(c));
+  return other ? 'other:' + other : null;
+}
 
 /* Why two cards connect, or null. `how` names the reason (text: 'cd.how_' + how),
    a and b are card ids in a fixed kind order, x is what they share (a card id), if anything. */
@@ -136,16 +149,17 @@ function link(id1, id2){
   if (a.id === b.id) return yes('same');
   const pair = a.kind + '_' + b.kind;
   if (pair === 'player_player'){
-    const club = clubsOf(a).find(c => clubsOf(b).includes(c));
-    if (club) return yes('both_club', 'club:' + club);
+    const club = sharedClub(a, b);
+    if (club) return yes('both_club', club);
     if (a.nation === b.nation) return yes('both_nation', a.nation);
     const lg = a.leagues.find(l => LEAGUES[l] && b.leagues.includes(l));
     return lg ? yes('both_played', 'league:' + lg) : null;
   }
   if (pair === 'player_coach' || pair === 'coach_coach'){
-    const club = clubsOf(a).find(c => b.clubs.includes(c));
-    if (club) return yes(pair === 'coach_coach' ? 'both_coached' : 'player_coach_club', 'club:' + club);
-    return a.nation === b.nation ? yes(pair === 'coach_coach' ? 'both_nation' : 'player_coach_nation', a.nation) : null;
+    const club = sharedClub(a, b);
+    if (club) return yes(pair === 'coach_coach' ? 'both_coached' : 'player_coach_club', club);
+    if (a.nation === b.nation) return yes(pair === 'coach_coach' ? 'both_nation' : 'player_coach_nation', a.nation);
+    return pair === 'player_coach' && b.teams.includes(a.nation) ? yes('player_coach_team', a.nation) : null;
   }
   if (pair === 'coach_nation') return a.nation === b.key ? yes(pair) : a.teams.includes(b.key) ? yes('coach_team') : null;
   if (pair === 'club_club') return a.league && a.league === b.league ? yes('both_league', 'league:' + a.league) : null;
@@ -173,6 +187,8 @@ function playable(id, handSize, match, owed){
 function cardName(id, lang){
   const c = CARDS[id];
   if (c) return lang === 'ar' ? c.ar : c.en;
+  const club = String(id).startsWith('other:') && CAREERS[id.slice(6)];
+  if (club) return club[lang === 'ar' ? 1 : 0];
   const n = M.NATIONS[id];
   return n ? (lang === 'ar' ? n.ar : n.en) : '';
 }

@@ -11,12 +11,17 @@ const how = (a, b) => (D.link(a, b) || {}).how || null;
  ['club:arsenal', 'honour:ucl', null], ['club:chelsea', 'honour:ucl3', null], ['honour:ucl3', 'player:modric', 'player_honour'],
  ['honour:ucl3', 'player:kaka', null], ['nation:PT', 'player:figo', 'player_nation'], ['nation:PT', 'honour:wc', null],
  ['nation:EN', 'league:pl', 'nation_league'], ['club:milan', 'club:inter', 'both_league'], ['club:milan', 'club:psg', null],
- ['player:mane', 'club:bayern', 'player_club'], ['player:donnarumma', 'club:milan', 'player_club'], ['player:pele', 'player:neymar', 'both_nation'],
+ ['player:mane', 'club:bayern', 'player_club'], ['player:donnarumma', 'club:milan', 'player_club'], ['player:pele', 'player:neymar', 'both_club'], ['player:pele', 'player:kaka', 'both_nation'],
  ['player:xavi', 'player:messi', 'both_club'], ['league:pl', 'league:laliga', null], ['wild', 'player:pele', 'any'], ['red', 'club:city', 'any'],
  ['pen', 'club:city', 'any'], ['swap', 'player:pele', 'any'], ['coach:ancelotti', 'club:real', 'coach_club'], ['coach:ancelotti', 'nation:BR', 'coach_team'],
  ['coach:ancelotti', 'nation:IT', 'coach_nation'], ['coach:guardiola', 'player:messi', 'player_coach_club'], ['coach:simeone', 'player:messi', 'player_coach_nation'],
  ['coach:klopp', 'coach:tuchel', 'both_coached'], ['coach:wenger', 'honour:ucl', null], ['coach:ferguson', 'league:pl', 'coach_league'], ['coach:scaloni', 'honour:wc', 'coach_honour'],
- ['club:ajax', 'nation:NL', 'club_nation'], ['club:ajax', 'club:porto', null], ['club:porto', 'league:laliga', null], ['player:salah', 'club:roma', 'player_club'], ['player:casillas', 'club:porto', 'player_club']
+ ['club:ajax', 'nation:NL', 'club_nation'], ['club:ajax', 'club:porto', null], ['club:porto', 'league:laliga', null], ['player:salah', 'club:roma', 'player_club'], ['player:casillas', 'club:porto', 'player_club'],
+ /* found missing in a real match: a shared club without a card, and a squad place without a league match */
+ ['player:kane', 'coach:conte', 'player_coach_club'], ['player:bounou', 'club:atletico', 'player_club'], ['player:chiellini', 'club:roma', 'player_club'],
+ ['player:modric', 'player:bale', 'both_club'], ['player:kane', 'player:bale', 'both_club'], ['player:pele', 'player:beckenbauer', 'both_club'],
+ ['coach:mourinho', 'player:dias', 'player_coach_club'], ['coach:deschamps', 'coach:wenger', 'both_coached'],
+ ['coach:ancelotti', 'player:pele', 'player_coach_team'], ['coach:tuchel', 'player:gerrard', 'player_coach_team'], ['coach:conte', 'player:pele', null]
 ].forEach(([a, b, want]) => {
   ok(how(a, b) === want, `${a} + ${b} should be ${want}, got ${how(a, b)}`);
   ok(how(b, a) === want, `${b} + ${a} works the same both ways`);
@@ -30,6 +35,22 @@ ids.forEach(id => {
   const n = deck.filter(x => x !== id && D.link(id, x)).length;
   ok(n >= deck.length * 0.12, `card is not a dead end: ${id} (${n})`);
 });
+
+/* Clubs without a card: named in both languages, shared by at least two people, and never a second name for a club that has one */
+const CAREERS = require('../public/js/cards-careers.js');
+Object.keys(CAREERS).forEach(key => {
+  const [en, ar, who] = CAREERS[key], people = who.split(' ').map(id => D.CARDS['player:' + id] || D.CARDS['coach:' + id]);
+  ok(en && /[\u0600-\u06FF]/.test(ar) && D.cardName('other:' + key, 'en') === en && D.cardName('other:' + key, 'ar') === ar, 'club has both names: ' + key);
+  ok(people.length > 1 && people.every(Boolean) && new Set(people).size === people.length, 'club is shared by people on cards: ' + key);
+  ok(!ids.some(id => D.CARDS[id].kind === 'club' && (D.CARDS[id].en === en || D.CARDS[id].key === key)), 'club has no card: ' + key);
+  people.forEach((a, i) => people.slice(i + 1).forEach(b => ok(D.link(a.id, b.id), `${a.id} + ${b.id} connect through ${en}`)));
+});
+/* Every reason has a text, and the club or country it names is known */
+const I18N = require('fs').readFileSync(require('path').join(__dirname, '../public/js/i18n.js'), 'utf8');
+ids.forEach((a, i) => ids.slice(i).forEach(b => {
+  const k = D.link(a, b);
+  if (k && (!I18N.includes(`'cd.how_${k.how}'`) && k.how !== 'any' || k.x && !D.cardName(k.x, 'ar'))) ok(false, `reason is explained: ${a} + ${b}`);
+}));
 
 /* Rules, on a rigged table */
 function rig(players, hands, match){
