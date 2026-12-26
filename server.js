@@ -107,6 +107,10 @@ function serveStatic(req, res){
   try { url = new URL(req.url, 'http://localhost'); pathname = decodeURIComponent(url.pathname); }
   catch (e) { res.writeHead(400); res.end('Bad request'); return; }
   if (pathname === '/healthz'){ res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end('ok'); return; }
+  if (pathname === '/busy'){                          // asked before an update; says how many rooms, never who or which
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ rooms: Array.from(rooms.values()).filter(roomInUse).length })); return;
+  }
   if (pathname === '/daily.json'){ sendDaily(req, res); return; }
   if (serveFile(req, res, pathname, url.searchParams.get('v'))) return;
   res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Not found');
@@ -247,7 +251,7 @@ function dropBots(room){ room.players = humans(room.players); }
 function newRoom(game, options){
   return {
     code: makeCode(), game, hostId: null, players: [], state: 'lobby',
-    options: sanitizeOptions(options || {}), createdAt: nowMs(), seq: 0,
+    options: sanitizeOptions(options || {}), createdAt: nowMs(), activeAt: nowMs(), seq: 0,
     timer: null, qr: null, qrPromise: null, joinUrl: '',
     quiz: null, mystery: null, cards: null, imp: null,
     waiting: [],              // people who came during a match: they watch, and play in the next one
@@ -255,6 +259,12 @@ function newRoom(game, options){
     past: new Map(),          // seat token -> { name, wins } of players whose seat ran out
     memory: Fresh.create()    // questions and footballers already seen by the people here
   };
+}
+/* Would an update spoil something here? A running match, or a group that did something in the last few minutes. */
+const GROUP_ACTIVE_MS = Number(process.env.GROUP_ACTIVE_MS) || 5 * 60 * 1000;
+function roomInUse(room){
+  const here = humans(presentPlayers(room)).length;
+  return room.state === 'playing' ? here > 0 : here > 1 && nowMs() - room.activeAt < GROUP_ACTIVE_MS;
 }
 function deleteRoom(room){
   clearTimer(room);
@@ -1309,6 +1319,8 @@ wss.on('connection', (ws, req) => {
     } catch (e) {
       console.error('Message handler error:', e);
     }
+    const room = msg.type !== 'hb' && rooms.get(ws.roomCode);
+    if (room) room.activeAt = nowMs();
   });
 
   ws.on('close', () => { dropCurrent(ws); });

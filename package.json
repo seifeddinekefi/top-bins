@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node tools/test-data.js && node tools/test-logic.js && node tools/test-cards.js && node tools/test-cup.js && node tools/test-impostor.js && node tools/test-career.js && node tools/test-players.js && node tools/test-mind.js && node tools/test-daily.js && node tools/test-online.js"
+    "test": "node tools/test-data.js && node tools/test-logic.js && node tools/test-cards.js && node tools/test-cup.js && node tools/test-impostor.js && node tools/test-career.js && node tools/test-players.js && node tools/test-mind.js && node tools/test-daily.js && node tools/test-updates.js && node tools/test-online.js"
   },
   "dependencies": {
     "qrcode": "^1.5.4",
