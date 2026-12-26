@@ -7,6 +7,7 @@ const TB = window.TB;
 const M = window.TB_MYSTERY;
 const C = window.TB_CARDS;
 const FX = window.TB_CARDS_FX;
+const GAME_ICONS = { cards: '🃏', mystery: '⭐', quiz: '🎯', impostor: '🕵️', career: '🧭' };
 const GAME_TITLES = { cards: 'home.cdTitle', mystery: 'home.msTitle', quiz: 'home.tbTitle', impostor: 'home.imTitle', career: 'home.cpTitle' };
 const { $, $$, esc, toast, Sound, Confetti, initials, crestHTML, kitOf } = TB;
 const { MYSTERY_QUESTIONS, POSITIONS, NATIONS } = M;
@@ -203,7 +204,7 @@ function resetRoomState(){
   stopTick();
   stopReconnect();
   net.watching = false; net.watch = null; net.waiting = []; net.cup = null; net.result = null; net.reactOpen = false;
-  net.errorAt = null; $('lobby-set').open = false;
+  net.errorAt = null; closeSettings();
   net.dial = (net.dial || 0) + 1;          // stop any attempt still waiting to connect
   { const note = $('on-waking'); if (note) note.hidden = true; }
   net.resumed = false; net.resumedGuess = null; net.qr = null; net.peopleOpen = false; net.kickId = null;
@@ -411,25 +412,52 @@ function handleLobby(m){
 /* ============================================================
    LOBBY RENDER
    ============================================================ */
-function optionsEditorHTML(opts){
-  const roundBtns = [[5, 'quiz.quick'], [7, 'quiz.classic'], [10, 'quiz.marathon']].map(([n, k]) =>
-    `<button type="button" data-lrounds="${n}" class="${opts.rounds === n ? 'active' : ''}"><span>${esc(t(k))}</span><small>${esc(t(k + 'Sub'))}</small></button>`).join('');
-  const clockBtns = [[20, 'quiz.clockOn'], [45, 'quiz.clockRelaxed'], [0, 'quiz.clockOff']].map(([n, k]) =>
-    `<button type="button" data-lclock="${n}" class="${opts.clock === n ? 'active' : ''}"><span>${esc(t(k))}</span><small>${esc(t(k + 'Sub'))}</small></button>`).join('');
-  return `<h3 class="panel-title">${esc(t('on.settings'))}</h3>
-    <h4 class="lobby-sub">${esc(t('quiz.matchLength'))}</h4>
-    <div class="seg" role="group">${roundBtns}</div>
-    <h4 class="lobby-sub">${esc(t('quiz.clock'))}</h4>
-    <div class="seg" role="group">${clockBtns}</div>`;
+/* One setting: its name, what the current choice means, and the choices. Guests see the choice as text. */
+function setRow(title, note, control, wide){
+  return `<div class="set-row${wide ? ' wide' : ''}"><div class="set-name"><b>${esc(title)}</b>${note ? `<small>${esc(note)}</small>` : ''}</div>${control}</div>`;
 }
+/* choices: [value, label] pairs */
+function pills(attr, title, choices, current, host){
+  if (!host) return `<span class="set-val">${esc((choices.find(c => c[0] === current) || ['', ''])[1])}</span>`;
+  return `<div class="pills" role="group" aria-label="${esc(title)}">${choices.map(([v, label]) =>
+    `<button type="button" data-${attr}="${v}" class="${v === current ? 'active' : ''}" aria-pressed="${v === current}">${esc(label)}</button>`).join('')}</div>`;
+}
+function switchHTML(attr, title, on, host){
+  if (!host) return `<span class="set-val">${esc(t(on ? 'set.on' : 'set.off'))}</span>`;
+  return `<button type="button" class="switch" role="switch" data-${attr}="${on ? 0 : 1}" aria-checked="${!!on}" aria-label="${esc(title)}"><i></i></button>`;
+}
+const numbers = list => list.map(n => [n, String(n)]);
 /* Difficulty: what the secret footballers or questions are like (kind 'Star' or 'Quiz'), or how well the computer plays. */
-function levelHTML(o, host, kind){
-  if (!host) return `<p class="lobby-options-note">${esc(t(kind ? 'lv.now' : 'bot.levelNow', { level: t(`lv.${o.level}`) }))}</p>`;
-  return `<h4 class="lobby-sub">${esc(t(kind ? 'lv.title' : 'bot.level'))}</h4><div class="seg" role="group">${['easy', 'normal', 'hard'].map(l =>
-    `<button type="button" data-llevel="${l}" class="${o.level === l ? 'active' : ''}" aria-pressed="${o.level === l}"><span>${esc(t(`lv.${l}`))}</span>${kind ? `<small>${esc(t(`lv.${l}${kind}`))}</small>` : ''}</button>`).join('')}</div>${kind ? '' : `<p class="lobby-options-note">${esc(t('bot.note'))}</p>`}`;
+function levelRow(o, host, kind){
+  const title = t(kind ? 'lv.title' : 'bot.level');
+  return setRow(title, t(kind ? `lv.${o.level}${kind}` : 'bot.note'), pills('llevel', title, ['easy', 'normal', 'hard'].map(l => [l, t(`lv.${l}`)]), o.level, host), true);
 }
-/* The game and its settings in one line, for the button that opens them. */
-function settingsText(lb){
+const SETTINGS = {
+  cards: (o, host, lb) => setRow(t('cd.handSize'), '', pills('lhand', t('cd.handSize'), numbers(C.RULES.handSizes), o.hand, host))
+    + setRow(t('cd.hints'), t(o.hints ? 'cd.hintsOnSub' : 'cd.hintsOffSub'), switchHTML('lhints', t('cd.hints'), o.hints, host))
+    + (lb.players.some(p => p.bot) ? levelRow(o, host, null) : ''),
+  quiz: (o, host) => {
+    const clocks = [[20, 'quiz.clockOn'], [45, 'quiz.clockRelaxed'], [0, 'quiz.clockOff']];
+    return setRow(t('set.rounds'), '', pills('lrounds', t('set.rounds'), numbers([5, 7, 10]), o.rounds, host))
+      + setRow(t('quiz.clock'), t(clocks.find(c => c[0] === o.clock)[1] + 'Sub'), pills('lclock', t('quiz.clock'), clocks.map(([v, k]) => [v, t(k)]), o.clock, host), true)
+      + levelRow(o, host, 'Quiz');
+  },
+  impostor: (o, host) => setRow(t('im.clueRounds'), '', pills('lclues', t('im.clueRounds'), numbers([1, 2, 3]), o.clues, host))
+    + setRow(t('im.tip'), t(o.tip ? 'im.tipOnSub' : 'im.tipOffSub'), switchHTML('ltip', t('im.tip'), o.tip, host))
+    + levelRow(o, host, 'Star'),
+  career: (o, host) => setRow(t('cp.howMany'), '', pills('lrounds', t('cp.howMany'), numbers([5, 7, 10]), o.rounds, host)) + levelRow(o, host, 'Star'),
+  mystery: (o, host, lb) => (lb.players.length > 2 ? levelRow(o, host, 'Star') : '')
+};
+function rulesHTML(lb){
+  if (lb.game === 'cards') return `<ul class="set-rules">${t('cd.rules').split('\n').map(line => {
+    const cut = line.indexOf(' ');
+    return `<li><span aria-hidden="true">${esc(line.slice(0, cut))}</span>${esc(line.slice(cut + 1))}</li>`;
+  }).join('')}</ul>`;
+  const key = { quiz: 'home.tbHow', impostor: 'im.note', career: 'cp.note', mystery: lb.players.length > 2 ? 'on.huntNote' : 'on.duelNote' }[lb.game];
+  return `<p>${esc(t(key))}</p>`;
+}
+/* The settings in a few short words, for the button that opens them. */
+function settingsChips(lb){
   const o = lb.options, crowd = lb.players.length > 2, level = t(`lv.${o.level}`);
   const now = {
     cards: () => [t('cd.optSummary', { n: o.hand }), t(o.hints ? 'cd.hintsOn' : 'cd.hintsOff')],
@@ -438,7 +466,34 @@ function settingsText(lb){
     career: () => [t('cp.optSummary', { n: o.rounds }), level],
     mystery: () => (crowd ? [level] : [])
   };
-  return [t(GAME_TITLES[lb.game])].concat(now[lb.game](), o.cup ? t('cu.n', { n: o.cup }) : []).join(' · ');
+  return now[lb.game]().concat(o.cup ? t('cu.n', { n: o.cup }) : []);
+}
+function openSettings(){
+  const d = $('lobby-set'); if (d.open) return;
+  Sound.pop(); renderSettings();
+  if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+  $('set-body').scrollTop = 0;
+}
+function closeSettings(){
+  const d = $('lobby-set'); if (!d.open) return;
+  if (d.close) d.close(); else d.removeAttribute('open');
+}
+function renderSettings(){
+  const lb = net.lobby, host = net.you === lb.hostId, o = lb.options;
+  /* Drawing again must not lose the keyboard's place. */
+  const at = document.activeElement, attr = at && $('lobby-set').contains(at) && Array.from(at.attributes).find(a => /^data-l/.test(a.name));
+  $('set-title').textContent = t(host ? 'set.title' : 'on.setGuest');
+  $('lobby-games').innerHTML = host
+    ? `<div class="set-games" role="group" aria-label="${esc(t('on.nextGame'))}">${Object.entries(GAME_TITLES).map(([g, k]) =>
+      `<button type="button" data-lgame="${g}" class="${lb.game === g ? 'active' : ''}" aria-pressed="${lb.game === g}"><i aria-hidden="true">${GAME_ICONS[g]}</i><span>${esc(t(k))}</span></button>`).join('')}</div>`
+    : `<p class="set-game">${GAME_ICONS[lb.game]} ${esc(t(GAME_TITLES[lb.game]))}</p>`;
+  $('lobby-options').innerHTML = SETTINGS[lb.game](o, host, lb)
+    + setRow(t('cu.title'), t(o.cup ? 'cu.note' : 'cu.singleNote'), pills('lcup', t('cu.title'), numbers([1, 3, 5, 7]).map(([n, l]) => [n === 1 ? 0 : n, l]), o.cup, host), true);
+  $('set-rules').innerHTML = rulesHTML(lb);
+  if (attr){
+    const same = $('lobby-set').querySelector(`[${attr.name}="${attr.value}"]`) || $('lobby-set').querySelector(`[${attr.name}]`);
+    if (same) same.focus({ preventScroll: true });
+  }
 }
 function showLobby(){
   const lb = net.lobby; if (!lb) return;
@@ -448,8 +503,11 @@ function showLobby(){
   const host = net.you === lb.hostId;
   $('lobby-code').textContent = lb.code;
   const crowd = (lb.players || []).length > 2;
-  $('lobby-set-title').textContent = t(host ? 'on.setHost' : 'on.setGuest');
-  $('lobby-set-now').textContent = settingsText(lb);
+  $('lobby-set-title').textContent = t(host ? 'set.edit' : 'set.see');
+  $('lobby-set-ico').textContent = GAME_ICONS[lb.game];
+  $('lobby-set-now').textContent = t(GAME_TITLES[lb.game]);
+  $('lobby-set-chips').innerHTML = settingsChips(lb).map(c => `<span>${esc(c)}</span>`).join('');
+  if ($('lobby-set').open) renderSettings();
   const qr = $('lobby-qr');
   if (host && net.qr){ if (qr.getAttribute('src') !== net.qr) qr.src = net.qr; qr.hidden = false; } else { qr.hidden = true; qr.removeAttribute('src'); }
   $('lobby-scan').hidden = !host;
@@ -473,25 +531,6 @@ function showLobby(){
   }).join('') + (host && lb.game === 'cards' && players.length < lb.maxPlayers ? `<button type="button" class="btn btn-ghost add-bot" data-addbot="1">${esc(t('bot.add'))}</button>` : '');
 
   $('lobby-table').innerHTML = lb.cup && lb.cup.played ? cupHTML(lb.cup) : '';
-  $('lobby-cup').innerHTML = host ? `<h4 class="lobby-sub">${esc(t('cu.title'))}</h4><div class="seg cup-seg" role="group">${[0, 3, 5, 7].map(n =>
-    `<button type="button" data-lcup="${n}" class="${lb.options.cup === n ? 'active' : ''}" aria-pressed="${lb.options.cup === n}"><span>${esc(n ? t('cu.n', { n }) : t('cu.single'))}</span></button>`).join('')}</div><p class="lobby-options-note">${esc(t('cu.note'))}</p>`
-    : lb.options.cup ? `<p class="lobby-options-note">${esc(t('cu.note'))}</p>` : '';
-  const optBox = $('lobby-options');
-  const gameBox = $('lobby-games');
-  gameBox.innerHTML = host ? `<h3 class="panel-title">${esc(t('on.nextGame'))}</h3><div class="seg" role="group">${
-    Object.entries(GAME_TITLES).map(([g, k]) => `<button type="button" data-lgame="${g}" class="${lb.game === g ? 'active' : ''}" aria-pressed="${lb.game === g}"><span>${esc(t(k))}</span></button>`).join('')
-  }</div>` : '';
-  if (lb.game === 'quiz'){
-    if (host) optBox.innerHTML = optionsEditorHTML(lb.options) + levelHTML(lb.options, host, 'Quiz');
-    else {
-      const clockTxt = lb.options.clock > 0 ? t('on.seconds', { n: lb.options.clock }) : t('on.noClock');
-      optBox.innerHTML = `<p class="lobby-options-note">${esc(t('on.optionsSummary', { rounds: lb.options.rounds, clock: clockTxt }))}</p>` + levelHTML(lb.options, host, 'Quiz');
-    }
-  } else if (lb.game === 'cards') optBox.innerHTML = cardOptionsHTML(lb.options, host) + (players.some(p => p.bot) ? levelHTML(lb.options, host, null) : '');
-  else if (lb.game === 'impostor') optBox.innerHTML = impostorOptionsHTML(lb.options, host) + levelHTML(lb.options, host, 'Star');
-  else if (lb.game === 'career') optBox.innerHTML = careerOptionsHTML(lb.options, host) + levelHTML(lb.options, host, 'Star');
-  else optBox.innerHTML = `<p class="lobby-options-note">${esc(t(crowd ? 'on.huntNote' : 'on.duelNote'))}</p>` + (crowd ? levelHTML(lb.options, host, 'Star') : '');
-
   const startBtn = $('btn-lobby-start'), wait = $('lobby-wait');
   const min = lb.minPlayers || 2, ready = players.filter(p => p.connected).length;
   if (host){
@@ -506,26 +545,27 @@ function showLobby(){
   $('lobby-code').setAttribute('aria-label', t('on.roomCode') + ' ' + lb.code);
 }
 
+/* A choice shows at once, even on a slow connection. The server's answer then confirms or corrects it. */
 function onLobbyOptionsClick(e){
   const el = e.target.closest('button'); if (!el || !net.lobby) return;
-  const cur = net.lobby.options;
-  if (el.dataset.lcup != null){ Sound.pop(); sendMsg({ type: 'setOptions', options: { cup: Number(el.dataset.lcup) } }); return; }
-  if (el.dataset.llevel != null){ Sound.pop(); sendMsg({ type: 'setOptions', options: { level: el.dataset.llevel } }); return; }
-  if (el.dataset.lclues != null || el.dataset.ltip != null){
-    Sound.pop();
-    sendMsg({ type: 'setOptions', options: el.dataset.lclues != null ? { clues: Number(el.dataset.lclues) } : { tip: el.dataset.ltip === '1' } });
-  } else if (el.dataset.lgame != null){
-    if (el.dataset.lgame !== net.lobby.game){ Sound.pop(); sendMsg({ type: 'setGame', game: el.dataset.lgame }); }
-  } else if (el.dataset.lrounds != null){
-    Sound.pop();
-    sendMsg({ type: 'setOptions', options: { rounds: Number(el.dataset.lrounds), clock: cur.clock } });
-  } else if (el.dataset.lhand != null || el.dataset.lhints != null){
-    Sound.pop();
-    sendMsg({ type: 'setOptions', options: el.dataset.lhand != null ? { hand: Number(el.dataset.lhand) } : { hints: el.dataset.lhints === '1' } });
-  } else if (el.dataset.lclock != null){
-    Sound.pop();
-    sendMsg({ type: 'setOptions', options: { rounds: cur.rounds, clock: Number(el.dataset.lclock) } });
+  const d = el.dataset, cur = net.lobby.options;
+  if (d.lgame != null){
+    if (d.lgame !== net.lobby.game){ Sound.pop(); sendMsg({ type: 'setGame', game: d.lgame }); }
+    return;
   }
+  const options =
+    d.lcup != null ? { cup: Number(d.lcup) } :
+    d.llevel != null ? { level: d.llevel } :
+    d.lclues != null ? { clues: Number(d.lclues) } :
+    d.ltip != null ? { tip: d.ltip === '1' } :
+    d.lhand != null ? { hand: Number(d.lhand) } :
+    d.lhints != null ? { hints: d.lhints === '1' } :
+    d.lrounds != null ? { rounds: Number(d.lrounds), clock: cur.clock } :
+    d.lclock != null ? { rounds: cur.rounds, clock: Number(d.lclock) } : null;
+  if (!options) return;
+  Sound.pop();
+  Object.assign(cur, options); showLobby();
+  sendMsg({ type: 'setOptions', options });
 }
 
 /* ============================================================
@@ -564,6 +604,7 @@ const NAMING = ['mystery', 'impostor', 'career'];
 function listReady(){ if (NAMING.includes(net.game) && TB.screen() === 'screen-online-game') renderGame(); }
 function showGameScreen(){
   if (NAMING.includes(net.game)) window.TB_SEARCH.load(listReady);
+  closeSettings();                                       // a match starting closes the sheet for everyone
   TB.show('screen-online-game');
   $('og-room-chip').innerHTML = `<span>${esc(t('on.roomWord'))} </span>${esc(net.code || '----')}`;
   $('og-game-chip').textContent = (net.cup ? `🏆 ${net.cup.played + (net.result ? 0 : 1)}/${net.cup.total} · ` : '') + t(GAME_TITLES[net.game]);
@@ -1387,16 +1428,6 @@ const HOW_KEY = 'cd.how_', KIND_KEY = 'cd.kind_';
 function linkText(k){ return k ? t(HOW_KEY + k.how, { a: cName(k.a), b: cName(k.b), x: cName(k.x) }) : ''; }
 function cdName(id){ const p = net.cd.players.find(x => x.id === id); return p ? (id === net.you ? t('g.you') : p.name) : ''; }
 
-function cardOptionsHTML(o, host){
-  const note = `<p class="lobby-options-note">${esc(t('cd.note'))}</p>`;
-  if (!host) return note + `<p class="lobby-options-note">${esc(t('cd.optSummary', { n: o.hand }) + ' · ' + t(o.hints ? 'cd.hintsOn' : 'cd.hintsOff'))}</p>`;
-  return `${note}<h4 class="lobby-sub">${esc(t('cd.handSize'))}</h4>
-    <div class="seg" role="group">${C.RULES.handSizes.map(n => `<button type="button" data-lhand="${n}" class="${o.hand === n ? 'active' : ''}"><span>${n}</span></button>`).join('')}</div>
-    <h4 class="lobby-sub">${esc(t('cd.hints'))}</h4>
-    <div class="seg cd-seg2" role="group">${[[1, 'cd.hintsOn', 'cd.hintsOnSub'], [0, 'cd.hintsOff', 'cd.hintsOffSub']].map(([v, k, s]) =>
-      `<button type="button" data-lhints="${v}" class="${!!o.hints === !!v ? 'active' : ''}"><span>${esc(t(k))}</span><small>${esc(t(s))}</small></button>`).join('')}</div>`;
-}
-
 function handleCardsState(m){
   const cd = net.cd, ev = m.event || {};
   notePresence(cd.players, m.players);
@@ -1545,15 +1576,6 @@ function cardsOverHTML(){
    FOOTBALL IMPOSTOR
    ============================================================ */
 function imName(id){ const p = net.im.players.find(x => x.id === id); return p ? (id === net.you ? t('g.you') : p.name) : ''; }
-function impostorOptionsHTML(o, host){
-  const note = `<p class="lobby-options-note">${esc(t('im.note'))}</p>`;
-  if (!host) return note + `<p class="lobby-options-note">${esc(t('im.optSummary', { n: o.clues }) + ' · ' + t(o.tip ? 'im.tipOn' : 'im.tipOff'))}</p>`;
-  return `${note}<h4 class="lobby-sub">${esc(t('im.clueRounds'))}</h4>
-    <div class="seg" role="group">${[1, 2, 3].map(n => `<button type="button" data-lclues="${n}" class="${o.clues === n ? 'active' : ''}"><span>${n}</span></button>`).join('')}</div>
-    <h4 class="lobby-sub">${esc(t('im.tip'))}</h4>
-    <div class="seg cd-seg2" role="group">${[[1, 'im.tipOn', 'im.tipOnSub'], [0, 'im.tipOff', 'im.tipOffSub']].map(([v, k, s]) =>
-      `<button type="button" data-ltip="${v}" class="${!!o.tip === !!v ? 'active' : ''}"><span>${esc(t(k))}</span><small>${esc(t(s))}</small></button>`).join('')}</div>`;
-}
 function sendClue(){
   const im = net.im;
   if (im.sent || im.phase !== 'clue' || im.turnId !== net.you) return;
@@ -1666,12 +1688,6 @@ function impostorOverHTML(){
    CAREER PATH
    ============================================================ */
 function cpName(id){ const p = net.cp.players.find(x => x.id === id); return p ? (id === net.you ? t('g.you') : p.name) : ''; }
-function careerOptionsHTML(o, host){
-  return `<p class="lobby-options-note">${esc(t('cp.note'))}</p>` + (host
-    ? `<h4 class="lobby-sub">${esc(t('cp.howMany'))}</h4>
-      <div class="seg" role="group">${[5, 7, 10].map(n => `<button type="button" data-lrounds="${n}" class="${o.rounds === n ? 'active' : ''}"><span>${n}</span></button>`).join('')}</div>`
-    : `<p class="lobby-options-note">${esc(t('cp.optSummary', { n: o.rounds }))}</p>`);
-}
 function handleCareerState(m){
   const cp = net.cp, ms = net.ms, ev = m.event || {}, newRound = m.round !== cp.round || !cp.phase;
   notePresence(cp.players, m.players);
@@ -1899,7 +1915,10 @@ function bind(){
   });
   $('lobby-options').addEventListener('click', onLobbyOptionsClick);
   $('lobby-games').addEventListener('click', onLobbyOptionsClick);
-  $('lobby-cup').addEventListener('click', onLobbyOptionsClick);
+  $('btn-lobby-set').addEventListener('click', openSettings);
+  $('btn-set-x').addEventListener('click', closeSettings);
+  $('btn-set-done').addEventListener('click', closeSettings);
+  $('lobby-set').addEventListener('click', e => { if (e.target === e.currentTarget) closeSettings(); });   // a tap outside the sheet
   $('btn-og-react').addEventListener('click', () => { net.reactOpen = !net.reactOpen; Sound.pop(); renderReactions(); TB.placeToast(); });
   $('og-react').addEventListener('click', e => {
     const b = e.target.closest('[data-react]'); if (!b) return;

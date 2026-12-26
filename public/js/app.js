@@ -53,8 +53,9 @@ window.addEventListener('popstate', () => {
   const ours = closing;
   closing = false;
   if (!ours && !backStep && currentScreen !== 'screen-home'){
-    const btn = $(BACK_BUTTONS[currentScreen]);
-    if (btn) btn.click(); else quitLocal();
+    const btn = $(BACK_BUTTONS[currentScreen]), sheet = document.querySelector('dialog[open]');
+    if (sheet) sheet.close();                 // Back closes an open sheet first
+    else if (btn) btn.click(); else quitLocal();
   }
   syncHistory();
 });

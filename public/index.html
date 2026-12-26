@@ -656,12 +656,11 @@
         <h3 class="panel-title"><span data-i18n="on.players"></span> <span class="count-pill" id="lobby-count">0</span></h3>
         <div class="lobby-players" id="lobby-players"></div>
         <div id="lobby-table"></div>
-        <details class="lobby-set" id="lobby-set">
-          <summary><span class="ls-text"><small id="lobby-set-title"></small><b id="lobby-set-now"></b></span></summary>
-          <div class="lobby-options" id="lobby-games"></div>
-          <div class="lobby-options" id="lobby-options"></div>
-          <div class="lobby-options" id="lobby-cup"></div>
-        </details>
+        <button class="set-open" id="btn-lobby-set" type="button" aria-haspopup="dialog" aria-controls="lobby-set">
+          <span class="set-ico" id="lobby-set-ico" aria-hidden="true"></span>
+          <span class="set-text"><b id="lobby-set-now"></b><span class="set-chips" id="lobby-set-chips"></span></span>
+          <span class="set-edit" id="lobby-set-title"></span>
+        </button>
       </div>
 
       <div class="lobby-actions">
@@ -670,6 +669,15 @@
         <button class="btn btn-ghost" id="btn-lobby-leave" type="button" data-i18n="on.leave"></button>
       </div>
     </div>
+    <dialog class="sheet" id="lobby-set" aria-labelledby="set-title">
+      <div class="sheet-head"><h3 id="set-title"></h3><button class="icon-btn" id="btn-set-x" type="button" data-i18n-aria="set.close">✕</button></div>
+      <div class="sheet-body" id="set-body">
+        <div id="lobby-games"></div>
+        <div class="set-rows" id="lobby-options"></div>
+        <details class="set-how"><summary data-i18n="home.howPlay"></summary><div id="set-rules"></div></details>
+      </div>
+      <div class="sheet-foot"><button class="btn btn-primary" id="btn-set-done" type="button" data-i18n="set.done"></button></div>
+    </dialog>
   </section>
 
   <!-- ================= ONLINE GAME (dynamic) ================= -->
