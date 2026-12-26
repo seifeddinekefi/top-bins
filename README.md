@@ -66,6 +66,20 @@ A room holds up to 8 players. After each match the host taps "Play again" for th
 
 Browsers can't read a phone's MAC address, so each browser makes a random id the first time and sends it when it creates or joins a room (`lib/night.js`). Other players never see it. The phone keeps a copy of its own total in case the server restarts. Private windows, another browser or clearing the site's data count as a new phone. The same id lets a phone that restarted get its seat back by typing the room code.
 
+### Arriving during a match
+
+Someone who joins while a match is running waits for the next one (`room.waiting` in `server.js`). They watch the Link-Up table without seeing anyone's cards, or see who is playing in the other games. They get a seat when the host starts the next match, taking a computer's place if the table is full.
+
+### Tournament night
+
+In the room settings the host picks a single match or a tournament of 3, 5 or 7. Each match gives 5 points for first place, 3 for second, 2 for third and 1 for everyone else who finished (`POINTS` in `lib/cup.js`). Equal places get equal points, and leaving a match scores nothing. The game can change between matches. The most points after the last match wins; more matches won breaks a tie.
+
+### Reactions, sharing and stats
+
+- **Reactions:** 😂 🔥 😡 👏 😱 😭 pop up from the player's seat, at most one every 0.7 seconds. The list is in both `server.js` and `public/js/online.js`.
+- **Share the result:** `public/js/share.js` draws the podium as a picture and opens the phone's share menu, or saves the picture.
+- **My stats:** wins, streaks and badges (`public/js/stats.js`), saved only on the phone. Matches against only computers are counted separately.
+
 ### Removing players
 
 The host sees a ✕ next to each player in the room, and a 👥 button during a match. The first tap asks, the second removes. In Link-Up and the Mystery Star group hunt, a player who does nothing for three turns in a row is removed automatically (`missedTurns` in `public/js/cards-data.js`). A removed player can come back with the room code after the match and keeps their trophies.
@@ -295,6 +309,6 @@ E:\node\node.exe tools\check-ids.js      :: DOM id audit
 
 WebSocket JSON messages on the same port as the site.
 
-- Client → server: `create {game:'mystery'|'quiz', name}`, `join {code, name, token?}`, `resume {code, token}`, `hb`, `leave`, `setGame {game}` (host, lobby), `setOptions {options:{rounds,clock}}` (host, quiz, lobby), `start` (host), `rematch {again?}` (host, after game over; `again: true` starts the same game at once), `mysteryPick {pid}`, `mysteryAsk {qid}`, `mysteryEndTurn`, `mysteryGuess {pid}`, `impClue {text}`, `impVote {target}`, `impGuess {pid}`, `cardPlay {uid}`, `cardDraw`, `cardPass`, `quizSubmit {value,captain}`, `quizReady`.
-- Server → client: `joined`, `lobby` (players, options, `joinUrl`, QR data URL), `error` (`ROOM_NOT_FOUND`, `ROOM_FULL`, `ROOM_STARTED`, `SEAT_GONE`, `REPLACED`, `SERVER_BUSY`), `mysteryState` (never contains secrets), `mysteryOver` (reveals both secrets), `quizState` (question/ reveal /final; answers and other players' guesses are never sent during a question).
+- Client → server: `create {game:'mystery'|'quiz', name}`, `join {code, name, token?}`, `resume {code, token}`, `hb`, `leave`, `setGame {game}` (host, lobby), `setOptions {options:{rounds,clock}}` (host, quiz, lobby), `start` (host), `rematch {again?}` (host, after game over; `again: true` starts the same game at once), `mysteryPick {pid}`, `mysteryAsk {qid}`, `mysteryEndTurn`, `mysteryGuess {pid}`, `impClue {text}`, `impVote {target}`, `impGuess {pid}`, `cardPlay {uid}`, `cardDraw`, `cardPass`, `quizSubmit {value,captain}`, `quizReady`, `react {e}`.
+- Server → client: `watch` (to people waiting), `waiting {names, joined}`, `result {id, game, place, winners, people, cup}` (once, when a match ends), `react {id, e}`, `joined`, `lobby` (players, options, `joinUrl`, QR data URL), `error` (`ROOM_NOT_FOUND`, `ROOM_FULL`, `SEAT_GONE`, `REPLACED`, `SERVER_BUSY`), `mysteryState` (never contains secrets), `mysteryOver` (reveals both secrets), `quizState` (question/ reveal /final; answers and other players' guesses are never sent during a question).
 - Rooms are 4-character codes (unambiguous alphabet), in-memory only, and are deleted when the last player leaves or stays away for 60 seconds. `joined` carries a private seat `token` used by `resume`. Server pings clients every 25s to drop dead sockets.

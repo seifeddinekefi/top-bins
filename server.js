@@ -33,6 +33,7 @@ const Fresh = require('./lib/fresh.js');
 const Daily = require('./lib/daily.js');
 const LiveData = require('./lib/live-data.js');
 const { createSite } = require('./lib/site.js');
+const Cup = require('./lib/cup.js');
 
 const GAMES = ['cards', 'mystery', 'quiz', 'impostor', 'career'];
 const minPlayersOf = game => (game === 'impostor' ? Impostor.RULES.minPlayers : 2);
@@ -132,6 +133,7 @@ const server = http.createServer((req, res) => {
    ROOM ENGINE
    ============================================================ */
 const rooms = new Map();
+const REACTIONS = ['😂', '🔥', '😡', '👏', '😱', '😭'], REACT_EVERY_MS = 700;
 const wss = new WebSocketServer({
   server, maxPayload: 16 * 1024,
   perMessageDeflate: { threshold: 400, serverNoContextTakeover: true, clientNoContextTakeover: true }   // smaller updates on slow connections
@@ -160,7 +162,8 @@ function sanitizeOptions(o, base){
   const clues = Impostor.RULES.clueRounds.includes(Number(o && o.clues)) ? Number(o.clues) : (b.clues || Impostor.RULES.defaultClueRounds);
   const tip = o && typeof o.tip === 'boolean' ? o.tip : b.tip !== false;
   const level = LEVELS.includes(o && o.level) ? o.level : (b.level || 'normal');
-  return { rounds, clock, hand, hints, clues, tip, level };
+  const cup = o && (o.cup === 0 || Cup.LENGTHS.includes(o.cup)) ? o.cup : (b.cup || 0);      // matches in a tournament, 0 = single matches
+  return { rounds, clock, hand, hints, clues, tip, level, cup };
 }
 function randInt(min, max){ return min + Math.floor(Math.random() * (max - min + 1)); }
 
@@ -194,7 +197,8 @@ function lobbyPayload(room){
     options: room.options,
     joinUrl: room.joinUrl,
     minPlayers: minPlayersOf(room.game),
-    maxPlayers: MAX_PLAYERS
+    maxPlayers: MAX_PLAYERS,
+    cup: cupView(room)
   };
 }
 /* Only the host shows the QR picture, so only the host downloads it, and only once. */
@@ -218,14 +222,14 @@ function ensureQr(room){
 }
 
 function addPlayer(room, name, ws, msg){
-  const used = new Set(room.players.map(p => p.color));
+  const used = new Set(room.players.concat(room.waiting).map(p => p.color));
   let color = 0;
   while (used.has(color) && color < 10) color++;
   const id = 'p' + (++room.seq);
   const player = { id, name, color: color % 10, ws, connected: true, token: crypto.randomBytes(16).toString('hex'), away: false, holding: false, graceTimer: null, holdTimer: null, wins: 0, score: 0, captainUsed: false, stats: { exact: 0, valid: 0, totalDist: 0, runnerUps: 0, capPts: 0 } };
   // two players on one phone (two tabs): only the first one is that phone's entry on the scoreboard
   const device = nights.cleanId(msg.device);
-  player.device = device && !presentPlayers(room).some(p => p.device === device) ? device : null;
+  player.device = device && !presentPlayers(room).concat(room.waiting).some(p => p.device === device) ? device : null;
   if (player.device) player.wins = nights.arrive(device, msg.wins);
   else restoreWins(room, player, msg.token);
   room.players.push(player);
@@ -246,6 +250,8 @@ function newRoom(game, options){
     options: sanitizeOptions(options || {}), createdAt: nowMs(), seq: 0,
     timer: null, qr: null, qrPromise: null, joinUrl: '',
     quiz: null, mystery: null, cards: null, imp: null,
+    waiting: [],              // people who came during a match: they watch, and play in the next one
+    cup: null, result: null,  // the tournament being played, and how the last match ended
     past: new Map(),          // seat token -> { name, wins } of players whose seat ran out
     memory: Fresh.create()    // questions and footballers already seen by the people here
   };
@@ -288,10 +294,11 @@ function handleJoin(ws, msg){
   if (!room){ sendErr(ws, 'ROOM_NOT_FOUND', 'Room not found'); return; }
   const seat = seatByToken(room, msg.token) || seatByDevice(room, msg.device);
   if (seat && !seat.connected){ resumeSeat(ws, room, seat); return; }
-  if (room.state !== 'lobby'){ sendErr(ws, 'ROOM_STARTED', 'Match already started'); return; }
-  if (humans(presentPlayers(room)).length >= MAX_PLAYERS){ sendErr(ws, 'ROOM_FULL', 'Room is full'); return; }
+  if (humans(presentPlayers(room)).length + room.waiting.length >= MAX_PLAYERS){ sendErr(ws, 'ROOM_FULL', 'Room is full'); return; }
   const name = cleanName(msg.name);
   leaveCurrent(ws);
+  if (rooms.get(code) !== room){ sendErr(ws, 'ROOM_NOT_FOUND', 'Room not found'); return; }      // they were the last one in it
+  if (room.state !== 'lobby'){ joinWaiting(ws, room, name, msg); return; }
   if (presentPlayers(room).length >= MAX_PLAYERS)      // a computer gives its seat to a person
     room.players.splice(room.players.findLastIndex(p => p.bot), 1);
   Fresh.learn(room.memory, msg.seen, KNOWN);
@@ -300,6 +307,81 @@ function handleJoin(ws, msg){
   send(ws, { type: 'joined', you: player.id, code: room.code, game: room.game, hostId: room.hostId, token: player.token });
   broadcastLobby(room);
   log(`${name} joined room ${room.code} [${connectedPlayers(room).length}/${MAX_PLAYERS}]`);
+}
+
+/* ---------------- Arriving during a match ----------------
+   They watch the Link-Up table, or see who is playing in the other games, and get a seat in the next match. */
+function joinWaiting(ws, room, name, msg){
+  Fresh.learn(room.memory, msg.seen, KNOWN);
+  const player = addPlayer(room, name, ws, msg);
+  room.players.pop();
+  room.waiting.push(player);
+  bindWs(ws, room, player);
+  send(ws, { type: 'joined', you: player.id, code: room.code, game: room.game, hostId: room.hostId, token: player.token, watching: true });
+  tellWaitList(room, name);
+  if (room.game === 'cards') broadcastCards(room, null); else sendWatch(room);
+  log(`${name} is waiting for the next match in room ${room.code}`);
+}
+function tellWaitList(room, joined){ broadcast(room, { type: 'waiting', names: room.waiting.map(p => p.name), joined: joined || null }); }
+function leaveWaiting(room, id){
+  const p = room.waiting.find(x => x.id === id);
+  if (!p) return;
+  rememberWins(room, p);
+  room.waiting = room.waiting.filter(x => x !== p);
+  tellWaitList(room);
+}
+/* What people waiting see in games that can't be watched without giving something away. */
+function sendWatch(room){
+  if (room.game === 'cards') return;                     // broadcastCards shows them the table
+  const msg = JSON.stringify({ type: 'watch', game: room.game, code: room.code, hostId: room.hostId, over: room.state === 'over', cup: cupView(room),
+    players: presentPlayers(room).map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, wins: p.wins })) });
+  room.waiting.forEach(p => { if (p.watch !== msg && p.ws.readyState === 1){ p.watch = msg; p.ws.send(msg); } });
+}
+setInterval(() => rooms.forEach(room => { if (room.waiting.length) sendWatch(room); }), 1000).unref();
+
+/* ---------------- The end of a match ----------------
+   winners get a trophy each; place says where everyone finished, for the tournament and the podium. */
+function finishMatch(room, place, winners, trophies){
+  room.state = 'over';
+  if (trophies !== 0) winners.forEach(id => awardWin(room, id, trophies));
+  const here = presentPlayers(room).filter(p => place[p.id]);
+  if (room.cup) Cup.record(room.cup, here.map(p => ({ key: p.device || p.id, place: place[p.id], name: p.name, color: p.color, bot: p.bot })));
+  room.result = {
+    type: 'result', id: crypto.randomBytes(6).toString('hex'), game: room.game, place, winners,
+    people: humans(room.players.filter(p => place[p.id])).length, level: room.options.level, cup: cupView(room)
+  };
+  broadcast(room, room.result);
+  room.waiting.forEach(p => send(p.ws, room.result));
+}
+function cupView(room){
+  if (!room.cup) return null;
+  const champions = Cup.champions(room.cup), idOf = key => (room.players.concat(room.waiting).find(p => (p.device || p.id) === key) || {}).id || null;
+  return {
+    total: room.cup.total, played: room.cup.played,
+    table: Cup.table(room.cup).map(r => ({ id: idOf(r.key), name: r.name, color: r.color, bot: r.bot, points: r.points, last: r.last, champion: champions.includes(r.key) }))
+  };
+}
+/* Between matches: people who left are gone, people who waited get a seat. */
+function toLobby(room){
+  clearTimer(room); clearTimeout(room.botTimer);
+  room.players.forEach(p => { if (!p.connected && !p.away) rememberWins(room, p); });
+  room.players = presentPlayers(room).concat(room.waiting);
+  room.waiting = [];
+  while (room.players.length > MAX_PLAYERS && room.players.some(p => p.bot)) room.players.splice(room.players.findLastIndex(p => p.bot), 1);
+  if (!room.players.some(p => p.id === room.hostId)){ const h = humans(room.players); room.hostId = (h.find(p => p.connected) || h[0]).id; }
+  room.state = 'lobby'; room.quiz = null; room.mystery = null; room.cards = null; room.imp = null; room.career = null; room.result = null;
+  if (room.cup && Cup.isOver(room.cup)) room.cup = null;
+}
+
+/* ---------------- Quick reactions ---------------- */
+function handleReact(ws, msg){
+  const room = requireRoom(ws); const player = requirePlayer(room, ws);
+  if (!room || !player || room.state === 'lobby' || !REACTIONS.includes(msg.e)) return;
+  if (nowMs() - (player.reactedAt || 0) < REACT_EVERY_MS) return;
+  player.reactedAt = nowMs();
+  const out = { type: 'react', id: player.id, e: msg.e };
+  broadcast(room, out);
+  room.waiting.forEach(p => send(p.ws, out));
 }
 
 /* ---------------- Rejoining after a lost connection ---------------- */
@@ -332,7 +414,7 @@ function clearAway(player){
 function handleResume(ws, msg){
   const room = rooms.get(String(msg.code || '').trim().toUpperCase());
   const player = room ? seatByToken(room, msg.token) : null;
-  if (!player && room && room.state === 'lobby' && room.past.has(msg.token)){   // seat ran out, but the room is still open
+  if (!player && room && room.past.has(msg.token)){   // seat ran out, but the room is still open
     const old = room.past.get(msg.token);
     handleJoin(ws, { code: room.code, name: old.name, token: msg.token, device: old.device, wins: old.wins });
     return;
@@ -353,6 +435,8 @@ function resumeSeat(ws, room, player){
   bindWs(ws, room, player);
   const guess = room.quiz && room.quiz.round && room.quiz.round.guesses[player.id];
   send(ws, { type: 'joined', resumed: true, you: player.id, code: room.code, game: room.game, hostId: room.hostId, token: player.token, guess: guess || null });
+  if (room.result) send(ws, room.result);
+  if (room.waiting.length) send(ws, { type: 'waiting', names: room.waiting.map(p => p.name), joined: null });
   broadcastRoom(room);
   log(`${player.name} rejoined room ${room.code}`);
 }
@@ -379,7 +463,9 @@ function requirePlayer(room, ws){
 function handleSetOptions(ws, msg){
   const room = requireRoom(ws); const player = requirePlayer(room, ws);
   if (!room || !player || room.hostId !== player.id || room.state !== 'lobby') return;
+  const cup = room.options.cup;
   room.options = sanitizeOptions(msg.options, room.options);
+  if (room.options.cup !== cup) room.cup = null;          // a different length starts a new tournament
   broadcastLobby(room);
 }
 
@@ -406,6 +492,7 @@ function handleStart(ws){
   if (!room || !player || room.hostId !== player.id || room.state !== 'lobby') return;
   const players = connectedPlayers(room);
   if (!canStart(room)) return;
+  if (room.options.cup && !room.cup) room.cup = Cup.create(room.options.cup);
   if (room.game === 'impostor') startImpostor(room);
   else if (room.game === 'career') startCareer(room);
   else if (room.game === 'cards') startCards(room);
@@ -438,12 +525,7 @@ function handleStart(ws){
 function handleRematch(ws, again){
   const room = requireRoom(ws); const player = requirePlayer(room, ws);
   if (!room || !player || room.hostId !== player.id || room.state !== 'over') return;
-  clearTimer(room);
-  room.players.forEach(p => { if (!p.connected && !p.away) rememberWins(room, p); });
-  room.players = presentPlayers(room);
-  if (!humans(room.players).length){ deleteRoom(room); return; }
-  if (!room.players.some(p => p.id === room.hostId)) room.hostId = humans(room.players)[0].id;
-  room.state = 'lobby'; room.quiz = null; room.mystery = null; room.cards = null; room.imp = null; room.career = null;
+  toLobby(room);
   const go = again && canStart(room);
   broadcastLobby(room, go);
   if (go) handleStart(ws);
@@ -473,6 +555,7 @@ function handleLeave(ws){ leaveCurrent(ws); }
 function dropCurrent(ws){
   const room = rooms.get(ws.roomCode);
   const player = room && room.players.find(p => p.id === ws.playerId);
+  if (room && !player) leaveWaiting(room, ws.playerId);
   ws.roomCode = null; ws.playerId = null;
   if (!player || player.ws !== ws) return;
   player.connected = false; player.ws = null; player.away = true;
@@ -503,7 +586,7 @@ function leaveCurrent(ws){
   const room = rooms.get(code);
   if (!room) return;
   const player = room.players.find(p => p.id === playerId);
-  if (!player) return;
+  if (!player){ leaveWaiting(room, playerId); return; }
   player.token = null;                               // left on purpose: no way back into this seat
   handlePlayerExit(room, player);
 }
@@ -513,7 +596,12 @@ function handlePlayerExit(room, player){
   clearAway(player);
   player.connected = false; player.ws = null;
   const remaining = humans(presentPlayers(room));
-  if (!remaining.length){ deleteRoom(room); return; }
+  if (!remaining.length){
+    if (!room.waiting.length){ deleteRoom(room); return; }
+    toLobby(room);                                         // everyone playing left: the people waiting take the room over
+    broadcastLobby(room);
+    return;
+  }
   if (room.hostId === player.id) room.hostId = (remaining.find(p => p.connected) || remaining[0]).id;
 
   if (room.state === 'lobby'){
@@ -556,8 +644,7 @@ function handlePlayerExit(room, player){
       const other = remaining[0];
       m.phase = 'over';
       m.winnerId = other.id; m.loserId = player.id; m.reason = 'left'; m.guessId = null;
-      awardWin(room, other.id);
-      room.state = 'over';
+      finishMatch(room, { [other.id]: 1, [player.id]: 2 }, [other.id]);
     }
     broadcastMysteryOver(room);
     return;
@@ -642,8 +729,7 @@ function endHunt(room, winnerId, reason){
   const m = room.mystery;
   clearTimer(room);
   m.phase = 'over'; m.winnerId = winnerId; m.reason = reason; m.endsAt = null;
-  room.state = 'over';
-  awardWin(room, winnerId);
+  finishMatch(room, Cup.places(room.players.map(p => p.id), id => (id === winnerId ? 1 : 0)), [winnerId]);
   broadcastMysteryOver(room);
   log(`room ${room.code}: hunt over, winner ${winnerId} (${reason})`);
 }
@@ -729,10 +815,9 @@ function handleMysteryGuess(ws, msg){
   } else {
     m.winnerId = opponent.id; m.loserId = player.id; m.reason = 'wrong';
   }
-  awardWin(room, m.winnerId);
   m.guessId = fpid;
   m.phase = 'over';
-  room.state = 'over';
+  finishMatch(room, { [m.winnerId]: 1, [m.loserId]: 2 }, [m.winnerId]);
   broadcastMysteryOver(room);
   log(`room ${room.code}: duel over — winner ${m.winnerId} (${m.reason})`);
 }
@@ -783,6 +868,7 @@ function broadcastCards(room, event){
     players: room.players.map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, wins: p.wins, bot: p.bot, cards: g.hands[p.id].length, missed: g.missed[p.id] || 0, out: !!g.out[p.id] }))
   };
   room.players.forEach(p => { if (p.connected) send(p.ws, Object.assign({}, base, { hand: g.hands[p.id] })); });
+  room.waiting.forEach(p => send(p.ws, Object.assign({}, base, { hand: [] })));       // the table only, never anyone's cards
   planBots(room);
 }
 /* Decide what a computer player does next and when. Runs after every change to the table. */
@@ -823,8 +909,8 @@ function afterCardMove(room, event, newTurn){
   const g = room.cards;
   if (g.winnerId && room.state !== 'over'){
     clearTimer(room);
-    room.state = 'over';
-    if (g.order.filter(id => !room.players.some(p => p.id === id && p.bot)).length > 1) awardWin(room, g.winnerId);   // no trophy for beating only computers
+    const people = g.order.filter(id => !room.players.some(p => p.id === id && p.bot)).length;
+    finishMatch(room, CARDS.places(g.order.map(id => ({ id, cards: g.hands[id].length, out: g.out[id] })), g.winnerId), [g.winnerId], people > 1 ? 1 : 0);   // no trophy for beating only computers
     log(`room ${room.code}: Link-Up over, winner ${g.winnerId} (${g.reason})`);
   } else if (!g.winnerId && newTurn) armCardTurn(room);
   broadcastCards(room, event);
@@ -894,8 +980,8 @@ function afterImpostorMove(room, event, before){
   const g = room.imp;
   if (g.phase === 'over' && room.state !== 'over'){
     clearTimer(room);
-    room.state = 'over';
-    Impostor.winners(g).forEach(id => awardWin(room, id, Impostor.RULES.trophies[g.winner]));
+    const won = Impostor.winners(g);
+    finishMatch(room, Cup.places(g.order, id => (won.includes(id) ? 1 : 0)), won, Impostor.RULES.trophies[g.winner]);
     log(`room ${room.code}: Football Impostor over, ${g.winner} won (${g.reason})`);
   } else if (g.phase !== 'over' && impostorStep(g) !== before) armImpostorTimer(room);
   broadcastImpostor(room, event);
@@ -950,8 +1036,7 @@ function afterCareerMove(room, event, before){
   const g = room.career;
   if (g.phase === 'over' && room.state !== 'over'){
     clearTimer(room);
-    room.state = 'over';
-    Career.winners(g).forEach(id => awardWin(room, id));
+    finishMatch(room, Cup.places(g.ids, id => (g.out[id] ? -1 : g.scores[id])), Career.winners(g));
     log(`room ${room.code}: Career Path over (${g.reason})`);
   } else if (g.phase !== 'over' && Career.stage(g) !== before) armCareerTimer(room);
   broadcastCareer(room, event);
@@ -1133,8 +1218,7 @@ function finalizeQuiz(room){
     (b.score - a.score) || (b.stats.exact - a.stats.exact) || (avg(a) - avg(b)) || a.name.localeCompare(b.name)
   );
   qz.phase = 'final'; qz.ready = new Set(); qz.reveal = null;
-  room.state = 'over';
-  awardWin(room, sorted[0].id);
+  finishMatch(room, Object.fromEntries(sorted.map((p, i) => [p.id, i + 1])), [sorted[0].id]);
   qz.final = {
     wentET: qz.isET,
     championId: sorted[0].id,
@@ -1209,6 +1293,7 @@ wss.on('connection', (ws, req) => {
         case 'start': handleStart(ws); break;
         case 'addBot': handleAddBot(ws); break;
         case 'kick': handleKick(ws, msg); break;
+        case 'react': handleReact(ws, msg); break;
         case 'rematch': handleRematch(ws, msg.again === true); break;
         case 'mysteryPick': handleMysteryPick(ws, msg); break;
         case 'mysteryAsk': handleMysteryAsk(ws, msg); break;

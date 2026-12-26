@@ -185,5 +185,11 @@ function deckList(){
   });
   return out;
 }
-return { RULES, CARDS, link, playable, isSpecial, cardName, deckList };
+/* Where everyone finished: the winner, then fewest cards left; people who left come last. Equal hands share a place. */
+function places(list, winnerId){
+  const score = p => (p.id === winnerId ? 1 : p.out ? -1000 : -p.cards), out = {};
+  list.forEach(p => { out[p.id] = 1 + list.filter(q => score(q) > score(p)).length; });
+  return out;
+}
+return { places, RULES, CARDS, link, playable, isSpecial, cardName, deckList };
 });

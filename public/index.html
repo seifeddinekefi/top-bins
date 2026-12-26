@@ -33,9 +33,11 @@
 <script defer src="js/core.js"></script>
 <script defer src="js/quiz.js"></script>
 <script defer src="js/mystery.js"></script>
+<script defer src="js/share.js"></script>
 <script defer src="js/cards-fx.js"></script>
 <script defer src="js/online.js"></script>
 <script defer src="js/app.js"></script>
+<script defer src="js/stats.js"></script>
 <script defer src="js/daily.js"></script>
 <script defer src="js/mind-engine.js"></script>
 <script defer src="js/mind.js"></script>
@@ -69,6 +71,26 @@
       <p class="subtag" data-i18n="home.subtag"></p>
     </div>
 
+    <article class="game-card gc-violet gc-main" id="card-cards">
+      <span class="gc-ribbon" data-i18n="home.badge"></span>
+      <div class="gc-head">
+        <div class="gc-ico" aria-hidden="true">🃏</div>
+        <div class="gc-text">
+          <h3 class="gc-title" data-i18n="home.cdTitle"></h3>
+          <span class="gc-players" data-i18n="home.p2to8"></span>
+        </div>
+      </div>
+      <p class="gc-sub" data-i18n="home.cdSub"></p>
+      <div class="gc-actions">
+        <button class="btn btn-gold btn-xl gc-now" id="btn-cd-bots" type="button"><span data-i18n="home.playNow"></span><small data-i18n="home.playNowSub"></small></button>
+        <button class="btn btn-ghost" id="btn-cd-online" type="button" data-i18n="home.withFriends"></button>
+      </div>
+      <details class="gc-how">
+        <summary data-i18n="home.howPlay"></summary>
+        <p data-i18n="cd.note"></p>
+      </details>
+    </article>
+
     <div class="panel join-panel" id="home-join">
       <div class="join-head">
         <h2 class="panel-title" id="home-join-title" data-i18n="home.joinTitle"></h2>
@@ -83,25 +105,6 @@
     </div>
 
     <div class="game-cards">
-    <article class="game-card gc-violet gc-main" id="card-cards">
-      <span class="gc-ribbon" data-i18n="home.badge"></span>
-      <div class="gc-head">
-        <div class="gc-ico" aria-hidden="true">🃏</div>
-        <div class="gc-text">
-          <h3 class="gc-title" data-i18n="home.cdTitle"></h3>
-          <span class="gc-players" data-i18n="home.p2to8"></span>
-        </div>
-      </div>
-      <p class="gc-sub" data-i18n="home.cdSub"></p>
-      <div class="gc-actions">
-        <button class="btn btn-gold" id="btn-cd-online" type="button" data-i18n="home.tbOnline"></button>
-        <button class="btn btn-ghost" id="btn-cd-bots" type="button" data-i18n="home.vsBots"></button>
-      </div>
-      <details class="gc-how">
-        <summary data-i18n="home.howPlay"></summary>
-        <p data-i18n="cd.note"></p>
-      </details>
-    </article>
 
     <article class="game-card gc-mind" id="card-mind">
       <span class="gc-ribbon" data-i18n="mr.badge"></span>
@@ -228,6 +231,8 @@
       </article>
     </div>
 
+    <button class="panel st-home" id="btn-stats" type="button"><span class="st-ico" aria-hidden="true">🏅</span><span class="st-home-text"><b data-i18n="st.title"></b><small id="st-home-sub"></small></span><span class="st-go" aria-hidden="true">›</span></button>
+
     <div class="panel install-panel" id="install-panel" hidden>
       <img src="icons/icon-192.png" alt="" width="48" height="48" loading="lazy">
       <div class="install-text"><b data-i18n="ins.title"></b><p id="install-how" data-i18n="ins.sub"></p></div>
@@ -241,6 +246,17 @@
       <span class="foot-note" data-i18n="home.footNote"></span>
       <a class="foot-link" href="/privacy" data-i18n="home.privacy"></a>
     </footer>
+  </section>
+
+  <!-- ================= MY STATS ================= -->
+  <section class="screen" id="screen-stats">
+    <header class="topbar">
+      <button class="icon-btn" id="btn-st-back" type="button" data-i18n-aria="g.back">←</button>
+      <h2 data-i18n="st.title"></h2>
+      <span class="topbar-spacer"></span>
+      <button class="pill-btn lang-btn" type="button"><span aria-hidden="true">🌐</span> <span class="lang-label" data-i18n="lang.switch"></span></button>
+    </header>
+    <div id="stats-root"></div>
   </section>
 
   <!-- ================= MIND READER ================= -->
@@ -639,10 +655,12 @@
       <div class="panel">
         <h3 class="panel-title"><span data-i18n="on.players"></span> <span class="count-pill" id="lobby-count">0</span></h3>
         <div class="lobby-players" id="lobby-players"></div>
+        <div id="lobby-table"></div>
         <details class="lobby-set" id="lobby-set">
           <summary><span class="ls-text"><small id="lobby-set-title"></small><b id="lobby-set-now"></b></span></summary>
           <div class="lobby-options" id="lobby-games"></div>
           <div class="lobby-options" id="lobby-options"></div>
+          <div class="lobby-options" id="lobby-cup"></div>
         </details>
       </div>
 
@@ -661,9 +679,11 @@
       <span class="chip chip-cat" id="og-game-chip"></span>
       <span class="og-spacer"></span>
       <button class="pill-btn lang-btn" type="button"><span aria-hidden="true">🌐</span> <span class="lang-label" data-i18n="lang.switch"></span></button>
+      <button class="icon-btn" id="btn-og-react" type="button" data-i18n-aria="rx.aria" aria-controls="og-react" aria-expanded="false" hidden>😂</button>
       <button class="icon-btn" id="btn-og-people" type="button" data-i18n-aria="on.manageAria" aria-controls="og-people" hidden>👥</button>
       <button class="icon-btn" id="btn-og-leave" type="button" aria-label="Leave room">✕</button>
     </div>
+    <div class="og-react" id="og-react" hidden></div>
     <div class="panel" id="og-people" hidden></div>
     <div id="og-root"></div>
   </section>

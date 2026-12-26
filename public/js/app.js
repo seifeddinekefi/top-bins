@@ -34,7 +34,7 @@ function onShow(fn){ hooks.push(fn); }
    Away from the home screen there is one extra step in the browser's history, so Back goes to the
    screen before (and asks first during a match) instead of closing the site. */
 const BACK_BUTTONS = {
-  'screen-mind': 'btn-mr-back', 'screen-daily': 'btn-dy-back', 'screen-quiz-setup': 'btn-qs-back', 'screen-ms-setup': 'btn-mss-back',
+  'screen-mind': 'btn-mr-back', 'screen-stats': 'btn-st-back', 'screen-daily': 'btn-dy-back', 'screen-quiz-setup': 'btn-qs-back', 'screen-ms-setup': 'btn-mss-back',
   'screen-ms-guess': 'btn-ms-guess-back', 'screen-online': 'btn-online-back', 'screen-online-game': 'btn-og-leave'
 };
 const FINISHED = ['screen-quiz-final', 'screen-ms-over'];

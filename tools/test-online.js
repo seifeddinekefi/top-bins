@@ -180,11 +180,12 @@ async function testMystery(){
   ok(stA.phase === 'pick' && stB.phase === 'pick', 'both enter pick phase');
   ok(!JSON.stringify(stA).includes('secret'), 'state payload has no secret field');
 
-  // late joiner rejected
+  // late joiner waits for the next match
   mC = C.mark();
   C.send({ type: 'join', code, name: 'Carol' });
-  const e3 = await C.wait(m => m.type === 'error' && m.code === 'ROOM_STARTED', 3000, mC);
-  ok(e3.code === 'ROOM_STARTED', 'join after start → ROOM_STARTED');
+  const w3 = await C.wait(m => m.type === 'watch', 3000, mC);
+  ok(C.msgs.slice(mC).find(m => m.type === 'joined').watching === true && w3.players.length === 2, 'join after start → waits and sees who is playing');
+  C.send({ type: 'leave' });
 
   // picks
   const idA = joinedA.you, idB = joinedB.you;
@@ -481,12 +482,11 @@ async function testQuiz(){
   const fin3 = await nextState(readyAll, isPhase('final'), 4000);
   ok(fin3.final.wentET === true && fin3.final.championId === idOf.B, 'ET round 2 winner B takes the match');
 
-  // late joiner after match is over → ROOM_STARTED (room is not in lobby)
+  // late joiner after the match is over gets a seat in the next one
   const D = new Client('D'); await D.opened;
   const mD = D.mark();
   D.send({ type: 'join', code, name: 'Dan' });
-  const eD = await D.wait(m => m.type === 'error', 3000, mD);
-  ok(eD.code === 'ROOM_STARTED', 'join on a finished room → ROOM_STARTED');
+  ok((await D.wait(m => m.type === 'watch', 3000, mD)).over === true, 'join on a finished room → waits for the next match');
   D.close();
   A.close(); B.close(); C.close();
   await sleep(200);
@@ -600,8 +600,7 @@ async function testRejoin(){
   B2.send({ type: 'leave' });
   ok((await A.wait(m => m.type === 'mysteryOver')).reason === 'left', 'leaving on purpose forfeits at once');
   X.send({ type: 'join', code, name: 'Ben', token: jB.token });
-  await X.wait(m => m.code === 'ROOM_STARTED');
-  ok(true, 'a seat left on purpose cannot be reclaimed');
+  ok((await X.wait(m => m.type === 'joined')).watching === true, 'a seat left on purpose cannot be reclaimed: only the next match is open');
   A.send({ type: 'leave' });
   [A, B, B2, X].concat(fill).forEach(c => c.close());
 
@@ -806,6 +805,104 @@ async function testCards(){
   ok(true, 'back to the room with the same settings');
   A.close(); B2.close();
   await testPlayAgain();
+  await testWaiting();
+  await testTournament();
+}
+/* People who arrive during a match, and quick reactions. */
+async function testWaiting(){
+  console.log('\nArriving during a match');
+  const A = new Client('A'), B = new Client('B'), W = new Client('W'), V = new Client('V');
+  await Promise.all([A, B, W, V].map(c => c.opened));
+  A.send({ type: 'create', game: 'cards', name: 'Ana' });
+  const code = (await A.wait(m => m.type === 'lobby')).code;
+  B.send({ type: 'join', code, name: 'Ben' });
+  await A.wait(m => m.type === 'lobby' && m.players.length === 2);
+  A.send({ type: 'start' });
+  await A.wait(m => m.type === 'cardsState');
+  W.send({ type: 'join', code, name: 'Wes' });
+  const jW = await W.wait(m => m.type === 'joined'), table = await W.wait(m => m.type === 'cardsState');
+  ok(jW.watching && table.hand.length === 0 && table.players.length === 2 && !/"uid"/.test(JSON.stringify(table)), 'a late friend sees the table and nobody\'s cards');
+  ok((await A.wait(m => m.type === 'waiting')).joined === 'Wes', 'the players are told');
+  W.send({ type: 'cardDraw' }); W.send({ type: 'start' }); W.send({ type: 'react', e: '🔥' });
+  await sleep(120);
+  ok(!A.msgs.some(m => m.type === 'react') && !W.msgs.some(m => m.type === 'error'), 'someone waiting can\'t play or react');
+  B.send({ type: 'react', e: '😂' }); B.send({ type: 'react', e: '🔥' }); B.send({ type: 'react', e: '<b>' });
+  await W.wait(m => m.type === 'react');
+  await sleep(100);
+  ok(A.msgs.filter(m => m.type === 'react').length === 1 && A.msgs.find(m => m.type === 'react').e === '😂', 'reactions reach everyone, one at a time, and only the known ones');
+  /* the connection drops while waiting */
+  W.close();
+  await A.wait(m => m.type === 'waiting' && !m.names.length);
+  const W2 = new Client('W2'); await W2.opened;
+  W2.send({ type: 'resume', code, token: jW.token });
+  ok((await W2.wait(m => m.type === 'joined')).watching === true, 'losing connection while waiting: the place in the queue comes back');
+  let from = W2.mark();
+  B.send({ type: 'leave' });                                 // ends the match
+  const res = await W2.wait(m => m.type === 'result', 3000, from);
+  ok(res.winners.length === 1 && res.people === 2, 'the end of the match is announced to people waiting too');
+  A.send({ type: 'rematch', again: true });
+  const next = await W2.wait(m => m.type === 'cardsState' && m.phase === 'turn' && m.hand.length > 0, 3000, from);
+  ok(next.players.map(p => p.name).sort().join() === 'Ana,Wes', 'the next match gives them a seat and cards');
+  /* everyone playing leaves while someone waits */
+  V.send({ type: 'join', code, name: 'Val' });
+  await V.wait(m => m.type === 'cardsState');
+  from = V.mark();
+  A.send({ type: 'leave' }); W2.send({ type: 'leave' });
+  const own = await V.wait(m => m.type === 'lobby', 3000, from);
+  ok(own.players.length === 1 && own.hostId === V.msgs.find(m => m.type === 'joined').you, 'if everyone playing leaves, the room belongs to who waited');
+  [A, B, V, W2].forEach(c => c.close());
+}
+/* Three matches in a row, in two different games. */
+async function testTournament(){
+  console.log('\nTournament night');
+  const A = new Client('A'), B = new Client('B'); await Promise.all([A.opened, B.opened]);
+  const dev = 'b'.repeat(24);
+  A.send({ type: 'create', game: 'mystery', name: 'Ana' });
+  const lb0 = await A.wait(m => m.type === 'lobby'), code = lb0.code;
+  A.send({ type: 'setOptions', options: { cup: 4 } });
+  A.send({ type: 'setOptions', options: { cup: 3 } });
+  ok((await A.wait(m => m.type === 'lobby' && m.options.cup)).options.cup === 3 && lb0.options.cup === 0, 'the host chooses 3, 5 or 7 matches');
+  B.send({ type: 'join', code, name: 'Ben', device: dev });
+  await A.wait(m => m.type === 'lobby' && m.players.length === 2);
+  /* The other player leaves, so the one who stays wins at once. */
+  const play = async (quitter, stays) => {
+    const from = stays.mark();
+    A.send({ type: 'start' });
+    await stays.wait(m => m.type === 'cardsState' || m.type === 'mysteryState', 3000, from);
+    quitter.send({ type: 'leave' });
+    return stays.wait(m => m.type === 'result', 3000, from);
+  };
+  const duel = async (winner, loser) => {
+    let from = A.mark();
+    A.send({ type: 'start' });
+    await A.wait(m => m.type === 'mysteryState' && m.phase === 'pick', 3000, from);
+    A.send({ type: 'mysteryPick', pid: 'messi' }); B.send({ type: 'mysteryPick', pid: 'pele' });
+    let st = await A.wait(m => m.type === 'mysteryState' && m.phase === 'turn', 3000, from);
+    const ids = { [A.msgs.find(m => m.type === 'joined').you]: A, [B.msgs.filter(m => m.type === 'joined').pop().you]: B }, now = ids[st.turnId];
+    now.send({ type: 'mysteryGuess', pid: now === winner ? (now === A ? 'pele' : 'messi') : 'zidane' });
+    return A.wait(m => m.type === 'result', 3000, from);
+  };
+  const pts = r => Object.fromEntries(r.cup.table.map(x => [x.name, x.points]));
+  const r1 = await duel(B, A);
+  ok(r1.cup.played === 1 && pts(r1).Ben === 5 && pts(r1).Ana === 3 && !r1.cup.table.some(x => x.champion), 'first match: 5 points and 3 points');
+  ok(!JSON.stringify(r1).includes(dev), 'the phone\'s id is not sent to anyone');
+  A.send({ type: 'rematch' });
+  let from = A.mark();
+  A.send({ type: 'setGame', game: 'cards' });
+  const lb = await A.wait(m => m.type === 'lobby' && m.game === 'cards', 3000, from);
+  ok(lb.cup.played === 1 && lb.cup.table.length === 2, 'changing the game keeps the points');
+  const r2 = await play(B, A);
+  ok(r2.cup.played === 2 && pts(r2).Ana === 8 && pts(r2).Ben === 5, 'leaving a match scores nothing');
+  B.send({ type: 'join', code, name: 'Ben', device: dev });
+  await A.wait(m => m.type === 'waiting' && m.joined === 'Ben');
+  A.send({ type: 'rematch' });
+  A.send({ type: 'setGame', game: 'mystery' });
+  const r3 = await duel(B, A);
+  ok(r3.cup.played === 3 && pts(r3).Ana === 11 && pts(r3).Ben === 10 && r3.cup.table.filter(x => x.champion).map(x => x.name).join() === 'Ana', 'coming back on the same phone keeps the points, and the last match names the champion');
+  from = A.mark();
+  A.send({ type: 'rematch' });
+  ok((await A.wait(m => m.type === 'lobby', 3000, from)).cup === null, 'the next match starts a new tournament');
+  A.close(); B.close();
 }
 /* One tap against the computer, then "Play again" from the result. */
 async function testPlayAgain(){

@@ -146,5 +146,5 @@ function after(was, ev, s){
     if (bar) bar.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.045)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 480, easing: 'ease-out' });
   }
 }
-window.TB_CARDS_FX = { around, nextOf, before, after, clear, momentFor };
+window.TB_CARDS_FX = { seatRect: id => rectOf(face(id)), around, nextOf, before, after, clear, momentFor };
 })();

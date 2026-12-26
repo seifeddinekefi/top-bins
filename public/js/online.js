@@ -44,6 +44,7 @@ function defaultCp(){ return { players: [], clubs: [], locked: [], winners: [], 
 const net = {
   ws: null, you: null, code: null, game: null, hostId: null, inRoom: false,
   lobby: null, ms: defaultMs(), qz: defaultQz(), cd: defaultCd(), im: defaultIm(), cp: defaultCp(), errorKey: null,
+  watching: false, watch: null, waiting: [], cup: null, result: null, reactOpen: false,
   seat: null, reconn: null, resumed: false, resumedGuess: null, lastRx: 0
 };
 let tickTimer = null;
@@ -201,6 +202,7 @@ function onWake(){
 function resetRoomState(){
   stopTick();
   stopReconnect();
+  net.watching = false; net.watch = null; net.waiting = []; net.cup = null; net.result = null; net.reactOpen = false;
   net.errorAt = null; $('lobby-set').open = false;
   net.dial = (net.dial || 0) + 1;          // stop any attempt still waiting to connect
   { const note = $('on-waking'); if (note) note.hidden = true; }
@@ -305,17 +307,28 @@ function doJoin(name, code){
    SERVER MESSAGES
    ============================================================ */
 function handleServer(m){
-  (m.players || []).forEach(p => { if (p.bot) p.name = t('bot.name', { n: p.bot }); });
+  (m.players || []).concat((m.cup && m.cup.table) || []).forEach(p => { if (p.bot) p.name = t('bot.name', { n: p.bot }); });
   const mine = m.players && m.players.find(p => p.id === net.you);
   if (mine && mine.wins != null) TB.night.save(mine.wins);
   switch (m.type){
     case 'joined':
       net.you = m.you; net.code = m.code; net.game = m.game; net.hostId = m.hostId; net.inRoom = true;
+      net.watching = !!m.watching;
       stopReconnect();
       saveSeat({ code: m.code, token: m.token });
       net.resumed = !!m.resumed; net.resumedGuess = m.guess || null;
       break;
     case 'lobby': handleLobby(m); break;
+    case 'watch':
+      net.watch = m; net.game = m.game; net.hostId = m.hostId; net.cup = m.cup;
+      showGameScreen(); break;
+    case 'waiting':
+      net.waiting = m.names;
+      if (m.joined){ Sound.pop(); toast(t('wt.joined', { name: m.joined })); }
+      if (net.result) renderGame();
+      break;
+    case 'result': handleResult(m); break;
+    case 'react': popReaction(m); break;
     case 'removed': toast(t(m.why === 'idle' ? 'on.kickedIdle' : 'on.kicked', { name: m.name })); break;
     case 'error': handleServerError(m); break;
     case 'mysteryState': handleMysteryState(m); break;
@@ -331,7 +344,7 @@ function handleServerError(m){
   if (m.code === 'SEAT_GONE'){ clearSeat(); giveUp('on.seatGone'); return; }
   if (m.code === 'REPLACED'){ clearSeat(true); giveUp('on.replaced'); return; }
   if (/^REMOVED/.test(m.code)){ clearSeat(true); giveUp(m.code === 'REMOVED' ? 'on.youKicked' : 'on.youIdle'); return; }
-  const map = { ROOM_NOT_FOUND: 'on.errRoomNotFound', ROOM_FULL: 'on.errRoomFull', ROOM_STARTED: 'on.errStarted', CLUE_EMPTY: 'im.errEmpty', CLUE_USED: 'im.errUsed', CLUE_NAME: 'im.errName' };
+  const map = { ROOM_NOT_FOUND: 'on.errRoomNotFound', ROOM_FULL: 'on.errRoomFull', CLUE_EMPTY: 'im.errEmpty', CLUE_USED: 'im.errUsed', CLUE_NAME: 'im.errName' };
   const key = map[m.code] || 'on.errGeneric';
   net.errorKey = key;
   if (/^CLUE_/.test(m.code)){ net.im.sent = false; renderGame(); }
@@ -340,6 +353,38 @@ function handleServerError(m){
   if (jb) jb.disabled = false;
   if (TB.screen() === 'screen-online') showError(t(key));
   else toast(t(key));
+}
+
+/* The match just ended: the final screen itself comes in the next message. */
+function handleResult(m){
+  net.result = m; net.cup = m.cup;
+  $('toast').classList.remove('show');                   // a message about the last turn must not cover the winner
+  if (!net.watching) TB.stats.record(m, net.you);
+  if (m.cup && m.cup.table.some(r => r.champion)) setTimeout(() => { if (net.result === m) Confetti.burst({ count: 150, x: 0.5, y: 0.3, power: 14, life: 2.8 }); }, 900);
+}
+
+/* ---------------- Quick reactions ---------------- */
+const REACTIONS = ['😂', '🔥', '😡', '👏', '😱', '😭'];
+function renderReactions(){
+  const btn = $('btn-og-react'), bar = $('og-react');
+  btn.hidden = net.watching || !gamePlayers().some(p => p.id !== net.you && !p.bot);
+  if (btn.hidden) net.reactOpen = false;
+  btn.setAttribute('aria-expanded', String(net.reactOpen));
+  bar.hidden = !net.reactOpen;
+  if (net.reactOpen && !bar.firstChild) bar.innerHTML = REACTIONS.map(e => `<button type="button" data-react="${e}">${e}</button>`).join('');
+  if (net.reactOpen) $$('[data-react]', bar).forEach(b => b.setAttribute('aria-label', t('rx.send', { e: b.dataset.react })));
+}
+/* Pops up from the player's seat at the Link-Up table, or at the side with their name in the other games. */
+function popReaction(m){
+  if (!REACTIONS.includes(m.e) || document.hidden || TB.screen() !== 'screen-online-game') return;
+  const p = gamePlayers().find(x => x.id === m.id); if (!p) return;
+  const at = net.game === 'cards' && FX.seatRect(m.id), el = document.createElement('div');
+  el.className = 'fx-react' + (at ? '' : ' side');
+  if (at){ el.style.left = at.left + at.width / 2 + 'px'; el.style.top = at.top + at.height / 2 + 'px'; }
+  el.innerHTML = `<b>${m.e}</b>${at ? '' : `<span dir="auto">${esc(p.name)}</span>`}`;
+  $('fx-layer').appendChild(el);
+  setTimeout(() => el.remove(), 1900);
+  if (m.id !== net.you) Sound.pop();
 }
 
 /* Tell people when somebody drops or comes back. */
@@ -357,6 +402,7 @@ function handleLobby(m){
   if (m.qr) net.qr = m.qr;
   net.lobby = m; net.game = m.game; net.code = m.code; net.hostId = m.hostId;
   net.ms = defaultMs(); net.qz = defaultQz(); net.cd = defaultCd(); net.im = defaultIm(); net.cp = defaultCp();
+  net.watching = false; net.watch = null; net.waiting = []; net.result = null; net.cup = m.cup; net.reactOpen = false;
   if (m.starting) return;                                // the match itself is the next message
   if (TB.screen() !== 'screen-online') TB.show('screen-online');
   showLobby();
@@ -392,7 +438,7 @@ function settingsText(lb){
     career: () => [t('cp.optSummary', { n: o.rounds }), level],
     mystery: () => (crowd ? [level] : [])
   };
-  return [t(GAME_TITLES[lb.game])].concat(now[lb.game]()).join(' · ');
+  return [t(GAME_TITLES[lb.game])].concat(now[lb.game](), o.cup ? t('cu.n', { n: o.cup }) : []).join(' · ');
 }
 function showLobby(){
   const lb = net.lobby; if (!lb) return;
@@ -426,6 +472,10 @@ function showLobby(){
     </div>`;
   }).join('') + (host && lb.game === 'cards' && players.length < lb.maxPlayers ? `<button type="button" class="btn btn-ghost add-bot" data-addbot="1">${esc(t('bot.add'))}</button>` : '');
 
+  $('lobby-table').innerHTML = lb.cup && lb.cup.played ? cupHTML(lb.cup) : '';
+  $('lobby-cup').innerHTML = host ? `<h4 class="lobby-sub">${esc(t('cu.title'))}</h4><div class="seg cup-seg" role="group">${[0, 3, 5, 7].map(n =>
+    `<button type="button" data-lcup="${n}" class="${lb.options.cup === n ? 'active' : ''}" aria-pressed="${lb.options.cup === n}"><span>${esc(n ? t('cu.n', { n }) : t('cu.single'))}</span></button>`).join('')}</div><p class="lobby-options-note">${esc(t('cu.note'))}</p>`
+    : lb.options.cup ? `<p class="lobby-options-note">${esc(t('cu.note'))}</p>` : '';
   const optBox = $('lobby-options');
   const gameBox = $('lobby-games');
   gameBox.innerHTML = host ? `<h3 class="panel-title">${esc(t('on.nextGame'))}</h3><div class="seg" role="group">${
@@ -459,6 +509,7 @@ function showLobby(){
 function onLobbyOptionsClick(e){
   const el = e.target.closest('button'); if (!el || !net.lobby) return;
   const cur = net.lobby.options;
+  if (el.dataset.lcup != null){ Sound.pop(); sendMsg({ type: 'setOptions', options: { cup: Number(el.dataset.lcup) } }); return; }
   if (el.dataset.llevel != null){ Sound.pop(); sendMsg({ type: 'setOptions', options: { level: el.dataset.llevel } }); return; }
   if (el.dataset.lclues != null || el.dataset.ltip != null){
     Sound.pop();
@@ -515,7 +566,7 @@ function showGameScreen(){
   if (NAMING.includes(net.game)) window.TB_SEARCH.load(listReady);
   TB.show('screen-online-game');
   $('og-room-chip').innerHTML = `<span>${esc(t('on.roomWord'))} </span>${esc(net.code || '----')}`;
-  $('og-game-chip').textContent = t(GAME_TITLES[net.game]);
+  $('og-game-chip').textContent = (net.cup ? `🏆 ${net.cup.played + (net.result ? 0 : 1)}/${net.cup.total} · ` : '') + t(GAME_TITLES[net.game]);
   const lv = $('btn-og-leave'); if (lv) lv.setAttribute('aria-label', t('on.leave'));
   renderGame();
 }
@@ -526,7 +577,8 @@ function renderGame(){
   const rosterScroll = prevRoster ? prevRoster.scrollTop : 0;
   const typing = ['im-clue', 'om-search', 'om-qsearch'].find(id => document.activeElement && document.activeElement.id === id);
   let html = '';
-  if (net.game === 'mystery'){
+  if (net.watching && net.game !== 'cards') html = watchHTML();
+  else if (net.game === 'mystery'){
     const opp = msOpp();
     html = (net.ms.mode === 'duel' && opp.connected === false && !net.ms.over ? `<p class="away-note" role="status">${esc(t('on.waitingBack', { name: opp.name }))}</p>` : '') + mysteryViewHTML();
   }
@@ -536,7 +588,7 @@ function renderGame(){
   else if (net.game === 'career') html = careerViewHTML();
   root.innerHTML = html;
   TB.setMyTurn(!!root.querySelector('.turn-banner:not(.opp)'));
-  renderPeople();
+  renderPeople(); renderReactions();
   const box = typing && $(typing);
   if (box){ box.focus({ preventScroll: true }); box.setSelectionRange(box.value.length, box.value.length); }
   if (net.game === 'cards') huntTick();
@@ -786,7 +838,51 @@ function mysteryTurnViewHTML(){
 }
 
 /* ---- Group hunt: 3-8 players, one hidden star ---- */
+/* Someone who came during a match, in the games that can't be watched without giving something away. */
+function watchHTML(){
+  const w = net.watch; if (!w) return '';
+  const names = w.players.map(p => p.name).join(isAr() ? '، ' : ', ');
+  return `<div class="panel wait-panel">
+      <div class="wait-ico" aria-hidden="true">🎟️</div>
+      <h2 class="wait-title">${esc(t('wt.title'))}</h2>
+      <p class="wait-note">${esc(w.over ? t('wt.over') : t('wt.playing', { names, game: t(GAME_TITLES[w.game]) }))}</p>
+    </div>
+    ${scoreboardHTML(w.players)}`;
+}
+/* The tournament so far. After the last match it starts with the champion and the podium. */
+function cupHTML(c){
+  const best = c.table.filter(r => r.champion), names = best.map(r => r.name).join(isAr() ? ' و' : ' & ');
+  const place = r => 1 + c.table.filter(x => x.points > r.points || (x.points === r.points && x.champion && !r.champion)).length;
+  return `<div class="panel cup${best.length ? ' done' : ''}">
+      <h3 class="panel-title">${esc(best.length ? t(best.length > 1 ? 'cu.champs' : 'cu.champ', { name: names }) : t('cu.after', { n: c.played, all: c.total }))}</h3>
+      ${best.length ? podiumHTML(c.table.slice(0, 3).map(r => ({ name: r.name, color: r.color, place: place(r), note: t('cu.pts', { n: r.points }) }))) : ''}
+      <div class="lobby-players">${c.table.map(r => `<div class="lobby-player"><b class="cup-rank">${place(r)}</b>${crestHTML(r, 'crest-sm')}<span class="lp-name">${r.bot ? '🤖 ' : ''}${esc(r.name)}</span>${
+        r.last ? `<span class="cup-last">+${r.last}</span>` : ''}<span class="lp-wins">${esc(t('cu.pts', { n: r.points }))}</span></div>`).join('')}</div>
+    </div>`;
+}
+/* list: up to three of { name, color, place, note }, best first. */
+function podiumHTML(list){
+  const step = (r, i) => (r ? `<div class="pod pod-${i + 1}">${crestHTML(r)}<b dir="auto">${esc(r.name)}</b><small>${esc(r.note)}</small><span class="pod-step">${r.place}</span></div>` : '');
+  return `<div class="podium">${[1, 0, 2].map(i => step(list[i], i)).join('')}</div>`;
+}
+/* The best three of the match on screen, for the podium and the shared picture. */
+function topThree(){
+  if (net.cup && net.cup.table.some(r => r.champion)) return net.cup.table.slice(0, 3).map((r, i) => ({ name: r.name, color: r.color, place: r.champion ? 1 : i + 1, note: t('cu.pts', { n: r.points }) }));
+  const place = (net.result && net.result.place) || {}, ps = gamePlayers().filter(p => place[p.id]).sort((a, b) => place[a.id] - place[b.id]);
+  const note = p => (net.game === 'cards' ? (place[p.id] === 1 ? t('pd.winner') : t('pd.left', { n: p.cards }))
+    : net.game === 'quiz' || net.game === 'career' ? t('cu.pts', { n: p.score }) : p.wins ? '🏆 ' + p.wins : '');
+  return ps.slice(0, 3).map(p => ({ name: p.name, color: p.color, place: place[p.id], note: note(p) }));
+}
+function shareMatch(){
+  const champs = net.cup ? net.cup.table.filter(r => r.champion) : [], name = $('og-root').querySelector('.final-name');
+  const winners = gamePlayers().filter(p => net.result && net.result.winners.includes(p.id));
+  /* "You win!" means nothing in a picture other people see, so it names the winner. */
+  const title = champs.length ? t(champs.length > 1 ? 'cu.champs' : 'cu.champ', { name: champs.map(r => r.name).join(' & ') })
+    : winners.length === 1 ? t('cd.wins', { name: winners[0].name }).replace(/🏆\s*/u, '') : name ? name.textContent : '';
+  TB.shareResult({ game: t(GAME_TITLES[net.game]), title, rows: topThree().map(r => { const k = kitOf(r); return { place: r.place, name: r.name, note: r.note, color: k.c, ci: k.ci, letters: initials(r.name) }; }) });
+}
 function scoreboardHTML(players){
+  if (net.cup && net.cup.played) return cupHTML(net.cup);
   const rows = (players || []).slice().sort((a, b) => (b.wins || 0) - (a.wins || 0)).map(p => `<div class="lobby-player">
       ${crestHTML(p, 'crest-sm')}<span class="lp-name">${esc(p.name)}</span><span class="lp-wins">🏆 ${p.wins || 0}</span></div>`).join('');
   return `<div class="panel"><h3 class="panel-title">${esc(t('on.scoreboard'))}</h3><div class="lobby-players">${rows}</div></div>`;
@@ -887,8 +983,10 @@ function huntOverViewHTML(){
 }
 function continueHTML(){
   return `<div class="og-continue">
-      ${net.you === net.hostId ? `<button class="btn btn-primary btn-xl" data-act="again">${esc(t('on.playAgain'))}</button>
+      ${net.waiting.length ? `<p class="lobby-wait">${esc(t('wt.list', { names: net.waiting.join(isAr() ? '، ' : ', ') }))}</p>` : ''}
+      ${net.you === net.hostId ? `<button class="btn btn-primary btn-xl" data-act="again">${esc(!net.cup ? t('on.playAgain') : net.cup.played < net.cup.total ? t('cu.next', { n: net.cup.played + 1, all: net.cup.total }) : t('cu.again'))}</button>
       <button class="btn btn-ghost" data-act="rematch">${esc(t('on.nextMatch'))}</button>` : `<p class="lobby-wait">${esc(t('on.nextMatchWaiting'))}</p>`}
+      <button class="btn btn-ghost" data-act="share">${esc(t('sh.btn'))}</button>
     </div>`;
 }
 
@@ -1335,7 +1433,7 @@ function noteLastCards(before){
 function lastCardHTML(){
   const cd = net.cd, me = cd.players.find(p => p.id === net.you) || {};
   if (cd.calls[net.you] === 'open') return `<button type="button" class="btn btn-gold cd-call" data-act="clast">${esc(t('cd.sayLast'))}</button>`;
-  if (me.out) return '';
+  if (me.out || net.watching) return '';
   return cd.players.filter(p => cd.calls[p.id] === 'open' && Date.now() - cd.callAt[p.id] >= C.RULES.catchAfterMs)
     .map(p => `<button type="button" class="btn cd-call cd-catch" data-act="ccatch" data-id="${p.id}">${esc(t('cd.catch', { name: p.name }))}</button>`).join('');
 }
@@ -1424,7 +1522,7 @@ function cardsViewHTML(){
     ${owed ? `<p class="away-note" role="alert">${esc(t('cd.owed', { n: owed }))}</p>` : ''}
     ${lastCardHTML()}
     ${stuck ? `<p class="away-note" role="status">${esc(t(lastSpecial ? 'cd.lastSpecial' : 'cd.stuck'))}</p>` : ''}
-    ${me.out ? `<p class="away-note">${esc(t('cd.youLeft'))}</p>` : `<div class="cd-hand${mine ? '' : ' rest'}">${hand}</div>`}
+    ${net.watching ? `<p class="away-note" role="status">🎟️ ${esc(t('wt.table'))}</p>` : me.out ? `<p class="away-note">${esc(t('cd.youLeft'))}</p>` : `<div class="cd-hand${mine ? '' : ' rest'}">${hand}</div>`}
     ${swapping ? swapTargetsHTML() : ''}
     ${actions}`;
 }
@@ -1433,12 +1531,12 @@ function cardsOverHTML(){
   const reason = t({ empty: 'cd.overEmpty', left: 'cd.overLeft' }[cd.reason], { name: w.name });
   return `<div class="final-hero">
       <p class="kicker">${esc(t('home.cdTitle'))}</p>
-      <div class="trophy" aria-hidden="true">🏆</div>
-      ${crestHTML(w, 'crest-xl')}
+      ${cd.reason === 'empty' ? `<div class="win-card">${cardHTML(cd.top, { cls: ' big' })}</div>` : '<div class="trophy" aria-hidden="true">🏆</div>'}
       <h1 class="final-name">${esc(cd.winnerId === net.you ? t('cd.youWin') : t('cd.wins', { name: w.name }))}</h1>
       <p class="final-quip">${esc(reason)}</p>
       ${cd.reason === 'empty' ? `<p class="cd-last">${esc(lastMoveText())}</p>` : ''}
     </div>
+    ${net.cup && net.cup.table.some(r => r.champion) ? '' : podiumHTML(topThree())}
     ${scoreboardHTML(cd.players)}
     ${continueHTML()}`;
 }
@@ -1733,6 +1831,7 @@ function onRootClick(e){
     sendMsg({ type: 'quizReady' });
     renderGame(); return;
   }
+  if (act === 'share'){ shareMatch(); return; }
   if (act === 'rematch' || act === 'again'){ Sound.unlock(); el.disabled = true; sendMsg({ type: 'rematch', again: act === 'again' }); return; }
 }
 
@@ -1748,11 +1847,11 @@ function onRootInput(e){
 function onOrLeave(){
   if (!net.inRoom){ leaveRoom(); return; }
   const ms = net.ms, qz = net.qz;
-  const inProgress = (net.game === 'mystery' && ms.phase && ms.phase !== 'over' && !ms.over)
+  const inProgress = !net.watching && ((net.game === 'mystery' && ms.phase && ms.phase !== 'over' && !ms.over)
     || (net.game === 'quiz' && qz.phase && qz.phase !== 'final')
     || (net.game === 'cards' && net.cd.phase === 'turn')
     || (net.game === 'impostor' && net.im.phase && net.im.phase !== 'over')
-    || (net.game === 'career' && net.cp.phase && net.cp.phase !== 'over');
+    || (net.game === 'career' && net.cp.phase && net.cp.phase !== 'over'));
   if (inProgress && !window.confirm(t('on.leaveConfirm'))) return;
   leaveRoom();
 }
@@ -1800,6 +1899,13 @@ function bind(){
   });
   $('lobby-options').addEventListener('click', onLobbyOptionsClick);
   $('lobby-games').addEventListener('click', onLobbyOptionsClick);
+  $('lobby-cup').addEventListener('click', onLobbyOptionsClick);
+  $('btn-og-react').addEventListener('click', () => { net.reactOpen = !net.reactOpen; Sound.pop(); renderReactions(); TB.placeToast(); });
+  $('og-react').addEventListener('click', e => {
+    const b = e.target.closest('[data-react]'); if (!b) return;
+    sendMsg({ type: 'react', e: b.dataset.react });
+    net.reactOpen = false; renderReactions();
+  });
   $('lobby-players').addEventListener('click', onKickClick);
   $('og-people').addEventListener('click', onKickClick);
   $('btn-og-people').addEventListener('click', () => { net.peopleOpen = !net.peopleOpen; Sound.pop(); renderPeople(); });
@@ -1824,6 +1930,7 @@ let invitedTo = '';
 function showInvite(){
   if (!invitedTo) return;
   $('home-join').classList.add('invited');
+  $('card-cards').before($('home-join'));
   $('home-join-title').removeAttribute('data-i18n');
   $('home-join-title').textContent = t('home.invited', { code: invitedTo });
   $('home-join-sub').hidden = true;
