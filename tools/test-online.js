@@ -116,6 +116,19 @@ async function testStatic(){
   ok(!saved.some(s => /footballers\.js|mind-data\.js/.test(s)), 'the big lists are not downloaded on the first visit');
   const robots = await httpGet('/robots.txt'), map = await httpGet('/sitemap.xml'), priv = await httpGet('/privacy');
   ok(/Sitemap: https:\/\/play\.test\/sitemap\.xml/.test(robots.body) && map.body.includes('<loc>https://play.test/privacy</loc>'), 'search engines get the list of pages');
+  const { GUIDES } = require(path.join(ROOT, 'lib/guides.js')), titles = new Set();
+  for (const g of GUIDES) for (const lang of ['en', 'ar']){
+    const at = (lang === 'ar' ? '/ar/' : '/') + g.slug, page = await httpGet(at), title = (/<title>([^<]*)/.exec(page.body) || [])[1];
+    titles.add(title);
+    ok(page.status === 200 && page.body.includes(`<html lang="${lang}"`) && page.body.includes(`rel="canonical" href="https://play.test${at}"`) && map.body.includes(`<loc>https://play.test${at}</loc>`)
+      && page.body.includes(`hreflang="${lang === 'ar' ? 'en' : 'ar'}"`) && !/undefined|__\w+__/.test(page.body), 'a page about the game that search engines can find: ' + at);
+    ok(title.length <= 65 && g[lang].desc.length <= 200, 'title and description fit in search results: ' + at + ' ' + title.length + ' ' + g[lang].desc.length);
+    ok((/src="(\/guides\/[^"]+)"/.exec(page.body) || [])[1] && (await httpGet(/src="(\/guides\/[^"]+)"/.exec(page.body)[1])).headers['content-type'] === 'image/webp', 'with a picture: ' + at);
+    ok(home.body.includes(`href="/${g.slug}" data-guide`) && arHome.body.includes(`href="/ar/${g.slug}" data-guide`), 'the home page links to it: ' + at);
+  }
+  ok(titles.size === GUIDES.length * 2, 'every page has its own title');
+  const arabic = await httpGet('/ar', { Cookie: 'rk_lang=en' });
+  ok(/<html lang="ar" dir="rtl">/.test(arabic.body) && arabic.body.includes('rel="canonical" href="https://play.test/ar"') && home.body.includes('rel="canonical" href="https://play.test/"'), 'Arabic has its own address');
   ok(priv.status === 200 && /lang="ar" dir="rtl"/.test(priv.body) && !/__\w+__/.test(priv.body), 'the privacy page opens, in both languages');
   const miss = await httpGet('/nope.html');
   ok(miss.status === 404, 'unknown file → 404');

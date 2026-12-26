@@ -139,6 +139,10 @@ A 1 v 1 duel. Each player secretly picks any footballer they can think of (see [
 
 ---
 
+## Being found on Google
+
+Each game has its own page with its rules and tips, in English (`/link-up`) and Arabic (`/ar/link-up`). The text is in `lib/guides.js` and the pictures in `public/guides`. Their Play button opens `/?play=link-up`, which starts that game (`PLAY` in `public/js/app.js`). `/ar` is the Arabic home page. All of them are in `/sitemap.xml`, and each page names its other language (`hreflang`). When a rule of a game changes, change its page too.
+
 ## Link-Up Cards (online)
 
 Play a card that connects to the last one. No card fits? Take one from the deck: if it connects you can play it, otherwise your turn passes. The first player with no cards left wins, but the last card can't be a special one (🟥 🔄 🃏 +2 🔀): with only a special card left, draw.

@@ -850,3 +850,8 @@ input[aria-invalid="true"]{border-color:#ff7b7b}
 .cup-rank{min-width:1.4em;text-align:center;color:var(--ink-dim)}
 .cup-last{color:var(--lime);font-weight:800;font-size:.88rem}
 #lobby-table:not(:empty){margin-top:14px}
+
+/* ---------- links to the pages about the games ---------- */
+.home-guides{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.home-guides .section-title{flex:1 0 100%}
+.home-guides a{padding:11px 15px;border:1px solid var(--line-strong);border-radius:999px;color:var(--ink-dim);font-size:.9rem;text-decoration:none}

@@ -121,6 +121,7 @@ function rerenderDynamic(){
   showTitle();
   $('btn-install').hidden = false;
   renderInstall();
+  linkGuides();
 }
 
 /* ---------------- Home: join form ---------------- */
@@ -165,6 +166,22 @@ function onInstall(){
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; renderInstall(); });
 window.addEventListener('appinstalled', () => { installPrompt = null; $('install-panel').hidden = true; toast(t('ins.done')); });
 
+/* ---------------- Pages about the games ---------------- */
+function linkGuides(){                       // each language has its own pages
+  $$('[data-guide]').forEach(a => a.setAttribute('href', (getLang() === 'ar' ? '/ar/' : '/') + a.getAttribute('href').split('/').pop()));
+}
+/* Their Play button comes here as /?play=<page>, and opens that game. */
+const PLAY = {
+  'link-up': 'btn-cd-bots', 'mind-reader': 'btn-mr-play', 'daily-football-games': 'btn-dy-star', 'mystery-star': 'btn-ms-online',
+  'football-impostor': 'btn-im-online', 'career-path': 'btn-cp-online', 'football-quiz': 'btn-tb-local'
+};
+function openFromGuide(){
+  const game = new URLSearchParams(location.search).get('play');
+  if (!game) return;
+  history.replaceState(history.state, '', location.pathname);      // so Back and refresh don't start it again
+  if (Object.prototype.hasOwnProperty.call(PLAY, game) && currentScreen === 'screen-home') $(PLAY[game]).click();
+}
+
 /* ---------------- Bindings ---------------- */
 function bind(){
   const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
@@ -204,8 +221,10 @@ function init(){
   const nameIn = $('home-join-name');
   if (nameIn) nameIn.value = savedPlayerName();
   renderInstall();
+  linkGuides();
   TB.renderHallOfFame();
   currentScreen = 'screen-home';
+  document.addEventListener('DOMContentLoaded', openFromGuide);      // when every game is ready
   if ('serviceWorker' in navigator && window.isSecureContext)
     window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
 }

@@ -19,7 +19,8 @@ const STORE_LANG = 'rakcha_lang_v1';
 
 const STR = {
   /* ---------- global ---------- */
-  'app.title': ['RAKCHA KOURAA — Football Party Games', 'ركشة كورة — ألعاب كرة القدم'],
+  'app.title': ['RAKCHA KOURAA: Free Football Games to Play With Friends', 'ركشة كورة: ألعاب كرة قدم مجانية مع الأصدقاء'],
+  'app.desc': ['Free football games online: a card game, football impostor, guess the footballer, trivia and two daily puzzles. Play alone or with friends, no download, no sign-up.', 'ألعاب كرة قدم مجانية أونلاين: لعبة بطاقات، والدخيل، وخمّن اللاعب، وأسئلة، ولغزان كل يوم. العب وحدك أو مع أصدقائك، بلا تحميل وبلا تسجيل.'],
   'g.quit': ['End game', 'إنهاء اللعبة'],
   'g.quitConfirm': ['End this game and go back to the home page?', 'إنهاء اللعبة والعودة إلى الصفحة الرئيسية؟'],
   'g.yourTurnTitle': ['Your turn!', 'دورك!'],
@@ -37,6 +38,7 @@ const STR = {
   /* ---------- home ---------- */
   'home.tagline': ['Football party games for you and your mates.', 'ألعاب كرة قدم حماسية لك ولأصدقائك.'],
   'home.subtag': ['Pass one phone around, or play together from anywhere. No download, no sign-up.', 'العبوا على هاتف واحد أو معًا من أي مكان. بلا تحميل وبلا تسجيل.'],
+  'home.guides': ['Rules and tips', 'القواعد والنصائح'],
   'home.pickGame': ['Pick a game', 'اختر لعبة'],
   'home.playNow': ['▶ Play now', '▶ العب الآن'],
   'home.playNowSub': ['Against the computer, no sign-up', 'ضد الكمبيوتر، بدون تسجيل'],
@@ -754,6 +756,7 @@ let lang = 'en';
 const listeners = [];
 
 function loadLang(){
+  if (typeof location !== 'undefined' && location.pathname === '/ar') return 'ar';         // the Arabic address, from search engines and links
   try { const v = localStorage.getItem(STORE_LANG); if (v === 'ar' || v === 'en') return v; } catch (e) {}
   try { if (navigator.language && navigator.language.toLowerCase().indexOf('ar') === 0) return 'ar'; } catch (e) {}
   return 'en';
@@ -763,6 +766,7 @@ function isRTL(){ return lang === 'ar'; }
 function setLang(next, silent){
   if (next !== 'ar' && next !== 'en') next = 'en';
   lang = next;
+  if (lang !== 'ar' && typeof location !== 'undefined' && location.pathname === '/ar') history.replaceState(history.state, '', '/' + location.search);
   try { localStorage.setItem(STORE_LANG, lang); } catch (e) {}
   try { document.cookie = 'rk_lang=' + lang + ';path=/;max-age=31536000;SameSite=Lax'; } catch (e) {}   // the server sends the page in this language
   try {

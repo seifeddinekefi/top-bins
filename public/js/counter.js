@@ -34,14 +34,14 @@ function finish(){
   if (playing) send('finish: ' + playing, true);
   playing = null;
 }
-TB.count = { start, finish };
+if (TB) TB.count = { start, finish };          // the pages about the games only count the visit
 
-TB.onShow(id => {
+if (TB) TB.onShow(id => {
   if (id !== 'screen-online-game') playing = null;
   if (SCREENS[id]) send(SCREENS[id], true);
 });
 /* Only the other site's address, never the page or search on it. */
 let from = '';
 try { const u = new URL(document.referrer); if (!SITES.includes(u.hostname)) from = u.origin; } catch (e) { /* opened directly */ }
-send(/[?&]code=/.test(location.search) ? '/invited' : '/', false, from);
+send(/[?&]code=/.test(location.search) ? '/invited' : location.pathname, false, from);
 })();
