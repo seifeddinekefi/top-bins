@@ -54,7 +54,7 @@ window.addEventListener('popstate', () => {
   closing = false;
   if (!ours && !backStep && currentScreen !== 'screen-home'){
     const btn = $(BACK_BUTTONS[currentScreen]), sheet = document.querySelector('dialog[open]');
-    if (sheet) sheet.close();                 // Back closes an open sheet first
+    if (sheet) sheet.close ? sheet.close() : sheet.removeAttribute('open');                 // Back closes an open sheet first
     else if (btn) btn.click(); else quitLocal();
   }
   syncHistory();

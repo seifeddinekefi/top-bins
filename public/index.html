@@ -669,15 +669,6 @@
         <button class="btn btn-ghost" id="btn-lobby-leave" type="button" data-i18n="on.leave"></button>
       </div>
     </div>
-    <dialog class="sheet" id="lobby-set" aria-labelledby="set-title">
-      <div class="sheet-head"><h3 id="set-title"></h3><button class="icon-btn" id="btn-set-x" type="button" data-i18n-aria="set.close">✕</button></div>
-      <div class="sheet-body" id="set-body">
-        <div id="lobby-games"></div>
-        <div class="set-rows" id="lobby-options"></div>
-        <details class="set-how"><summary data-i18n="home.howPlay"></summary><div id="set-rules"></div></details>
-      </div>
-      <div class="sheet-foot"><button class="btn btn-primary" id="btn-set-done" type="button" data-i18n="set.done"></button></div>
-    </dialog>
   </section>
 
   <!-- ================= ONLINE GAME (dynamic) ================= -->
@@ -696,6 +687,18 @@
     <div id="og-root"></div>
   </section>
 </div>
+
+<dialog class="sheet" id="lobby-set" aria-labelledby="set-title">
+  <div class="sheet-card">
+  <div class="sheet-head"><h3 id="set-title"></h3><button class="icon-btn" id="btn-set-x" type="button" data-i18n-aria="set.close">✕</button></div>
+  <div class="sheet-body" id="set-body">
+    <div id="lobby-games"></div>
+    <div class="set-rows" id="lobby-options"></div>
+    <details class="set-how"><summary data-i18n="home.howPlay"></summary><div id="set-rules"></div></details>
+  </div>
+  <div class="sheet-foot"><button class="btn btn-primary" id="btn-set-done" type="button" data-i18n="set.done"></button></div>
+  </div>
+</dialog>
 
 <div id="fx-layer" aria-hidden="true"></div>
 <canvas id="confetti" aria-hidden="true"></canvas>

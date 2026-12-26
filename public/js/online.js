@@ -414,7 +414,7 @@ function handleLobby(m){
    ============================================================ */
 /* One setting: its name, what the current choice means, and the choices. Guests see the choice as text. */
 function setRow(title, note, control, wide){
-  return `<div class="set-row${wide ? ' wide' : ''}"><div class="set-name"><b>${esc(title)}</b>${note ? `<small>${esc(note)}</small>` : ''}</div>${control}</div>`;
+  return `<div class="set-row${wide && control.includes("pills") ? " wide" : ""}"><div class="set-name"><b>${esc(title)}</b>${note ? `<small>${esc(note)}</small>` : ''}</div>${control}</div>`;
 }
 /* choices: [value, label] pairs */
 function pills(attr, title, choices, current, host){
@@ -469,13 +469,13 @@ function settingsChips(lb){
   return now[lb.game]().concat(o.cup ? t('cu.n', { n: o.cup }) : []);
 }
 function openSettings(){
-  const d = $('lobby-set'); if (d.open) return;
+  const d = $('lobby-set'); if (d.hasAttribute('open')) return;
   Sound.pop(); renderSettings();
   if (d.showModal) d.showModal(); else d.setAttribute('open', '');
   $('set-body').scrollTop = 0;
 }
 function closeSettings(){
-  const d = $('lobby-set'); if (!d.open) return;
+  const d = $('lobby-set'); if (!d.hasAttribute('open')) return;
   if (d.close) d.close(); else d.removeAttribute('open');
 }
 function renderSettings(){
@@ -507,7 +507,7 @@ function showLobby(){
   $('lobby-set-ico').textContent = GAME_ICONS[lb.game];
   $('lobby-set-now').textContent = t(GAME_TITLES[lb.game]);
   $('lobby-set-chips').innerHTML = settingsChips(lb).map(c => `<span>${esc(c)}</span>`).join('');
-  if ($('lobby-set').open) renderSettings();
+  if ($('lobby-set').hasAttribute('open')) renderSettings();
   const qr = $('lobby-qr');
   if (host && net.qr){ if (qr.getAttribute('src') !== net.qr) qr.src = net.qr; qr.hidden = false; } else { qr.hidden = true; qr.removeAttribute('src'); }
   $('lobby-scan').hidden = !host;
