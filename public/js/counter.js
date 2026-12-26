@@ -3,7 +3,7 @@
    Nothing is sent while CODE is empty, from any address but the real site, or when the browser asks not to be tracked. */
 (function(){
 'use strict';
-const CODE = '';                                             // the owner's code: https://CODE.goatcounter.com
+const CODE = 'rakchakoura';                                             // the owner's code: https://CODE.goatcounter.com
 const SITES = ['rakchakoura.tech', 'www.rakchakoura.tech', 'top-bins.onrender.com'];
 const SCREENS = {
   'screen-daily': 'open: daily games', 'screen-mind': 'open: mind reader', 'screen-online': 'open: online games', 'screen-stats': 'open: my stats',
