@@ -1029,6 +1029,7 @@ function continueHTML(){
       ${net.you === net.hostId ? `<button class="btn btn-primary btn-xl" data-act="again">${esc(!net.cup ? t('on.playAgain') : net.cup.played < net.cup.total ? t('cu.next', { n: net.cup.played + 1, all: net.cup.total }) : t('cu.again'))}</button>
       <button class="btn btn-ghost" data-act="rematch">${esc(t('on.nextMatch'))}</button>` : `<p class="lobby-wait">${esc(t('on.nextMatchWaiting'))}</p>`}
       <button class="btn btn-ghost" data-act="share">${esc(t('sh.btn'))}</button>
+      <button class="foot-link" type="button" data-report="${net.lobby ? net.lobby.game : 'online'}">${esc(t('rp.open'))}</button>
     </div>`;
 }
 

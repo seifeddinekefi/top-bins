@@ -121,6 +121,7 @@ function render(){
       ${streakNow(g) ? `<p class="ms-note"><b>${esc(t('dy.streak', { n: streakNow(g), best: g.best }))}</b></p>` : ''}
       <div class="dy-actions"><button class="btn btn-gold" type="button" data-dy="share">${esc(t('dy.share'))}</button>
       ${gameOf(mode === 'star' ? 'career' : 'star').won === null ? `<button class="btn btn-ghost" type="button" data-dy="other">${esc(t(mode === 'star' ? 'dy.toCareer' : 'dy.toStar'))}</button>` : ''}</div>
+      <button class="foot-link" type="button" data-report="daily ${mode}">${esc(t('rp.open'))}</button>
     </div>` : '';
   if (mode === 'star'){
     box.innerHTML = head + result + (g.tries.length
@@ -145,7 +146,6 @@ function renderHome(){
     const g = today ? gameOf(kind) : null, el = $('dy-state-' + kind);
     el.textContent = !g ? t('dy.newDaily') : g.won ? t('dy.homeWon', { n: g.tries.length, total: triesFor(kind) })
       : g.won === false ? t('dy.homeLost') : g.tries.length ? t('dy.homeGoing') : streakNow(g) ? t('dy.streakShort', { n: streakNow(g) }) : t('dy.newDaily');
-    $('btn-dy-' + kind).textContent = t(g && g.won !== null ? 'dy.see' : 'dy.play');
   });
   $('dy-next').textContent = today ? timeLeft() : '';
 }

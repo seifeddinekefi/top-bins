@@ -43,6 +43,7 @@
 <script defer src="js/app.js"></script>
 <script defer src="js/stats.js"></script>
 <script defer src="js/counter.js"></script>
+<script defer src="js/report.js"></script>
 <script defer src="js/daily.js"></script>
 <script defer src="js/mind-engine.js"></script>
 <script defer src="js/mind.js"></script>
@@ -67,7 +68,7 @@
       <h1 class="logo" aria-label="RAKCHA KOURAA">RAKCHA <span>KOURAA</span></h1>
       <div class="home-tools">
         <button class="pill-btn" id="btn-lang" type="button" data-i18n-aria="lang.aria"><span aria-hidden="true">🌐</span> <span class="lang-label" data-i18n="lang.switch"></span></button>
-        <button class="icon-btn" id="btn-sound-home" type="button">🔊</button>
+        <button class="icon-btn snd-btn" id="btn-sound-home" type="button">🔊</button>
       </div>
     </header>
 
@@ -109,131 +110,40 @@
       <p class="join-err" id="home-join-err" role="alert" hidden></p>
     </div>
 
-    <div class="game-cards">
-
-    <article class="game-card gc-mind" id="card-mind">
-      <span class="gc-ribbon" data-i18n="mr.badge"></span>
-      <div class="gc-head">
-        <div class="gc-ico" aria-hidden="true">🧠</div>
-        <div class="gc-text">
-          <h3 class="gc-title" data-i18n="mr.title"></h3>
-          <span class="gc-players" data-i18n="mr.players"></span>
-        </div>
-      </div>
-      <p class="gc-sub" data-i18n="mr.sub"></p>
-      <div class="gc-actions">
-        <button class="btn btn-gold" id="btn-mr-play" type="button" data-i18n="mr.play"></button>
-      </div>
-    </article>
-    </div>
-
     <div class="dy-head"><h2 class="section-title" data-i18n="dy.section"></h2><span class="dy-next" id="dy-next"></span></div>
-    <div class="game-cards gc-daily">
-      <article class="game-card gc-gold">
-        <div class="gc-head">
-          <div class="gc-ico" aria-hidden="true">🌟</div>
-          <div class="gc-text">
-            <h3 class="gc-title" data-i18n="dy.starTitle"></h3>
-            <span class="gc-players" id="dy-state-star" data-i18n="dy.newDaily"></span>
-          </div>
-        </div>
-        <p class="gc-sub" data-i18n="dy.starSub"></p>
-        <div class="gc-actions">
-          <button class="btn btn-gold" id="btn-dy-star" type="button" data-i18n="dy.play"></button>
-        </div>
-      </article>
-      <article class="game-card gc-green">
-        <div class="gc-head">
-          <div class="gc-ico" aria-hidden="true">🧭</div>
-          <div class="gc-text">
-            <h3 class="gc-title" data-i18n="dy.careerTitle"></h3>
-            <span class="gc-players" id="dy-state-career" data-i18n="dy.newDaily"></span>
-          </div>
-        </div>
-        <p class="gc-sub" data-i18n="dy.careerSub"></p>
-        <div class="gc-actions">
-          <button class="btn btn-gold" id="btn-dy-career" type="button" data-i18n="dy.play"></button>
-        </div>
-      </article>
+    <div class="game-tiles two">
+      <button class="game-tile gc-gold" type="button" id="btn-dy-star">
+        <span class="gc-ico" aria-hidden="true">🌟</span>
+        <span class="gt-text"><b class="gc-title" data-i18n="dy.starTitle"></b><small class="gc-players" id="dy-state-star" data-i18n="dy.newDaily"></small><small class="gt-sub" data-i18n="dy.starSub"></small></span>
+      </button>
+      <button class="game-tile gc-green" type="button" id="btn-dy-career">
+        <span class="gc-ico" aria-hidden="true">🧭</span>
+        <span class="gt-text"><b class="gc-title" data-i18n="dy.careerTitle"></b><small class="gc-players" id="dy-state-career" data-i18n="dy.newDaily"></small><small class="gt-sub" data-i18n="dy.careerSub"></small></span>
+      </button>
     </div>
 
     <h2 class="section-title" data-i18n="home.pickGame"></h2>
-    <div class="game-cards">
-      <article class="game-card gc-gold" id="card-mystery">
-        <div class="gc-head">
-          <div class="gc-ico" aria-hidden="true">⭐</div>
-          <div class="gc-text">
-            <h3 class="gc-title" data-i18n="home.msTitle"></h3>
-            <span class="gc-players" data-i18n="home.p2to8"></span>
-          </div>
-        </div>
-        <p class="gc-sub" data-i18n="home.msSub"></p>
-        <div class="gc-actions">
-          <button class="btn btn-gold" id="btn-ms-online" type="button" data-i18n="home.msOnline"></button>
-          <button class="btn btn-ghost" id="btn-ms-local" type="button" data-i18n="home.msLocal"></button>
-        </div>
-        <details class="gc-how">
-          <summary data-i18n="home.howPlay"></summary>
-          <ol class="rule-list">
-            <li data-i18n="ms.rule1"></li>
-            <li data-i18n="ms.rule2"></li>
-            <li data-i18n="ms.rule3"></li>
-            <li data-i18n="ms.rule4"></li>
-          </ol>
-        </details>
-      </article>
-      <article class="game-card gc-red" id="card-impostor">
-        <div class="gc-head">
-          <div class="gc-ico" aria-hidden="true">🕵️</div>
-          <div class="gc-text">
-            <h3 class="gc-title" data-i18n="home.imTitle"></h3>
-            <span class="gc-players" data-i18n="home.p3to8"></span>
-          </div>
-        </div>
-        <p class="gc-sub" data-i18n="home.imSub"></p>
-        <div class="gc-actions">
-          <button class="btn btn-gold" id="btn-im-online" type="button" data-i18n="home.tbOnline"></button>
-        </div>
-        <details class="gc-how">
-          <summary data-i18n="home.howPlay"></summary>
-          <p data-i18n="im.note"></p>
-        </details>
-      </article>
-      <article class="game-card gc-green" id="card-career">
-        <div class="gc-head">
-          <div class="gc-ico" aria-hidden="true">🧭</div>
-          <div class="gc-text">
-            <h3 class="gc-title" data-i18n="home.cpTitle"></h3>
-            <span class="gc-players" data-i18n="home.p2to8"></span>
-          </div>
-        </div>
-        <p class="gc-sub" data-i18n="home.cpSub"></p>
-        <div class="gc-actions">
-          <button class="btn btn-gold" id="btn-cp-online" type="button" data-i18n="home.tbOnline"></button>
-        </div>
-        <details class="gc-how">
-          <summary data-i18n="home.howPlay"></summary>
-          <p data-i18n="cp.note"></p>
-        </details>
-      </article>
-      <article class="game-card gc-blue" id="card-quiz">
-        <div class="gc-head">
-          <div class="gc-ico" aria-hidden="true">🎯</div>
-          <div class="gc-text">
-            <h3 class="gc-title" data-i18n="home.tbTitle"></h3>
-            <span class="gc-players" data-i18n="home.p1to8"></span>
-          </div>
-        </div>
-        <p class="gc-sub" data-i18n="home.tbSub"></p>
-        <div class="gc-actions">
-          <button class="btn btn-gold" id="btn-tb-online" type="button" data-i18n="home.tbOnline"></button>
-          <button class="btn btn-ghost" id="btn-tb-local" type="button" data-i18n="home.tbLocal"></button>
-        </div>
-        <details class="gc-how">
-          <summary data-i18n="home.howPlay"></summary>
-          <p data-i18n="home.tbHow"></p>
-        </details>
-      </article>
+    <div class="game-tiles">
+      <button class="game-tile gc-mind" type="button" id="btn-mr-play">
+        <span class="gc-ico" aria-hidden="true">🧠</span>
+        <span class="gt-text"><b class="gc-title" data-i18n="mr.title"></b><small class="gc-players" data-i18n="mr.players"></small><small class="gt-sub" data-i18n="mr.sub"></small></span>
+      </button>
+      <button class="game-tile gc-gold" type="button" data-game="card-mystery" aria-haspopup="dialog">
+        <span class="gc-ico" aria-hidden="true">⭐</span>
+        <span class="gt-text"><b class="gc-title" data-i18n="home.msTitle"></b><small class="gc-players" data-i18n="home.p2to8"></small><small class="gt-sub" data-i18n="home.msSub"></small></span>
+      </button>
+      <button class="game-tile gc-red" type="button" data-game="card-impostor" aria-haspopup="dialog">
+        <span class="gc-ico" aria-hidden="true">🕵️</span>
+        <span class="gt-text"><b class="gc-title" data-i18n="home.imTitle"></b><small class="gc-players" data-i18n="home.p3to8"></small><small class="gt-sub" data-i18n="home.imSub"></small></span>
+      </button>
+      <button class="game-tile gc-green" type="button" data-game="card-career" aria-haspopup="dialog">
+        <span class="gc-ico" aria-hidden="true">🧭</span>
+        <span class="gt-text"><b class="gc-title" data-i18n="home.cpTitle"></b><small class="gc-players" data-i18n="home.p2to8"></small><small class="gt-sub" data-i18n="home.cpSub"></small></span>
+      </button>
+      <button class="game-tile gc-blue" type="button" data-game="card-quiz" aria-haspopup="dialog">
+        <span class="gc-ico" aria-hidden="true">🎯</span>
+        <span class="gt-text"><b class="gc-title" data-i18n="home.tbTitle"></b><small class="gc-players" data-i18n="home.p1to8"></small><small class="gt-sub" data-i18n="home.tbSub"></small></span>
+      </button>
     </div>
 
     <button class="panel st-home" id="btn-stats" type="button"><span class="st-ico" aria-hidden="true">🏅</span><span class="st-home-text"><b data-i18n="st.title"></b><small id="st-home-sub"></small></span><span class="st-go" aria-hidden="true">›</span></button>
@@ -247,8 +157,8 @@
 
     <div id="hall-of-fame" class="hof" hidden></div>
 
-    <nav class="home-guides" aria-labelledby="home-guides-title">
-      <h2 class="section-title" id="home-guides-title" data-i18n="home.guides"></h2>
+    <details class="guides-fold"><summary data-i18n="home.guides"></summary>
+    <nav class="home-guides" data-i18n-aria="home.guides">
       <a href="/link-up" data-guide data-i18n="home.cdTitle"></a>
       <a href="/mind-reader" data-guide data-i18n="mr.title"></a>
       <a href="/daily-football-games" data-guide data-i18n="dy.section"></a>
@@ -256,11 +166,12 @@
       <a href="/football-impostor" data-guide data-i18n="home.imTitle"></a>
       <a href="/career-path" data-guide data-i18n="home.cpTitle"></a>
       <a href="/football-quiz" data-guide data-i18n="home.tbTitle"></a>
-    </nav>
+    </nav></details>
 
     <footer class="home-foot">
       <span class="foot-note" data-i18n="home.footNote"></span>
-      <a class="foot-link" href="/privacy" data-i18n="home.privacy"></a>
+      <button class="foot-link" type="button" data-report="home" data-i18n="rp.open"></button>
+      <a class="foot-link" href="/privacy" data-guide data-i18n="home.privacy"></a>
     </footer>
   </section>
 
@@ -269,7 +180,7 @@
     <header class="topbar">
       <button class="icon-btn" id="btn-st-back" type="button" data-i18n-aria="g.back">←</button>
       <h2 data-i18n="st.title"></h2>
-      <span class="topbar-spacer"></span>
+      <button class="icon-btn snd-btn" type="button">🔊</button>
       <button class="pill-btn lang-btn" type="button"><span aria-hidden="true">🌐</span> <span class="lang-label" data-i18n="lang.switch"></span></button>
     </header>
     <div id="stats-root"></div>
@@ -280,7 +191,7 @@
     <header class="topbar">
       <button class="icon-btn" id="btn-mr-back" type="button" data-i18n-aria="g.back">←</button>
       <h2 data-i18n="mr.title"></h2>
-      <span class="topbar-spacer"></span>
+      <button class="icon-btn snd-btn" type="button">🔊</button>
       <button class="pill-btn lang-btn" type="button"><span aria-hidden="true">🌐</span> <span class="lang-label" data-i18n="lang.switch"></span></button>
     </header>
     <div class="mr-top">
@@ -295,7 +206,7 @@
     <header class="topbar">
       <button class="icon-btn" id="btn-dy-back" type="button" data-i18n-aria="g.back">←</button>
       <h2 id="dy-title"></h2>
-      <span class="topbar-spacer"></span>
+      <button class="icon-btn snd-btn" type="button">🔊</button>
       <button class="pill-btn lang-btn" type="button"><span aria-hidden="true">🌐</span> <span class="lang-label" data-i18n="lang.switch"></span></button>
     </header>
     <div class="dy-root" id="dy-root"></div>
@@ -315,7 +226,7 @@
     <header class="topbar">
       <button class="icon-btn" id="btn-qs-back" type="button" aria-label="Back">←</button>
       <h2 data-i18n="quiz.title"></h2>
-      <span class="topbar-spacer"></span>
+      <button class="icon-btn snd-btn" type="button">🔊</button>
       <button class="pill-btn lang-btn" type="button"><span aria-hidden="true">🌐</span> <span class="lang-label" data-i18n="lang.switch"></span></button>
     </header>
     <p class="lead" data-i18n="quiz.lead"></p>
@@ -466,7 +377,7 @@
     <header class="topbar">
       <button class="icon-btn" id="btn-mss-back" type="button" aria-label="Back">←</button>
       <h2 data-i18n="ms.setupTitle"></h2>
-      <span class="topbar-spacer"></span>
+      <button class="icon-btn snd-btn" type="button">🔊</button>
       <button class="pill-btn lang-btn" type="button"><span aria-hidden="true">🌐</span> <span class="lang-label" data-i18n="lang.switch"></span></button>
     </header>
     <p class="lead" data-i18n="ms.setupLead"></p>
@@ -613,7 +524,7 @@
     <header class="topbar">
       <button class="icon-btn" id="btn-online-back" type="button" aria-label="Back">←</button>
       <h2 data-i18n="on.title"></h2>
-      <span class="topbar-spacer"></span>
+      <button class="icon-btn snd-btn" type="button">🔊</button>
       <button class="pill-btn lang-btn" type="button"><span aria-hidden="true">🌐</span> <span class="lang-label" data-i18n="lang.switch"></span></button>
     </header>
 
@@ -693,6 +604,7 @@
       <span class="chip chip-main" id="og-room-chip">ROOM</span>
       <span class="chip chip-cat" id="og-game-chip"></span>
       <span class="og-spacer"></span>
+      <button class="icon-btn snd-btn" type="button">🔊</button>
       <button class="pill-btn lang-btn" type="button"><span aria-hidden="true">🌐</span> <span class="lang-label" data-i18n="lang.switch"></span></button>
       <button class="icon-btn" id="btn-og-react" type="button" data-i18n-aria="rx.aria" aria-controls="og-react" aria-expanded="false" hidden>😂</button>
       <button class="icon-btn" id="btn-og-people" type="button" data-i18n-aria="on.manageAria" aria-controls="og-people" hidden>👥</button>
@@ -703,6 +615,113 @@
     <div id="og-root"></div>
   </section>
 </div>
+
+<dialog class="sheet" id="game-sheet" data-i18n-aria="home.pickGame">
+      <article class="sheet-card game-info gc-gold" id="card-mystery" hidden>
+        <div class="sheet-head gc-head">
+          <div class="gc-ico" aria-hidden="true">⭐</div>
+          <div class="gc-text">
+            <h3 class="gc-title" data-i18n="home.msTitle"></h3>
+            <span class="gc-players" data-i18n="home.p2to8"></span>
+          </div>
+          <button class="icon-btn" type="button" data-sheet-close data-i18n-aria="set.close">✕</button>
+        </div>
+        <div class="sheet-body">
+        <p class="gc-sub" data-i18n="home.msSub"></p>
+        <div class="gc-actions">
+          <button class="btn btn-gold" id="btn-ms-online" type="button" data-i18n="home.msOnline"></button>
+          <button class="btn btn-ghost" id="btn-ms-local" type="button" data-i18n="home.msLocal"></button>
+        </div>
+        <details class="set-how">
+          <summary data-i18n="home.howPlay"></summary>
+          <ol class="rule-list">
+            <li data-i18n="ms.rule1"></li>
+            <li data-i18n="ms.rule2"></li>
+            <li data-i18n="ms.rule3"></li>
+            <li data-i18n="ms.rule4"></li>
+          </ol>
+        </details>
+        </div>
+      </article>
+      <article class="sheet-card game-info gc-red" id="card-impostor" hidden>
+        <div class="sheet-head gc-head">
+          <div class="gc-ico" aria-hidden="true">🕵️</div>
+          <div class="gc-text">
+            <h3 class="gc-title" data-i18n="home.imTitle"></h3>
+            <span class="gc-players" data-i18n="home.p3to8"></span>
+          </div>
+          <button class="icon-btn" type="button" data-sheet-close data-i18n-aria="set.close">✕</button>
+        </div>
+        <div class="sheet-body">
+        <p class="gc-sub" data-i18n="home.imSub"></p>
+        <div class="gc-actions">
+          <button class="btn btn-gold" id="btn-im-online" type="button" data-i18n="home.tbOnline"></button>
+        </div>
+        <details class="set-how">
+          <summary data-i18n="home.howPlay"></summary>
+          <p data-i18n="im.note"></p>
+        </details>
+        </div>
+      </article>
+      <article class="sheet-card game-info gc-green" id="card-career" hidden>
+        <div class="sheet-head gc-head">
+          <div class="gc-ico" aria-hidden="true">🧭</div>
+          <div class="gc-text">
+            <h3 class="gc-title" data-i18n="home.cpTitle"></h3>
+            <span class="gc-players" data-i18n="home.p2to8"></span>
+          </div>
+          <button class="icon-btn" type="button" data-sheet-close data-i18n-aria="set.close">✕</button>
+        </div>
+        <div class="sheet-body">
+        <p class="gc-sub" data-i18n="home.cpSub"></p>
+        <div class="gc-actions">
+          <button class="btn btn-gold" id="btn-cp-online" type="button" data-i18n="home.tbOnline"></button>
+        </div>
+        <details class="set-how">
+          <summary data-i18n="home.howPlay"></summary>
+          <p data-i18n="cp.note"></p>
+        </details>
+        </div>
+      </article>
+      <article class="sheet-card game-info gc-blue" id="card-quiz" hidden>
+        <div class="sheet-head gc-head">
+          <div class="gc-ico" aria-hidden="true">🎯</div>
+          <div class="gc-text">
+            <h3 class="gc-title" data-i18n="home.tbTitle"></h3>
+            <span class="gc-players" data-i18n="home.p1to8"></span>
+          </div>
+          <button class="icon-btn" type="button" data-sheet-close data-i18n-aria="set.close">✕</button>
+        </div>
+        <div class="sheet-body">
+        <p class="gc-sub" data-i18n="home.tbSub"></p>
+        <div class="gc-actions">
+          <button class="btn btn-gold" id="btn-tb-online" type="button" data-i18n="home.tbOnline"></button>
+          <button class="btn btn-ghost" id="btn-tb-local" type="button" data-i18n="home.tbLocal"></button>
+        </div>
+        <details class="set-how">
+          <summary data-i18n="home.howPlay"></summary>
+          <p data-i18n="home.tbHow"></p>
+        </details>
+        </div>
+      </article>
+</dialog>
+
+<dialog class="sheet" id="report-sheet" aria-labelledby="rp-title">
+  <form class="sheet-card" id="rp-form" novalidate>
+    <div class="sheet-head"><h3 id="rp-title" data-i18n="rp.title"></h3><button class="icon-btn" type="button" data-sheet-close data-i18n-aria="set.close">✕</button></div>
+    <div class="sheet-body">
+      <div id="rp-ask">
+        <div class="pills rp-kinds" id="rp-kinds" role="group" data-i18n-aria="rp.kind"></div>
+        <label class="rp-label" for="rp-text" data-i18n="rp.label"></label>
+        <textarea id="rp-text" maxlength="300" rows="4" data-i18n-ph="rp.ph"></textarea>
+        <p class="join-err" id="rp-err" role="alert" hidden></p>
+        <p class="rp-note" data-i18n="rp.note"></p>
+      </div>
+      <p class="rp-done" id="rp-done" role="status" hidden></p>
+    </div>
+    <div class="sheet-foot"><button class="btn btn-gold" id="rp-send" type="submit" data-i18n="rp.send"></button></div>
+  </form>
+</dialog>
 
 <dialog class="sheet" id="lobby-set" aria-labelledby="set-title">
   <div class="sheet-card">

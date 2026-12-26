@@ -460,7 +460,6 @@ html[lang="ar"] .gc-main .gc-title{font-size:1.7rem}
 
 /* ---------- Mind Reader ---------- */
 .gc-mind{--a:#7df3dd;border-color:rgba(125,243,221,.5);background-image:radial-gradient(110% 140% at 100% 0,rgba(123,77,255,.3),transparent 60%)}
-.gc-mind .gc-ribbon{position:static;align-self:flex-start;justify-self:start}
 .mr-top{position:relative;display:flex;flex-direction:column;align-items:center}
 .mr-stage{position:relative;width:min(52vw,210px,23vh);aspect-ratio:240/232;isolation:isolate}
 .mr-stage::before{content:"";position:absolute;inset:-14% -26%;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,rgba(125,243,221,.34),rgba(123,77,255,.2) 55%,transparent);animation:mrGlow 3.4s ease-in-out infinite}
@@ -550,14 +549,9 @@ html[lang="ar"] #screen-mind .topbar h2{font-size:1.35rem;white-space:nowrap}
   .gc-main .gc-title{font-size:2rem}
   html[lang="ar"] .gc-title{font-size:1.25rem}
   html[lang="ar"] .gc-main .gc-title{font-size:1.55rem}
-  .gc-main .gc-ribbon,.gc-mind .gc-ribbon{position:absolute}
+  .gc-main .gc-ribbon{position:absolute}
   .gc-sub{font-size:.9rem;line-height:1.45}
   .gc-actions .btn{min-height:48px;padding:9px 8px;font-size:1.05rem}
-  .gc-daily{grid-template-columns:1fr 1fr;gap:10px}
-  .gc-daily .gc-head{flex-direction:column;align-items:flex-start;gap:8px}
-  .gc-daily .gc-title{font-size:1.4rem}
-  html[lang="ar"] .gc-daily .gc-title{font-size:1.1rem}
-  .gc-daily .gc-sub{display:none}
   .topbar h2{font-size:clamp(1.35rem,6.6vw,2rem);white-space:nowrap}
 }
 
@@ -793,7 +787,7 @@ input[aria-invalid="true"]{border-color:#ff7b7b}
 /* ---------- Home: play straight away ---------- */
 @media (max-width:600px){.gc-main .gc-actions{display:grid;grid-auto-flow:row;grid-template-columns:1fr}}
 .og-top .pill-btn,.og-top .icon-btn{flex:0 0 auto}
-@media (max-width:480px){.og-top:has(#btn-og-react:not([hidden])) .lang-btn{display:none}}
+@media (max-width:480px){.og-top .lang-btn{display:none}}
 .gc-now{display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;font-size:1.5rem!important;min-height:66px!important}
 .gc-now small{font-family:var(--font-b);font-size:.8rem;font-weight:700;letter-spacing:0;text-transform:none;opacity:.8}
 .st-home{display:flex;align-items:center;gap:12px;width:100%;text-align:start;color:var(--ink);font:inherit;cursor:pointer}
@@ -852,6 +846,69 @@ input[aria-invalid="true"]{border-color:#ff7b7b}
 #lobby-table:not(:empty){margin-top:14px}
 
 /* ---------- links to the pages about the games ---------- */
-.home-guides{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
-.home-guides .section-title{flex:1 0 100%}
+.home-guides{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:12px}
 .home-guides a{padding:11px 15px;border:1px solid var(--line-strong);border-radius:999px;color:var(--ink-dim);font-size:.9rem;text-decoration:none}
+
+/* ---------- Home: small game tiles that open a sheet ---------- */
+.game-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.game-tiles.two{grid-template-columns:1fr 1fr}
+.game-tile{
+  --a:var(--gold);
+  display:flex;align-items:center;gap:14px;min-width:0;padding:14px;border-radius:18px;text-align:start;color:var(--ink);cursor:pointer;
+  background:radial-gradient(120% 90% at 0% 0%,color-mix(in srgb,var(--a) 15%,transparent),transparent 58%),var(--panel-solid);
+  border:1px solid var(--line);border-top:4px solid var(--a);transition:transform .12s ease,border-color .12s ease;
+}
+.game-tile.gc-violet,.game-info.gc-violet{--a:#b48cff}.game-tile.gc-red,.game-info.gc-red{--a:#ff7a6b}.game-tile.gc-blue,.game-info.gc-blue{--a:#57b8ff}
+.game-tile.gc-green,.game-info.gc-green{--a:#38d39f}.game-tile.gc-mind{--a:#7df3dd}.game-info{--a:var(--gold)}
+.game-tile:hover{border-color:var(--a)}
+.game-tile:active{transform:scale(.98)}
+.game-tile .gc-ico{width:48px;height:48px;font-size:1.6rem;border-radius:13px}
+.gt-text{min-width:0;display:flex;flex-direction:column;gap:4px}
+.game-tile .gc-title{font-size:1.45rem}
+html[lang="ar"] .game-tile .gc-title{font-size:1.12rem}
+.gt-sub{color:var(--ink-dim);font-size:.85rem;line-height:1.4}
+.game-tile.gc-mind{grid-column:span 2}
+@media (max-width:760px){.game-tiles{grid-template-columns:1fr 1fr}}
+@media (max-width:600px){
+  .game-tiles,.game-tiles.two{gap:10px}
+  .game-tile:not(.gc-mind){flex-direction:column;align-items:flex-start;gap:9px;padding:12px}
+  .game-tile:not(.gc-mind) .gt-sub{display:none}
+  .game-tile .gc-title{font-size:1.32rem}
+  html[lang="ar"] .game-tile .gc-title{font-size:1.02rem}
+}
+.game-info .sheet-head{justify-content:flex-start;padding-bottom:12px}
+.game-info .sheet-head .icon-btn{margin-inline-start:auto;align-self:flex-start}
+.game-info .sheet-body{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.game-info .gc-sub{font-size:1rem}
+.game-info .gc-actions{margin:16px 0 4px}
+.guides-fold summary{display:flex;align-items:center;min-height:48px;font-weight:700;color:var(--ink-dim);cursor:pointer;list-style:none;border-top:1px solid var(--line)}
+.guides-fold summary::-webkit-details-marker{display:none}
+.guides-fold summary::after{content:"+";margin-inline-start:auto;font-size:1.3rem}
+.guides-fold[open] summary::after{content:"−"}
+
+/* ---------- Top bars ---------- */
+.topbar h2{flex:1;min-width:0;text-wrap:balance}
+.topbar .icon-btn,.topbar .pill-btn{flex:0 0 auto}
+[dir="rtl"] .topbar .icon-btn:first-child{transform:scaleX(-1)}
+@media (max-width:600px){
+  .topbar{gap:9px}
+  .topbar h2{white-space:normal}
+  .topbar .lang-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .topbar .pill-btn{position:relative;width:42px;padding:0}
+}
+
+/* ---------- First visit to My stats ---------- */
+.st-first{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;border-color:var(--gold)}
+.st-first-ico{font-size:3.4rem;line-height:1}
+.st-first p:not(.kicker){color:var(--ink-dim)}
+.st-first .btn{width:100%;max-width:380px}
+
+/* ---------- Report a problem ---------- */
+button.foot-link{background:none;border:0;font-weight:inherit;text-decoration:underline;cursor:pointer;align-self:center}
+.home-foot .foot-link{text-decoration:underline}
+.rp-kinds{flex-wrap:wrap}
+.rp-label{display:block;margin:16px 0 6px;font-weight:700}
+#rp-text{width:100%;padding:12px 14px;border-radius:14px;resize:vertical;background:rgba(0,0,0,.28);border:1px solid var(--line-strong);color:var(--ink);font:600 1rem/1.5 var(--font-b)}
+#rp-text:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px rgba(198,255,58,.18)}
+.rp-note{margin-top:8px;font-size:.84rem;line-height:1.5;color:var(--ink-dim)}
+.rp-done{padding:26px 6px;text-align:center;font-weight:700;font-size:1.1rem}

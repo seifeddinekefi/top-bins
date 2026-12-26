@@ -82,7 +82,7 @@ In the room settings the host picks a single match or a tournament of 3, 5 or 7.
 
 ### Visitor counter
 
-`public/js/counter.js` sends visits, games opened and matches started or finished to [GoatCounter](https://goatcounter.com/). Set `CODE` there to the account's code; while it is empty, nothing is sent. `public/privacy.html` describes what is sent, so change both together.
+`public/js/counter.js` sends visits, games opened and matches started or finished to [GoatCounter](https://goatcounter.com/). Set `CODE` there to the account's code; while it is empty, nothing is sent. `lib/pages/privacy-*.html` describe what is sent, so change them together. "Report a problem" (`public/js/report.js`) uses the same counter: each message appears on the owner's page as an event that starts with `report`.
 
 ### Removing players
 
@@ -116,7 +116,7 @@ Good to know: the free plan sleeps after 15 minutes without traffic and takes ab
 
 ### Search engines and privacy
 
-With `PUBLIC_URL` set, the server answers `/robots.txt` and `/sitemap.xml` (`lib/site.js`). `/privacy` is `public/privacy.html`: update it whenever the site starts keeping something new about players.
+With `PUBLIC_URL` set, the server answers `/robots.txt` and `/sitemap.xml` (`lib/site.js`). `/privacy` and `/ar/privacy` are `lib/pages/privacy-en.html` and `privacy-ar.html`: update them whenever the site starts keeping something new about players.
 
 ## Game 1 — ⭐ Mystery Star (main game)
 

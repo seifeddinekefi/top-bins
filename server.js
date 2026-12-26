@@ -113,7 +113,7 @@ function serveStatic(req, res){
   }
   if (pathname === '/daily.json'){ sendDaily(req, res); return; }
   if (serveFile(req, res, pathname, url.searchParams.get('v'))) return;
-  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Not found');
+  serveFile.lost(req, res);
 }
 
 /* Today's two puzzles, and the transfers since the footballers were last checked by hand. */

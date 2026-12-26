@@ -129,9 +129,13 @@ async function testStatic(){
   ok(titles.size === GUIDES.length * 2, 'every page has its own title');
   const arabic = await httpGet('/ar', { Cookie: 'rk_lang=en' });
   ok(/<html lang="ar" dir="rtl">/.test(arabic.body) && arabic.body.includes('rel="canonical" href="https://play.test/ar"') && home.body.includes('rel="canonical" href="https://play.test/"'), 'Arabic has its own address');
-  ok(priv.status === 200 && /lang="ar" dir="rtl"/.test(priv.body) && !/__\w+__/.test(priv.body), 'the privacy page opens, in both languages');
-  const miss = await httpGet('/nope.html');
-  ok(miss.status === 404, 'unknown file → 404');
+  const privAr = await httpGet('/ar/privacy');
+  ok(priv.status === 200 && /<html lang="en"/.test(priv.body) && /<html lang="ar" dir="rtl">/.test(privAr.body) && !/undefined|__\w+__/.test(priv.body + privAr.body), 'the privacy page opens, in both languages');
+  ok(home.body.includes('href="/privacy" data-guide') && arHome.body.includes('href="/ar/privacy" data-guide'), 'each home page links to privacy in its own language');
+  const miss = await httpGet('/nope.html'), lost = await httpGet('/nope', { Accept: 'text/html', Cookie: 'rk_lang=ar' });
+  ok(miss.status === 404 && /plain/.test(miss.headers['content-type']), 'unknown file → 404');
+  ok(lost.status === 404 && /<html lang="ar"/.test(lost.body) && lost.body.includes('href="/ar"') && !/undefined/.test(lost.body), 'an unknown address shows a page that leads back to the games');
+  ok((await httpGet('/lost.en')).status === 404, 'that page has no address of its own');
   const trav = await httpGet('/..%2fserver.js');
   ok(trav.status === 403 || trav.status === 404, 'encoded path traversal blocked', { status: trav.status });
   const trav2 = await httpGet('/../package.json');

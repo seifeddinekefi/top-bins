@@ -99,18 +99,13 @@ h1,h2,h3,p{margin:0}
   user-select:none;touch-action:manipulation;
 }
 .btn:active{transform:translateY(2px) scale(.985)}
-.btn-primary{
-  background:linear-gradient(180deg,#dcff6b,var(--lime) 45%,#9fe31c);
-  color:var(--lime-ink);
-  box-shadow:0 5px 0 #5d8c0a, 0 18px 34px -12px rgba(198,255,58,.45);
-}
-.btn-primary:hover{filter:brightness(1.05)}
-.btn-primary:active{box-shadow:0 2px 0 #5d8c0a, 0 10px 22px -12px rgba(198,255,58,.4)}
-.btn-gold{
+.btn-primary,.btn-gold{                     /* one colour for "go"; lime marks what is chosen */
   background:linear-gradient(180deg,#ffe58a,var(--gold) 45%,#f0b21e);
   color:var(--gold-ink);
   box-shadow:0 5px 0 #9c6c00, 0 18px 34px -12px rgba(255,211,77,.45);
 }
+.btn-primary:hover,.btn-gold:hover{filter:brightness(1.05)}
+.btn-primary:active,.btn-gold:active{box-shadow:0 2px 0 #9c6c00, 0 10px 22px -12px rgba(255,211,77,.4)}
 .btn-ghost{
   background:rgba(255,255,255,.06);color:var(--ink);
   border:1px solid var(--line-strong);

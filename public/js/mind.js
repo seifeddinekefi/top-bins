@@ -212,11 +212,11 @@ function bodyHTML(){
   if (step === 'guess') return `${meterHTML()}<div class="panel mr-panel mr-reveal mr-pop" role="status"><p class="kicker">${esc(t('mr.isit'))}</p>${cardHTML(guessed)}</div>
       <div class="mr-answers">${button('right', 'mr.right', 'mr-yes')}${button('wrong', 'mr.wrong', 'mr-no')}</div>`;
   if (step === 'won') return `<div class="panel mr-panel mr-reveal" role="status"><p class="kicker">${esc(t('mr.wonIn', { n: game.answers.length }))}</p>${cardHTML(guessed)}${scoreHTML()}</div>
-      <div class="mr-answers">${button('start', 'mr.again', 'btn-gold')}${button('share', 'mr.share')}</div>${storyHTML()}`;
+      <div class="mr-answers">${button('start', 'mr.again', 'btn-gold')}${button('share', 'mr.share')}</div>${storyHTML()}<button class="foot-link" type="button" data-report="mind reader">${esc(t('rp.open'))}</button>`;
   const ask = told ? `${cardHTML(told)}${surprisesHTML(told)}` : `<p class="ms-note">${esc(t('mr.who'))}</p>
       <div class="ms-tools"><input id="mr-search" type="search" placeholder="${esc(t('pk.ph'))}" aria-label="${esc(t('ms.searchPlayer'))}" autocomplete="off" spellcheck="false" value="${esc(query)}"></div><div class="ms-roster" id="mr-roster">${rosterHTML()}</div>`;
   return `<div class="panel mr-panel mr-reveal"><p class="kicker">${esc(t('mr.youWin'))}</p>${scoreHTML()}${ask}</div>
-      <div class="mr-answers">${button('start', 'mr.again', 'btn-gold')}${button('share', 'mr.share')}</div>${storyHTML()}`;
+      <div class="mr-answers">${button('start', 'mr.again', 'btn-gold')}${button('share', 'mr.share')}</div>${storyHTML()}<button class="foot-link" type="button" data-report="mind reader">${esc(t('rp.open'))}</button>`;
 }
 const rosterHTML = () => (window.TB_SEARCH.ready(query) ? TB.suggestHTML(query, null, { skip: game.wrong }) : '');
 function render(){

@@ -56,16 +56,22 @@ function render(){
   if (collect(s).length) saveJSON(STORE, s);
   const tile = (n, label) => `<div class="st-tile"><b>${n}</b><span>${esc(label)}</span></div>`;
   const played = Object.keys(GAMES).filter(g => s.games[g]);
-  $('stats-root').innerHTML = `
-    <div class="st-tiles">${tile(s.won, t('st.won'))}${tile(s.played, t('st.played'))}${tile(s.streak, t('st.streak'))}${tile(s.best, t('st.best'))}</div>
+  const fresh = !s.played && !s.botPlayed && !s.badges.length;
+  const next = BADGES[0];
+  $('stats-root').innerHTML = `${fresh ? `
+    <div class="panel st-first"><span class="st-first-ico" aria-hidden="true">${next.ico}</span>
+      <p class="kicker">${esc(t('st.nextBadge'))}</p><h3 class="gc-title">${esc(t(next.key))}</h3><p>${esc(t('st.firstHow'))}</p>
+      <button class="btn btn-gold" type="button" data-play="btn-cd-online">${esc(t('home.withFriends'))}</button>
+      <button class="btn btn-ghost" type="button" data-play="btn-cd-bots">${esc(t('st.practise'))}</button></div>` : `
+    <div class="st-tiles">${tile(s.won, t('st.won'))}${tile(s.played, t('st.played'))}${tile(s.streak, t('st.streak'))}${tile(s.best, t('st.best'))}</div>`}
     <div class="panel"><h3 class="panel-title">${esc(t('st.badges'))} <span class="count-pill">${s.badges.length}/${BADGES.length}</span></h3>
       <div class="st-badges">${BADGES.map(b => {
         const got = s.badges.includes(b.id), n = Math.min(b.has(s), b.need);
         return `<div class="st-badge${got ? ' got' : ''}"><span class="st-ico" aria-hidden="true">${b.ico}</span><b>${esc(t(b.key))}</b><small>${esc(got ? t('st.got') : `${n}/${b.need}`)}</small></div>`;
       }).join('')}</div></div>
-    <div class="panel"><h3 class="panel-title">${esc(t('st.byGame'))}</h3>
+    ${fresh ? '' : `<div class="panel"><h3 class="panel-title">${esc(t('st.byGame'))}</h3>
       ${played.length || s.botPlayed ? `<div class="lobby-players">${played.map(g => `<div class="lobby-player"><span class="lp-name">${esc(t(GAMES[g]))}</span><span>${esc(t('st.of', { won: s.games[g].won, n: s.games[g].played }))}</span></div>`).join('')}
-      ${s.botPlayed ? `<div class="lobby-player"><span class="lp-name">🤖 ${esc(t('st.bots'))}</span><span>${esc(t('st.of', { won: s.botWon, n: s.botPlayed }))}</span></div>` : ''}</div>` : `<p class="lobby-options-note">${esc(t('st.none'))}</p>`}</div>
+      ${s.botPlayed ? `<div class="lobby-player"><span class="lp-name">🤖 ${esc(t('st.bots'))}</span><span>${esc(t('st.of', { won: s.botWon, n: s.botPlayed }))}</span></div>` : ''}</div>` : `<p class="lobby-options-note">${esc(t('st.none'))}</p>`}</div>`}
     <p class="lobby-options-note">${esc(t('st.saved'))}</p>`;
 }
 function renderHome(){
@@ -77,6 +83,7 @@ TB.stats = { record, render, renderHome };
 
 function init(){
   $('btn-stats').addEventListener('click', () => { TB.Sound.pop(); open(); });
+  $('stats-root').addEventListener('click', e => { const b = e.target.closest('[data-play]'); if (b) $(b.dataset.play).click(); });
   $('btn-st-back').addEventListener('click', () => TB.show('screen-home'));
   TB.onShow(id => { if (id === 'screen-home') renderHome(); });
   window.TB_I18N.onLangChange(() => { renderHome(); if (TB.screen() === 'screen-stats') render(); });

@@ -39,9 +39,10 @@ const BACK_BUTTONS = {
 };
 const FINISHED = ['screen-quiz-final', 'screen-ms-over'];
 let backStep = !!(history.state && history.state.rakcha), closing = false;
+const openSheet = () => document.querySelector('dialog[open]');
 function syncHistory(){
   if (closing) return;                       // the answer to history.back() is still on its way
-  const home = currentScreen === 'screen-home';
+  const home = currentScreen === 'screen-home' && !openSheet();
   if (!home && !backStep){ history.pushState({ rakcha: true }, ''); backStep = true; }
   else if (home && backStep){ closing = true; history.back(); }
 }
@@ -52,13 +53,40 @@ window.addEventListener('popstate', () => {
   backStep = !!(history.state && history.state.rakcha);
   const ours = closing;
   closing = false;
-  if (!ours && !backStep && currentScreen !== 'screen-home'){
-    const btn = $(BACK_BUTTONS[currentScreen]), sheet = document.querySelector('dialog[open]');
-    if (sheet) sheet.close ? sheet.close() : sheet.removeAttribute('open');                 // Back closes an open sheet first
-    else if (btn) btn.click(); else quitLocal();
+  const sheet = openSheet();
+  if (!ours && !backStep && sheet) hideSheet(sheet);                 // Back closes an open sheet first
+  else if (!ours && !backStep && currentScreen !== 'screen-home'){
+    const btn = $(BACK_BUTTONS[currentScreen]);
+    if (btn) btn.click(); else quitLocal();
   }
   syncHistory();
 });
+
+/* ---------------- Sheets: small windows over the page ---------------- */
+function showSheet(d){
+  if (d.hasAttribute('open')) return;
+  if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+  syncHistory();
+}
+function hideSheet(d){
+  if (!d.hasAttribute('open')) return;
+  if (d.close) d.close(); else d.removeAttribute('open');
+  syncHistory();
+}
+function openGame(card){
+  Sound.unlock(); Sound.pop();
+  $$('#game-sheet .game-info').forEach(c => { c.hidden = c.id !== card; });
+  showSheet($('game-sheet'));
+}
+function bindSheets(){
+  $$('[data-game]').forEach(b => b.addEventListener('click', () => openGame(b.dataset.game)));
+  ['game-sheet', 'report-sheet'].forEach(id => {
+    const d = $(id);
+    d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-sheet-close]')) hideSheet(d); });
+    d.addEventListener('close', syncHistory);                        // also closed by the Escape key
+  });
+  $$('#game-sheet .gc-actions .btn').forEach(b => b.addEventListener('click', () => hideSheet($('game-sheet'))));
+}
 
 /* ---------------- Keep the screen on while people play ---------------- */
 let awake = null, asking = false;
@@ -89,9 +117,7 @@ document.addEventListener('visibilitychange', () => { keepAwake(); showTitle(); 
 function updateSoundUI(){
   const label = soundOn ? t('sound.onAria') : t('sound.offAria');
   const glyph = soundOn ? '🔊' : '🔇';
-  ['btn-sound-home', 'btn-sound-match'].forEach(id => {
-    const b = $(id);
-    if (!b) return;
+  $$('.snd-btn,#btn-sound-match').forEach(b => {
     b.textContent = glyph;
     b.setAttribute('aria-label', label);
     b.setAttribute('title', label);
@@ -188,7 +214,7 @@ function bind(){
 
   on('btn-lang', 'click', toggleLang);
   $$('.lang-btn').forEach(b => b.addEventListener('click', toggleLang));
-  on('btn-sound-home', 'click', toggleSound);
+  $$('.snd-btn').forEach(b => b.addEventListener('click', toggleSound));
   on('btn-sound-match', 'click', toggleSound);
 
   const unlockAudio = () => { Sound.unlock(); };
@@ -215,6 +241,7 @@ function init(){
   soundOn = loadJSON(STORE_SOUND, true) !== false;
   Sound.setEnabled(soundOn);
   bind();
+  bindSheets();
   onLangChange(() => { rerenderDynamic(); });
   setLang(getLang(), true);       // apply saved language to <html> and static strings
   updateSoundUI();
@@ -230,6 +257,7 @@ function init(){
 }
 
 TB.show = showScreen;
+TB.showSheet = showSheet;
 TB.screen = () => currentScreen;
 TB.onShow = onShow;
 TB.setMyTurn = setMyTurn;
