@@ -111,7 +111,7 @@ const nextPrice = step => (s.lot.by ? s.lot.price + step : s.lot.price + (step =
 const shirtHTML = id => shirtOf(s.cards[id]);
 function shirtOf(c){
   const k = KITS[c.kit] || ['trim', '#ffffff', '#1d5c3b', '#1d5c3b'];
-  return `<span class="art shirt" aria-hidden="true"><i class="k-${k[0]}" style="--a:${k[1]};--b:${k[2]};--ink:${k[3]}">${esc(initials(c.en))}</i></span>`;
+  return window.TB_ART.shirt(k, initials(c.en));
 }
 /* The other managers sit in an arc around the stage. The one with the highest bid holds up the price. */
 function seatsHTML(){

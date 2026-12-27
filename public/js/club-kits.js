@@ -1,6 +1,6 @@
 /* CLUB COLOURS for Career Path and Daily Career: a plain shield, never a real badge.
-   Name: pattern and two colours, drawn by the same .art classes as the Link-Up cards.
-   A club that is not here gets a neutral shield with its first letters. */
+   Name: pattern and two colours, drawn by kit-art.js like the Link-Up cards.
+   A club that is not here gets a neutral green shield. */
 (function(){
 'use strict';
 const KITS = {};
@@ -182,11 +182,8 @@ Standard Liège|trim d5001c fff
 Shandong Taishan|trim f26522 fff
 `.trim().split('\n').forEach(row => { const [name, kit] = row.split('|'); KITS[name] = kit.split(' '); });
 
-const esc = window.TB.esc;
 /* name: the club's English name, whatever the language on screen. No name: the shield of a club still hidden. */
-function shield(name){
-  const k = KITS[name], letters = !name ? '?' : k ? '' : name.replace(/^Al[- ]/, '').slice(0, 1).toUpperCase();
-  return `<span class="art shield${name ? '' : ' hid'}" aria-hidden="true"><i class="k-${k ? k[0] : 'plain'}" style="--a:#${k ? k[1] : '3c5a4d'};--b:#${k ? k[2] : '3c5a4d'};--ink:#fff">${esc(letters)}</i></span>`;
-}
-window.TB_CLUBS = { shield, has: name => name in KITS };
+const kitOf = name => KITS[name] ? [KITS[name][0], '#' + KITS[name][1], '#' + KITS[name][2]] : null;
+const shield = name => name ? window.TB_ART.club(kitOf(name), name) : window.TB_ART.hidden();
+window.TB_CLUBS = { shield, kitOf, has: name => name in KITS };
 })();

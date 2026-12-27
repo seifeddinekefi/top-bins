@@ -1512,7 +1512,7 @@ function swapTargetsHTML(){
 function cardHTML(id, extra){
   const c = C.CARDS[id], o = extra || {};
   const kit = c.kind === 'club' ? ` style="--card:${c.c}"` : '';
-  const art = c.kit ? `<span class="art ${c.kind === 'club' ? 'shield' : 'shirt'}" aria-hidden="true"><i class="k-${c.kit[0]}" style="--a:${c.kit[1]};--b:${c.kit[2]};--ink:${c.kit[3]}">${c.kind === 'player' ? esc(initials(c.en)) : ''}</i></span>`
+  const art = c.kit ? (c.kind === 'club' ? window.TB_ART.club(c.kit, c.en) : window.TB_ART.shirt(c.kit, c.kind === 'player' ? initials(c.en) : ''))
     : `<span class="fc-ico${c.icon && c.kind !== 'pen' ? '' : ' fc-init'}" aria-hidden="true">${c.icon || esc(initials(c.en))}</span>`;
   const inner = `<span class="fc-kind">${esc(t(KIND_KEY + c.kind))}</span>${art}<span class="fc-name">${esc(cName(id))}</span>`;
   return o.uid == null ? `<div class="fcard fc-${c.kind}${o.cls || ''}"${kit}>${inner}</div>`
