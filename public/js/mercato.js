@@ -246,7 +246,7 @@ function nearLine(){
   return gap === 0 ? t('mk.missGoals') : t(gap === 1 ? 'mk.miss1' : 'mk.miss', { n: gap });
 }
 function overHTML(){
-  const w = s.players.find(p => p.id === s.winnerId) || { name: '?' }, alone = !!net.result && net.result.people === 1 && !!me();
+  const w = s.players.find(p => p.id === s.winnerId) || { name: '?' }, tab = s.tab || 'result', alone = !!net.result && net.result.people === 1 && !!me();
   const deal = (k, d) => `<li><small>${esc(t(k))}</small><b dir="auto">${esc(nameOf(d.id))}</b><span>${esc(t('mk.dealBy', { name: who(d.by), n: money(d.paid) }))}</span></li>`;
   return `<div class="final-hero">
       <p class="kicker">${esc(t('home.mkTitle'))}</p><div class="trophy" aria-hidden="true">🏆</div>
@@ -255,16 +255,17 @@ function overHTML(){
       ${alone && streakLine() ? `<p class="mk-best">${esc(streakLine())}</p>` : ''}
     </div>
     ${alone && !net.cup && net.hostId === net.you ? `<button class="btn btn-gold btn-xl mk-again" type="button" data-act="again">${esc(t('on.playAgain'))}</button>` : ''}
-    ${alone ? recordsHTML(s.broken) : ''}
-    ${net.cup && net.cup.table.some(r => r.champion) ? '' : api.podium()}
-    ${show.championsHTML()}
+    <div class="seg mk-tabs" role="tablist">${['result', 'teams', 'stats'].map(k => `<button type="button" role="tab" data-act="mk-tab" data-tab="${k}" aria-selected="${k === tab}" class="${k === tab ? 'active' : ''}">${esc(t(`mk.tab_${k}`))}</button>`).join('')}</div>
+    ${{ result: () => `${net.cup && net.cup.table.some(r => r.champion) ? '' : api.podium()}
     ${show.resultHTML()}
     ${show.runHTML()}
-    ${show.bootHTML()}
+    ${alone ? recordsHTML(s.broken) : ''}`,
+    teams: () => `${show.championsHTML()}
+    <div class="panel"><h3 class="panel-title">${esc(t('mk.strongest'))}</h3>${show.powerHTML()}</div>`,
+    stats: () => `${show.bootHTML()}
     ${s.deals ? `<div class="panel"><h3 class="panel-title">${esc(t('mk.deals'))}</h3><ul class="mk-deals">${deal('mk.dealBest', s.deals.best)}${s.deals.worst ? deal('mk.dealWorst', s.deals.worst) : ''}</ul></div>` : ''}
-    ${show.tableHTML(s.cup.table)}
-    ${api.after(s.players)}
-    <details class="set-how"><summary>${esc(t('mk.teams'))}</summary>${show.powerHTML()}</details>`;
+    ${show.tableHTML(s.cup.table)}` }[tab]()}
+    ${api.after(s.players)}`;
 }
 /* Against computers only, kept on this phone. The rules are in mercato-records.js. */
 const loadBest = () => RECORDS.read(loadJSON(BEST, null));
@@ -335,7 +336,9 @@ function tick(){
   show.tick();
 }
 function click(act, b){
-  if (act === 'mk-bid'){
+  if (act === 'mk-tab'){
+    const y = scrollY; s.tab = b.dataset.tab; Sound.key(); api.render(); scrollTo(0, y);
+  } else if (act === 'mk-bid'){
     if (s.phase !== 'bid' || s.sent) return true;
     if (Date.now() - s.movedAt < GUARD_MS){ s.note = t('mk.moved'); drawBid(false); return true; }
     s.sent = send({ type: 'mkBid', n: s.lot.n, seen: s.lot.price, step: Number(b.dataset.step) });

@@ -118,7 +118,7 @@ function updateSoundUI(){
   const label = soundOn ? t('sound.onAria') : t('sound.offAria');
   const glyph = soundOn ? '🔊' : '🔇';
   $$('.snd-btn,#btn-sound-match').forEach(b => {
-    b.textContent = glyph;
+    b.textContent = b.closest('#og-more') ? glyph + ' ' + t(soundOn ? 'sound.isOn' : 'sound.isOff') : glyph;
     b.setAttribute('aria-label', label);
     b.setAttribute('title', label);
   });
@@ -234,6 +234,7 @@ function bind(){
   on('btn-install-close', 'click', () => { saveJSON(STORE_INSTALL, true); renderInstall(); });
   $$('[data-quit]').forEach(b => b.addEventListener('click', quitLocal));
   on('btn-home-join', 'click', homeJoin);
+  on('btn-home-code', 'click', () => { Sound.pop(); $('home-join').scrollIntoView({ block: 'center' }); $('home-join-code').focus({ preventScroll: true }); });
   on('home-join-name', 'keydown', (e) => { if (e.key === 'Enter'){ e.preventDefault(); homeJoin(); } });
   on('home-join-code', 'keydown', (e) => { if (e.key === 'Enter'){ e.preventDefault(); homeJoin(); } });
   on('home-join-code', 'input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); });
@@ -244,7 +245,7 @@ function init(){
   Sound.setEnabled(soundOn);
   bind();
   bindSheets();
-  onLangChange(() => { rerenderDynamic(); });
+  onLangChange(() => { rerenderDynamic(); updateSoundUI(); });
   setLang(getLang(), true);       // apply saved language to <html> and static strings
   updateSoundUI();
   const nameIn = $('home-join-name');

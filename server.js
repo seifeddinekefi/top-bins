@@ -984,7 +984,7 @@ function broadcastImpostor(room, event){
   const g = room.imp, over = g.phase === 'over', shown = over || g.phase === 'guess';
   const base = {
     type: 'impostorState', game: 'impostor', code: room.code, hostId: room.hostId,
-    phase: g.phase, round: g.round, rounds: g.rounds, turnId: g.turnId, clues: g.clues,
+    phase: g.phase, round: g.round, rounds: g.rounds, turnId: g.turnId, clues: g.clues, order: g.order,
     voted: Object.keys(g.votes), votes: shown ? g.votes : null, accused: shown ? g.accused : null,
     impostorId: shown ? g.impostor : null, winner: g.winner, reason: g.reason, guess: g.guess,
     endsAt: over ? null : g.endsAt, event: event || null, now: nowMs(),

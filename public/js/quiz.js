@@ -107,14 +107,14 @@ function loadSetup(){
   const saved = loadJSON(STORE_SETUP, null);
   state.players = [];
   if (saved && Array.isArray(saved.players) && saved.players.length){
-    saved.players.slice(0, MAX_PLAYERS).forEach((p, i) => {
+    /* "Player 1" and "Player 2" used to be filled in by themselves. */
+    saved.players.filter(p => !/^(Player|اللاعب) \d+$/.test(p.name)).slice(0, MAX_PLAYERS).forEach((p, i) => {
       state.players.push(makePlayer(String(p.name || defaultName(i + 1)).slice(0, 14), Number.isInteger(p.color) ? p.color : i, 'p' + (i + 1)));
     });
     state.rounds = [5, 7, 10].includes(saved.rounds) ? saved.rounds : 7;
     state.clock = [0, 20, 45].includes(saved.clock) ? saved.clock : 20;
     state.level = ['easy', 'normal', 'hard'].includes(saved.level) ? saved.level : 'normal';
   } else {
-    state.players = [makePlayer(defaultName(1), 0, 'p1'), makePlayer(defaultName(2), 1, 'p2')];
     state.rounds = 7;
     state.clock = 20;
   }
@@ -164,9 +164,9 @@ function renderSetup(){
     <div class="player-row" data-id="${p.id}">
       <button type="button" class="crest" data-action="color" style="--c:${k.c};--ci:${k.ci}" title="${esc(t('g.kitColour'))} (${esc(TB.kitName(k))})" aria-label="${esc(t('g.kitColour'))}: ${esc(p.name)} — ${esc(TB.kitName(k))}">${esc(initials(p.name))}</button>
       <input type="text" value="${esc(p.name)}" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="${esc(t('ms.namePlaceholder'))} ${i + 1}" data-action="name">
-      <button type="button" class="remove" data-action="remove" aria-label="${esc(t('g.remove'))} ${esc(p.name)}" ${n <= 1 ? 'disabled' : ''}>✕</button>
+      <button type="button" class="remove" data-action="remove" aria-label="${esc(t('g.remove'))} ${esc(p.name)}">✕</button>
     </div>`;
-  }).join('');
+  }).join('') || `<p class="lobby-options-note">${esc(t('quiz.empty'))}</p>`;
 
   $$('#seg-rounds button').forEach(b => b.classList.toggle('active', Number(b.dataset.rounds) === state.rounds));
   $$('#seg-clock button').forEach(b => b.classList.toggle('active', Number(b.dataset.clock) === state.clock));

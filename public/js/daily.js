@@ -97,8 +97,8 @@ function guessHTML(id, n){
 /* ---------------- Screen ---------------- */
 function clubsHTML(shown){
   return `<ol class="cp-path">${today.clubs.map((c, i) => (i < shown
-    ? `<li class="cp-club${i === shown - 1 && shown < today.clubs.length ? ' new' : ''}">${esc(L(c))}${c.loan ? ` <small>${esc(t('cp.loan'))}</small>` : ''}</li>`
-    : '<li class="cp-club hid" aria-hidden="true">?</li>')).join('')}</ol>`;
+    ? `<li class="cp-club${i === shown - 1 && shown < today.clubs.length ? ' new' : ''}">${window.TB_CLUBS.shield(c.en)}<span>${esc(L(c))}${c.loan ? ` <small>${esc(t('cp.loan'))}</small>` : ''}</span></li>`
+    : `<li class="cp-club hid" aria-hidden="true">${window.TB_CLUBS.shield('')}</li>`)).join('')}</ol>`;
 }
 function timeLeft(){
   const min = Math.max(1, Math.ceil((today.endsAt - Date.now()) / 60000));

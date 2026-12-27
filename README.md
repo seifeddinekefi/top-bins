@@ -172,13 +172,15 @@ Everyone sees the same secret footballer except one player, the impostor.
 
 An impostor win is worth 2 🏆; otherwise each other player gets 1 🏆. The host can let the impostor see the footballer's position (on by default). To change the rules, edit `RULES` in `lib/impostor-game.js`.
 
+Players sit around a table in speaking order and can write their clue before their turn. The votes and the last guess are revealed on the full screen (`public/js/impostor-reveal.js`).
+
 ---
 
 ## Career Path (online)
 
 A footballer's clubs appear one by one, from first to last (7 seconds each). The first player to name him scores a point. A wrong guess locks you until the next club. After the last club there are 15 seconds left. A match has 5, 7 or 10 footballers; most points wins, and players level at the top share the win.
 
-Clubs are in `lib/career-data.js` (checked against Wikipedia in December 2026; later moves are found automatically, see **Keeping the data right**). The timings are in `RULES` in `lib/career-game.js`. Players are only ever sent the clubs already on the table.
+Clubs are in `lib/career-data.js` (checked against Wikipedia in December 2026; later moves are found automatically, see **Keeping the data right**). The timings are in `RULES` in `lib/career-game.js`. Players are only ever sent the clubs already on the table. The shields are drawn in each club's colours by `public/js/club-kits.js`; they are not real logos.
 
 ---
 

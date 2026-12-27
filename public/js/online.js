@@ -7,6 +7,7 @@ const TB = window.TB;
 const M = window.TB_MYSTERY;
 const C = window.TB_CARDS;
 const FX = window.TB_CARDS_FX;
+const REVEAL = window.TB_IMPOSTOR_REVEAL;
 const MK = window.TB_MERCATO;
 const GAME_ICONS = { cards: '🃏', mystery: '⭐', quiz: '🎯', impostor: '🕵️', career: '🧭', mercato: '🔨' };
 const GAME_TITLES = { cards: 'home.cdTitle', mystery: 'home.msTitle', quiz: 'home.tbTitle', impostor: 'home.imTitle', career: 'home.cpTitle', mercato: 'home.mkTitle' };
@@ -386,7 +387,7 @@ function renderReactions(){
 function popReaction(m){
   if (!REACTIONS.includes(m.e) || document.hidden || TB.screen() !== 'screen-online-game') return;
   const p = gamePlayers().find(x => x.id === m.id); if (!p) return;
-  const at = net.game === 'cards' && FX.seatRect(m.id), el = document.createElement('div');
+  const at = FX.seatRect(m.id), el = document.createElement('div');
   el.className = 'fx-react' + (at ? '' : ' side');
   if (at){ el.style.left = at.left + at.width / 2 + 'px'; el.style.top = at.top + at.height / 2 + 'px'; }
   el.innerHTML = `<b>${m.e}</b>${at ? '' : `<span dir="auto">${esc(p.name)}</span>`}`;
@@ -608,6 +609,8 @@ function renderPeople(){
   const btn = $('btn-og-people'), box = $('og-people'), host = net.hostId === net.you;
   const others = gamePlayers().filter(p => p.id !== net.you && !(p.out && !p.connected));
   btn.hidden = !host || !others.length;
+  if (!net.moreOpen) net.peopleOpen = false;
+  $('btn-og-more').setAttribute('aria-expanded', String(!!net.moreOpen)); $('og-more').hidden = !net.moreOpen;
   if (btn.hidden) net.peopleOpen = false;
   btn.setAttribute('aria-expanded', String(!!net.peopleOpen));
   box.hidden = !net.peopleOpen;
@@ -690,8 +693,12 @@ function handleMysteryState(m){
   if (ev.kind){
     ms.guessOpen = false; ms.guessSel = null;
     if (ev.kind === 'start' || ev.kind === 'duelStart' || ev.kind === 'endTurn'){ ms.sel = null; }
-    if (ev.kind === 'start' || ev.kind === 'duelStart'){ ms.query = ''; ms.turnCat = ''; }
-    ms.qQuery = '';
+    if (/start$/i.test(ev.kind)){ ms.query = ''; ms.turnCat = ''; ms.plan = null; }
+    if (ev.by === net.you || /start$/i.test(ev.kind)) ms.qQuery = '';      // others' moves leave a search alone
+  }
+  if (ms.plan && ms.order.some(it => it.qid === ms.plan)){
+    if (ev.kind === 'ask' && ev.by !== net.you) toast(t('oh.planGone', { name: msName(ev.by) }));
+    ms.plan = null;
   }
   // sounds / toasts
   if (ev.kind === 'pick'){
@@ -815,6 +822,20 @@ function askBoxHTML(){
   return `<input id="om-qsearch" class="q-search" type="search" value="${esc(net.ms.qQuery)}" placeholder="${esc(t('ms.qSearch'))}" aria-label="${esc(t('ms.qSearch'))}" autocomplete="off" spellcheck="false">
         <div id="om-qlist">${askListHTML()}</div>`;
 }
+/* While others play: choose the next question now, ask it with one tap later. */
+function planHTML(){
+  const ms = net.ms;
+  return `<div class="panel ms-ask-panel">
+      <div class="ms-ask-head"><h3 class="panel-title">${esc(t('oh.planTitle'))}</h3>
+        ${ms.plan ? `<p class="plan-pick"><b>${esc(qTextOf(ms.plan))}</b><button type="button" class="icon-btn" data-act="mplan-off" aria-label="${esc(t('g.remove'))}">✕</button></p>` : `<p class="ms-ask-sub">${esc(t('oh.planSub'))}</p>`}</div>
+      ${askBoxHTML()}
+    </div>`;
+}
+function plannedHTML(){
+  const ms = net.ms;
+  return ms.plan ? `<div class="panel plan-ready"><p class="kicker">${esc(t('oh.planned'))}</p><p class="ms-answer-q">${esc(qTextOf(ms.plan))}</p>
+      <button class="btn btn-gold" data-act="mask" data-qid="${ms.plan}">${esc(t('oh.planAsk'))}</button></div>` : '';
+}
 function askListHTML(){
   const ms = net.ms, used = {};
   ms.order.forEach(it => { used[it.qid] = it; });
@@ -859,7 +880,7 @@ function mysteryTurnViewHTML(){
         </div>
       </div>`;
   } else if (yourTurn){
-    body = `<div class="panel ms-ask-panel">
+    body = `${plannedHTML()}<div class="panel ms-ask-panel">
         <div class="ms-ask-head">
           <h3 class="panel-title">${esc(t('om.askTitle'))}</h3>
           <p class="ms-ask-sub">${esc(t('om.askSub', { name: opp.name }))}</p>
@@ -880,11 +901,7 @@ function mysteryTurnViewHTML(){
         </div>
       </div>`;
   } else {
-    body = `<div class="panel wait-panel">
-        <div class="wait-ico" aria-hidden="true">⏳</div>
-        <h2 class="wait-title">${esc(t('om.theirTurn', { name: opp.name }))}</h2>
-        <p class="wait-note">${esc(t('om.theirTurnSub', { name: opp.name }))}</p>
-      </div>`;
+    body = `<div class="panel wait-panel slim"><p class="wait-note"><span aria-hidden="true">⏳</span> ${esc(t('om.theirTurnSub', { name: opp.name }))}</p></div>${planHTML()}`;
   }
 
   const includeNotes = ms.order.length > 0 && !(yourTurn && ms.guessOpen);
@@ -950,9 +967,9 @@ function scoreboardHTML(players){
 }
 function huntPlayersHTML(){
   const ms = net.ms;
-  return `<div class="quiz-progress">${ms.players.map(p => {
-    const out = ms.out.indexOf(p.id) !== -1;
-    return `<span class="qp-dot${p.id === ms.turnId ? ' done' : ''}${p.id === net.you ? ' you' : ''}${out || !p.connected ? ' gone' : ''}">${out ? '✕ ' : ''}${esc(p.name)}</span>`;
+  return `<div class="who-row">${ms.players.map(p => {
+    const out = ms.out.indexOf(p.id) !== -1, asked = ms.order.filter(it => it.by === p.id).length;
+    return `<span class="who${p.id === ms.turnId ? ' now' : ''}${out || !p.connected ? ' gone' : ''}">${crestHTML(p)}<b dir="auto">${esc(p.id === net.you ? t('g.you') : p.name)}</b><small>${esc(out ? t('oh.whoOut') : t('oh.whoAsked', { n: asked }))}</small></span>`;
   }).join('')}</div>`;
 }
 function missesHTML(){
@@ -1000,7 +1017,7 @@ function huntViewHTML(){
         </div>` : `<p class="wait-note">${esc(t('om.waitingGuess', { name: who }))}</p>`}
       </div>`;
   } else if (mine){
-    body = `<div class="panel ms-ask-panel">
+    body = `${plannedHTML()}<div class="panel ms-ask-panel">
         <div class="ms-ask-head">
           <h3 class="panel-title">${esc(t('om.askTitle'))}</h3>
           <p class="ms-ask-sub">${esc(t('oh.askSub'))}</p>
@@ -1012,11 +1029,7 @@ function huntViewHTML(){
         <button class="btn btn-ghost" data-act="mend-turn">${esc(t('om.endTurn'))}</button>
       </div>`;
   } else {
-    body = `<div class="panel wait-panel">
-        <div class="wait-ico" aria-hidden="true">⏳</div>
-        <h2 class="wait-title">${esc(t('om.theirTurn', { name: who }))}</h2>
-        <p class="wait-note">${esc(t('om.theirTurnSub', { name: who }))}</p>
-      </div>`;
+    body = out ? '' : planHTML();
   }
   return head + (out ? `<p class="away-note" role="status">${esc(t('oh.youAreOut'))}</p>` : '') + huntNotesHTML() + body;
 }
@@ -1176,8 +1189,8 @@ function huntTick(){
   const say = TB.secs(left);
   if (el.textContent === say) return;
   el.textContent = say;
-  const table = net.game === 'cards' && document.querySelector('.cd-table');
-  if (table){ table.style.setProperty('--left', Math.min(1, left / C.RULES.turnSeconds)); table.classList.toggle('late', left <= 10); }
+  const table = document.querySelector('.cd-table'), full = net.game === 'cards' ? C.RULES.turnSeconds : 45;
+  if (table){ table.style.setProperty('--left', Math.min(1, left / full)); table.classList.toggle('late', left <= 10); }
 }
 function tick(){
   if (net.game === 'mercato'){ MK.tick(); return; }
@@ -1526,6 +1539,11 @@ function lastMoveText(){
 /* Everyone sits around the table in playing order, with this phone's player at the bottom. */
 const WAY_SVG = '<svg viewBox="0 0 100 100" preserveAspectRatio="none"><rect x="1" y="1" width="98" height="98" rx="49" ry="49" pathLength="100"/></svg>';
 const DID = { played: 'tb.played', drew: 'tb.drew', passed: 'tb.passed' };
+/* Your own sign goes next to your name: above it would touch the cards. */
+function seatNameHTML(p, tag){
+  const you = p.id === net.you;
+  return `<span class="tb-name" dir="auto">${esc(you ? t('g.you') + (tag ? ' · ' + tag : '') : p.bot ? '🤖 ' + p.bot : p.name)}</span>${tag && !you ? `<span class="tb-tag">${esc(tag)}</span>` : ''}`;
+}
 function seatsHTML(){
   const cd = net.cd, next = FX.nextOf(cd.players, cd.turnId, cd.dir), was = cd.prev && cd.prev.by;
   return FX.around(cd.players, net.you).map(({ p, x, y }) => {
@@ -1533,8 +1551,7 @@ function seatsHTML(){
     const tag = role === 'now' ? t('tb.now') : role === 'next' ? t('tb.next') : role ? t(DID[cd.prev.did]) : '';
     return `<div class="tb-seat ${role}${p.id === net.you ? ' you' : ''}${p.connected ? '' : ' gone'}" data-seat="${p.id}" style="--x:${x};--y:${y}">
       <span class="tb-face">${crestHTML(p)}<b class="tb-count${p.cards === 1 ? ' one' : ''}" aria-label="${esc(t('tb.cards', { n: p.cards }))}">${p.cards}</b></span>
-      <span class="tb-name" dir="auto">${esc(p.id === net.you ? t('g.you') : p.bot ? '🤖 ' + p.bot : p.name)}</span>
-      ${tag ? `<span class="tb-tag">${esc(tag)}</span>` : ''}
+      ${seatNameHTML(p, tag)}
     </div>`;
   }).join('');
 }
@@ -1614,16 +1631,23 @@ function handleImpostorState(m){
   Object.assign(im, m, { sent: false, offset: (m.now || Date.now()) - Date.now() });
   if (ev.kind === 'start'){ Object.assign(im, { text: '', peek: false, sel: null, overKey: '' }); Sound.whistle('double'); }
   if (m.phase !== was || m.turnId !== wasTurn){
-    if (m.turnId !== net.you) im.text = '';
+    if (wasTurn === net.you || m.phase !== 'clue') im.text = '';       // a clue prepared while waiting stays
     if (m.phase === 'clue' && m.turnId === net.you && ev.kind !== 'start') Sound.tick();
     if (m.phase === 'vote' && was === 'clue') Sound.whistle('double');
   }
-  if (m.phase === 'guess' && was !== 'guess'){ Object.assign(net.ms, { guessOpen: true, guessSel: null, guessQuery: '', guessSent: false }); Sound.riser(); }
+  if (m.phase === 'guess' && was !== 'guess'){ Object.assign(net.ms, { guessOpen: true, guessSel: null, guessQuery: '', guessSent: false }); }
   if (m.phase === 'over') stopTick(); else ensureTick();
   showGameScreen();
+  const ending = () => {
+    if (net.im !== im || im.phase !== 'over') return;
+    if ((m.winner === 'impostor') === (m.role === 'impostor') && m.role !== 'watcher'){ Sound.win(); Confetti.burst({ count: 110, x: 0.5, y: 0.34, power: 13, life: 2.5 }); } else Sound.ooh();
+  };
+  const voted = was === 'vote' && (m.phase === 'guess' || m.reason === 'wrongVote' || m.reason === 'tie');
+  if (m.phase === 'clue') REVEAL.clear();
+  if (voted) REVEAL.votes(m, imName, ending);
   if (m.phase === 'over' && !im.overKey){
     im.overKey = m.reason;
-    if ((m.winner === 'impostor') === (m.role === 'impostor') && m.role !== 'watcher'){ Sound.win(); Confetti.burst({ count: 110, x: 0.5, y: 0.34, power: 13, life: 2.5 }); } else Sound.ooh();
+    if (was === 'guess' && m.guess) REVEAL.guess(m, imName, pName, ending); else if (!voted) ending();
   }
 }
 function secretCardHTML(){
@@ -1635,6 +1659,15 @@ function secretCardHTML(){
     ? `<b>${esc(t('im.youAre'))}</b><small>${esc(im.tip ? t('im.tipText', { pos: POSITIONS[im.tip][lang()] }) : t('im.youAreSub'))}</small>`
     : `<b>${esc(pName(im.star))}</b><small>${esc(t('im.crewSub'))}</small>`;
   return `<button type="button" class="im-card open${im.role === 'impostor' ? ' bad' : ''}" data-act="ipeek">${body}<small>${esc(t('im.hideCard'))}</small></button>`;
+}
+/* Everyone around the table, in the order they speak. The middle is free for the secret card. */
+function imTableHTML(middle){
+  const im = net.im, ring = (im.order || []).map(id => im.players.find(p => p.id === id)).filter(p => p && !p.out), next = im.phase === 'clue' && FX.nextOf(ring, im.turnId, 1);
+  const said = id => im.clues.filter(c => c.by === id).length;
+  return `<div class="cd-table im-table${im.phase === 'guess' ? ' caught' : ''}"><div class="tb-felt" aria-hidden="true"></div>${FX.around(ring, net.you).map(({ p, x, y }) => {
+    const now = p.id === im.turnId, soon = p.id === next && said(p.id) < im.rounds;
+    return `<div class="tb-seat ${now ? 'now' : soon ? 'next' : ''}${p.connected ? '' : ' gone'}" data-seat="${p.id}" style="--x:${x};--y:${y}"><span class="tb-face">${crestHTML(p)}${im.phase === 'clue' && said(p.id) >= im.round ? '<b class="tb-count said" aria-hidden="true">✓</b>' : ''}</span>${seatNameHTML(p, im.phase === 'guess' ? '' : now ? t('im.speaking') : soon ? t('tb.next') : '')}</div>`;
+  }).join('')}<div class="tb-mid">${middle}</div></div>`;
 }
 function cluesHTML(){
   const im = net.im;
@@ -1656,30 +1689,31 @@ function impostorViewHTML(){
   if (im.phase === 'clue'){
     return `<div class="chip-row"><span class="chip chip-main">${esc(t('im.round', { n: im.round, total: im.rounds }))}</span></div>
       ${banner(mine ? t('im.yourClue') : t('im.theirClue', { name: imName(im.turnId) }), mine)}
-      ${secretCardHTML()}
-      ${mine ? `<div class="panel im-say"><label class="field"><span>${esc(t(im.role === 'impostor' ? 'im.sayImpostor' : 'im.sayCrew'))}</span>
+      ${imTableHTML(secretCardHTML())}
+      ${mine || (plays && im.clues.filter(c => c.by === you).length < im.rounds) ? `<div class="panel im-say"><label class="field"><span>${esc(t(im.role === 'impostor' ? 'im.sayImpostor' : 'im.sayCrew'))}</span>
           <input id="im-clue" type="text" maxlength="30" autocomplete="off" enterkeyhint="send" value="${esc(im.text)}" placeholder="${esc(t('im.cluePh'))}"></label>
-        <button class="btn btn-gold btn-xl" data-act="iclue">${esc(t('im.sendClue'))}</button></div>` : ''}
+        ${mine ? `<button class="btn btn-gold btn-xl" data-act="iclue">${esc(t('im.sendClue'))}</button>` : `<p class="lobby-options-note">${esc(t('im.prepare'))}</p>`}</div>` : ''}
       ${cluesHTML()}`;
   }
   if (im.phase === 'vote'){
     const done = im.voted.indexOf(you) !== -1;
+    /* Everyone's clues stand under their name, right where people decide. */
+    const said = (p, name) => `<span class="lp-name im-said">${esc(name)}<small>${im.clues.filter(c => c.by === p.id).map(c => esc(c.text || t('im.noClue'))).join(' · ')}</small></span>`;
     const list = im.players.filter(p => !p.out).map(p => {
       const status = im.voted.indexOf(p.id) !== -1 ? ` <span class="lp-badge">${esc(t('im.voted'))}</span>` : '';
       const picked = (done ? im.myVote : im.sel) === p.id;
       return p.id === you || !plays || done
-        ? `<div class="lobby-player${picked ? ' im-sel' : ''}">${crestHTML(p, 'crest-sm')}<span class="lp-name">${esc(imName(p.id))}</span>${status}</div>`
-        : `<button type="button" class="lobby-player im-pick${picked ? ' im-sel' : ''}" data-act="ipick" data-id="${p.id}" aria-pressed="${picked}">${crestHTML(p, 'crest-sm')}<span class="lp-name">${esc(p.name)}</span>${status}</button>`;
+        ? `<div class="lobby-player${picked ? ' im-sel' : ''}">${crestHTML(p, 'crest-sm')}${said(p, imName(p.id))}${status}</div>`
+        : `<button type="button" class="lobby-player im-pick${picked ? ' im-sel' : ''}" data-act="ipick" data-id="${p.id}" aria-pressed="${picked}">${crestHTML(p, 'crest-sm')}${said(p, p.name)}${status}</button>`;
     }).join('');
     return `${banner(t('im.voteTitle'), plays && !done)}
-      ${cluesHTML()}
       <div class="panel"><h3 class="panel-title">${esc(t('im.whoIsIt'))}</h3><div class="lobby-players">${list}</div></div>
       ${secretCardHTML()}
       ${!plays ? '' : done ? `<p class="lobby-wait">${esc(t('im.waitVotes'))}</p>` : `<div class="ms-sticky"><button class="btn btn-gold" data-act="ivote" ${im.sel ? '' : 'disabled'}>${esc(im.sel ? t('im.voteFor', { name: imName(im.sel) }) : t('im.pickSomeone'))}</button></div>`}`;
   }
   // guess: the impostor was voted out and gets one shot at the name
   if (!mine) return `${banner(t('im.caught', { name: imName(im.impostorId) }), false)}
-      <div class="panel wait-panel"><div class="wait-ico" aria-hidden="true">🕵️</div><h2 class="wait-title">${esc(t('im.lastChance', { name: imName(im.impostorId) }))}</h2></div>${cluesHTML()}`;
+      ${imTableHTML(`<div class="im-caught"><span aria-hidden="true">🕵️</span><b>${esc(t('im.lastChance', { name: imName(im.impostorId) }))}</b></div>`)}${cluesHTML()}`;
   const ms = net.ms, sel = ms.guessSel ? M.findPlayer(ms.guessSel) : null;
   return `${banner(t('im.youCaught'), true)}${cluesHTML()}
     ${pickBoxHTML(true)}
@@ -1735,8 +1769,8 @@ function handleCareerState(m){
 }
 function careerClubsHTML(){
   const cp = net.cp, last = cp.phase === 'play' ? cp.clubs.length - 1 : -1;
-  const shown = cp.clubs.map((c, i) => `<li class="cp-club${i === last ? ' new' : ''}">${esc(L(c))}${c.loan ? ` <small>${esc(t('cp.loan'))}</small>` : ''}</li>`);
-  for (let i = cp.clubs.length; i < cp.count; i++) shown.push('<li class="cp-club hid" aria-hidden="true">?</li>');
+  const shown = cp.clubs.map((c, i) => `<li class="cp-club${i === last ? ' new' : ''}">${window.TB_CLUBS.shield(c.en)}<span>${esc(L(c))}${c.loan ? ` <small>${esc(t('cp.loan'))}</small>` : ''}</span></li>`);
+  for (let i = cp.clubs.length; i < cp.count; i++) shown.push(`<li class="cp-club hid" aria-hidden="true">${window.TB_CLUBS.shield('')}</li>`);
   return `<ol class="cp-path">${shown.join('')}</ol>`;
 }
 function careerPointsHTML(){
@@ -1800,6 +1834,7 @@ function onRootClick(e){
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled) return;
   const act = el.dataset.act;
+  if (net.moreOpen){ net.moreOpen = false; renderPeople(); }
   if (MK.click(act, el)) return;
 
   if (act === 'mpick'){
@@ -1821,10 +1856,12 @@ function onRootClick(e){
   if (act === 'mask'){
     const ms = net.ms, qid = el.dataset.qid;
     if (!qid || ms.askSent || ms.order.some(it => it.qid === qid)) return;
+    if (ms.turnId !== net.you){ ms.plan = ms.plan === qid ? null : qid; Sound.pop(); renderGame(); return; }
     ms.askSent = true; Sound.key();
     sendMsg({ type: 'mysteryAsk', qid });
     return;
   }
+  if (act === 'mplan-off'){ net.ms.plan = null; Sound.key(); renderGame(); return; }
   if (act === 'mguess-open'){
     const ms = net.ms;
     ms.guessOpen = true; ms.guessSel = null; ms.guessQuery = ''; ms.guessSent = false;
@@ -1962,6 +1999,7 @@ function bind(){
   });
   $('lobby-players').addEventListener('click', onKickClick);
   $('og-people').addEventListener('click', onKickClick);
+  $('btn-og-more').addEventListener('click', () => { net.moreOpen = !net.moreOpen; Sound.pop(); renderPeople(); TB.placeToast(); });
   $('btn-og-people').addEventListener('click', () => { net.peopleOpen = !net.peopleOpen; Sound.pop(); renderPeople(); });
   $('og-root').addEventListener('click', onRootClick);
   $('og-root').addEventListener('input', onRootInput);
@@ -1983,7 +2021,7 @@ function bind(){
 let invitedTo = '';
 function showInvite(){
   if (!invitedTo) return;
-  $('home-join').classList.add('invited');
+  $('home-join').classList.add('invited'); $('btn-home-code').hidden = true;
   document.querySelector('.home-stars').before($('home-join'));
   $('home-join-title').removeAttribute('data-i18n');
   $('home-join-title').textContent = t('home.invited', { code: invitedTo });
