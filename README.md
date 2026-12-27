@@ -191,6 +191,7 @@ An auction, then a cup. Rules in `lib/mercato-game.js`, computer managers in `li
 - A phone that is gone keeps its team: a computer looks after it until the person is back.
 - **Ratings** are our own, in `lib/mercato-players.js`: 522 footballers, from 94 up for legends. Nothing comes from another game or website. Teammates who share a club or a country add up to 3.
 - **The matches** are decided by the server in one go: goals, missed chances and penalty kicks. `public/js/mercato-cup.js` turns them into a live show from the clock alone, so every phone sees the same moment and a late one catches up. Lengths are in `RULES.seconds`.
+- **Records** (`public/js/mercato-records.js`): cups, most cups in a row, biggest win and best team, from cups played alone. They stay on the phone and show after the final, in My stats and as one line on the home page.
 - `node tools/test-mercato.js` plays thousands of whole games. `RUNS=20000` plays more. `MERCATO_SPEED=8` makes the server's clock run 8 times faster for testing.
 
 ## Daily games

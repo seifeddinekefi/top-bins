@@ -9,7 +9,7 @@ const { esc, crestHTML, initials, Sound, Confetti, loadJSON, saveJSON } = TB;
 const STEPS = [1, 3, 5], POS = ['GK', 'DF', 'MF', 'FW'];
 const SHAPE = { 5: { GK: 1, DF: 1, MF: 2, FW: 1 }, 7: { GK: 1, DF: 2, MF: 2, FW: 2 }, 11: { GK: 1, DF: 4, MF: 3, FW: 3 } };
 const GUARD_MS = 220;                                // a tap this soon after the price moved was meant for the old price
-const BEST = 'rakcha_mercato_best_v1';
+const BEST = 'rakcha_mercato_best_v1', RECORDS = window.TB_MERCATO_RECORDS;
 
 let net, send, api;                                  // from online.js
 const fresh = () => ({ players: [], phase: null, cards: {}, lot: null, cup: null, offset: 0, sent: null, movedAt: 0, trail: [], note: '', half: '', overKey: '' });
@@ -108,8 +108,9 @@ function managerHTML(p){
    THE AUCTION
    ============================================================ */
 const nextPrice = step => (s.lot.by ? s.lot.price + step : s.lot.price + (step === 1 ? 0 : step));
-function shirtHTML(id){
-  const c = s.cards[id], k = KITS[c.kit] || ['trim', '#ffffff', '#1d5c3b', '#1d5c3b'];
+const shirtHTML = id => shirtOf(s.cards[id]);
+function shirtOf(c){
+  const k = KITS[c.kit] || ['trim', '#ffffff', '#1d5c3b', '#1d5c3b'];
   return `<span class="art shirt" aria-hidden="true"><i class="k-${k[0]}" style="--a:${k[1]};--b:${k[2]};--ink:${k[3]}">${esc(initials(c.en))}</i></span>`;
 }
 /* The other managers sit in an arc around the stage. The one with the highest bid holds up the price. */
@@ -245,14 +246,16 @@ function nearLine(){
   return gap === 0 ? t('mk.missGoals') : t(gap === 1 ? 'mk.miss1' : 'mk.miss', { n: gap });
 }
 function overHTML(){
-  const w = s.players.find(p => p.id === s.winnerId) || { name: '?' }, alone = s.players.filter(p => !p.bot).length === 1, best = loadBest();
+  const w = s.players.find(p => p.id === s.winnerId) || { name: '?' }, alone = !!net.result && net.result.people === 1 && !!me();
   const deal = (k, d) => `<li><small>${esc(t(k))}</small><b dir="auto">${esc(nameOf(d.id))}</b><span>${esc(t('mk.dealBy', { name: who(d.by), n: money(d.paid) }))}</span></li>`;
   return `<div class="final-hero">
       <p class="kicker">${esc(t('home.mkTitle'))}</p><div class="trophy" aria-hidden="true">🏆</div>
       <h1 class="final-name">${esc(s.winnerId === net.you ? t('mk.youWin') : t('mk.winsCup', { name: w.name }))}</h1>
       <p class="final-quip">${esc(nearLine())}</p>
-      ${alone && me() ? `<p class="mk-best">${esc(t('mk.best', { n: best.cups, p: best.perfect, s: best.streak }))}</p>` : ''}
+      ${alone && streakLine() ? `<p class="mk-best">${esc(streakLine())}</p>` : ''}
     </div>
+    ${alone && !net.cup && net.hostId === net.you ? `<button class="btn btn-gold btn-xl mk-again" type="button" data-act="again">${esc(t('on.playAgain'))}</button>` : ''}
+    ${alone ? recordsHTML(s.broken) : ''}
     ${net.cup && net.cup.table.some(r => r.champion) ? '' : api.podium()}
     ${show.championsHTML()}
     ${show.resultHTML()}
@@ -263,15 +266,42 @@ function overHTML(){
     ${api.after(s.players)}
     <details class="set-how"><summary>${esc(t('mk.teams'))}</summary>${show.powerHTML()}</details>`;
 }
-/* Against computers only: cups won, perfect runs and the winning streak, kept on this phone. */
-function loadBest(){ return Object.assign({ cups: 0, perfect: 0, streak: 0, last: '' }, loadJSON(BEST, null)); }
+/* Against computers only, kept on this phone. The rules are in mercato-records.js. */
+const loadBest = () => RECORDS.read(loadJSON(BEST, null));
 function remember(){
-  const r = net.result, b = loadBest();
-  if (!r || r.people > 1 || net.watching || b.last === r.id) return;
-  b.last = r.id;
-  if (s.winnerId === net.you){ b.cups++; b.streak++; } else b.streak = 0;
-  if (s.perfect.includes(net.you)) b.perfect++;
-  saveJSON(BEST, b);
+  const r = net.result, my = me();
+  if (!r || r.people > 1 || net.watching || !my) return;
+  const stars = my.team.map(x => s.cards[x[0]]).sort((a, b) => b.r - a.r).slice(0, 5).map(c => ({ en: c.en, ar: c.ar, kit: c.kit }));
+  const out = RECORDS.add(loadJSON(BEST, null), {
+    id: r.id, won: s.winnerId === net.you, perfect: s.perfect.includes(net.you), team: { total: my.total, size: s.size, stars },
+    matches: show.myMatches().map(m => ({ own: m.own, other: m.other, name: (s.players.find(p => p.id === m.id) || { name: '' }).name }))
+  });
+  s.broken = out.broken; s.ended = out.ended;
+  saveJSON(BEST, out.best);
+}
+function streakLine(){
+  const b = loadBest();
+  if ((s.broken || []).includes('streak')) return t('mk.newRun', { n: b.streak });
+  if (b.streak > 1) return t('mk.run', { n: b.streak });
+  return s.ended > 1 ? t('mk.runOver', { n: s.ended }) : '';
+}
+/* broken: the records this cup has just beaten. My stats shows the same box without it. */
+function recordsHTML(broken){
+  const b = loadBest(), isNew = k => (broken || []).includes(k);
+  if (!b.played) return '';
+  const box = (k, value, label, more) => `<div class="mk-rec${isNew(k) ? ' new' : ''}">${isNew(k) ? `<em>${esc(t('mk.recNew'))}</em>` : ''}<b dir="ltr">${value}</b><span>${esc(label)}</span>${more || ''}</div>`;
+  const lang = getLang() === 'ar' ? 'ar' : 'en';
+  return `<div class="panel"><h3 class="panel-title">${esc(t('mk.records'))}</h3><div class="mk-recs">
+      ${box('cups', b.cups, t('mk.recCups'))}${box('streak', b.bestStreak, t('mk.recStreak'))}${box('perfect', b.perfect, t('mk.recPerfect'))}
+      ${b.win ? box('win', b.win.own + ':' + b.win.other, t('mk.recWin'), `<small dir="auto">${esc(t('mk.recVs', { name: b.win.name }))}</small>`) : ''}
+      ${b.team ? `<div class="mk-rec wide${isNew('team') ? ' new' : ''}">${isNew('team') ? `<em>${esc(t('mk.recNew'))}</em>` : ''}<b>${b.team.total}</b><span>${esc(t('mk.recTeam', { n: b.team.size }))}</span>
+        <div class="mk-rec-team">${b.team.stars.map(c => `<span>${shirtOf(c)}<small dir="auto">${esc(c[lang].split(' ').pop())}</small></span>`).join('')}</div></div>` : ''}
+    </div><small class="mk-rec-note">${esc(t('mk.recNote'))}</small></div>`;
+}
+/* One line on the home page: the run to keep, or the record to beat. */
+function homeLine(){
+  const b = loadBest();
+  return b.streak > 0 ? t(b.streak === 1 ? 'mk.home1' : 'mk.homeRun', { n: b.streak }) : b.bestStreak > 1 ? t('mk.homeBeat', { n: b.bestStreak }) : '';
 }
 function celebrate(){
   const key = (net.result && net.result.id) || 'over';
@@ -329,6 +359,7 @@ window.TB_MERCATO = {
   reset(){ s = fresh(); },
   players: () => s.players,
   going: () => !!s.phase && s.phase !== 'over',
+  recordsHTML, homeLine,
   note: p => t('mk.strength', { n: p.total })
 };
 })();

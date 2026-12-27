@@ -72,11 +72,14 @@ function render(){
     ${fresh ? '' : `<div class="panel"><h3 class="panel-title">${esc(t('st.byGame'))}</h3>
       ${played.length || s.botPlayed ? `<div class="lobby-players">${played.map(g => `<div class="lobby-player"><span class="lp-name">${esc(t(GAMES[g]))}</span><span>${esc(t('st.of', { won: s.games[g].won, n: s.games[g].played }))}</span></div>`).join('')}
       ${s.botPlayed ? `<div class="lobby-player"><span class="lp-name">🤖 ${esc(t('st.bots'))}</span><span>${esc(t('st.of', { won: s.botWon, n: s.botPlayed }))}</span></div>` : ''}</div>` : `<p class="lobby-options-note">${esc(t('st.none'))}</p>`}</div>`}
+    ${window.TB_MERCATO.recordsHTML()}
     <p class="lobby-options-note">${esc(t('st.saved'))}</p>`;
 }
 function renderHome(){
   const s = read();
   $('st-home-sub').textContent = s.played || s.botPlayed || s.badges.length ? t('st.homeLine', { won: s.won, n: s.badges.length, all: BADGES.length }) : t('st.homeEmpty');
+  const line = window.TB_MERCATO.homeLine();
+  $('mk-home-line').hidden = !line; $('mk-home-line').textContent = line;
 }
 function open(){ render(); TB.show('screen-stats'); }
 TB.stats = { record, render, renderHome };

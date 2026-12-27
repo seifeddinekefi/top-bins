@@ -307,15 +307,19 @@ window.TB_MERCATO_CUP = { create(o){
     const list = S().cup.scorers || [];
     return !list.length ? '' : `<div class="panel"><h3 class="panel-title">${esc(t('mk.boot'))}</h3><div class="mk-boot">${list.map((x, i) => `<div class="${i ? '' : 'first'}">${shirtHTML(x.id)}<b dir="auto">${esc(nameOf(x.id))}</b><small dir="auto">${esc(who(x.by))}</small><strong>⚽ ${x.n}</strong></div>`).join('')}</div></div>`;
   }
-  /* This phone's matches on the way, one small box each. */
+  /* This phone's matches in the order they were played, the final last. */
+  function myMatches(){
+    const s = S(), you = net().you, f = s.cup.now[0], list = (s.cup.all || []).filter(m => m[0] === you || m[1] === you).map(m => (m[0] === you ? { id: m[1], own: m[2], other: m[3] } : { id: m[0], own: m[3], other: m[2] }));
+    if (mine(f)) list.push(f.a === you ? { id: f.b, own: f.ga, other: f.gb, pens: f.pens } : { id: f.a, own: f.gb, other: f.ga, pens: f.pens && [f.pens[1], f.pens[0]] });
+    return list;
+  }
   function runHTML(){
-    const s = S(), you = net().you, f = s.cup.now[0], list = (s.cup.all || []).filter(m => m[0] === you || m[1] === you).map(m => (m[0] === you ? [m[1], m[2], m[3]] : [m[0], m[3], m[2]]));
+    const s = S(), f = s.cup.now[0], list = myMatches();
     if (!list.length) return '';
-    if (mine(f)) list.push(f.a === you ? [f.b, f.ga, f.gb, f.pens] : [f.a, f.gb, f.ga, f.pens && [f.pens[1], f.pens[0]]]);
-    return `<div class="panel"><h3 class="panel-title">${esc(t('mk.yourRun'))}</h3><div class="mk-run">${list.map(([id, own, other, pens], i) => {
+    return `<div class="panel"><h3 class="panel-title">${esc(t('mk.yourRun'))}</h3><div class="mk-run">${list.map(({ id, own, other, pens }, i) => {
       const [x, y] = pens || [own, other], k = x > y ? 'w' : x < y ? 'l' : 'd';
       return `<div class="${k}">${i === s.cup.rounds || (mine(f) && i === list.length - 1) ? '<em aria-hidden="true">🏆</em>' : ''}${crestHTML(manager(id), 'crest-sm')}<b dir="ltr">${own}:${other}</b><small dir="auto">${esc(who(id))}</small><span>${esc(t(`mk.run_${k}`))}</span></div>`; }).join('')}</div></div>`;
   }
-  return { teamsHTML, viewHTML, tick, tableHTML, resultHTML, championsHTML, bootHTML, runHTML, powerHTML, mine };
+  return { teamsHTML, viewHTML, tick, tableHTML, resultHTML, championsHTML, bootHTML, runHTML, myMatches, powerHTML, mine };
 } };
 })();

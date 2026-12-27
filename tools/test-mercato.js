@@ -139,5 +139,20 @@ for (let s = 1; s <= 60; s++){
 /* New footballers first: two games in a row in the same room share almost nobody. */
 { const mem = Fresh.create(), a = play(4, 5, 1, { mem }).lots, b = play(4, 5, 2, { mem }).lots; ok(!b.some(id => a.includes(id)), 'the next game brings other footballers'); }
 
+/* ---------- Records on the phone ---------- */
+{
+  const R = require('../public/js/mercato-records.js');
+  const cup = (id, won, total, own, other, perfect) => ({ id, won, perfect: !!perfect, team: { total, size: 5, stars: [] }, matches: [{ own, other, name: 'Bot' }] });
+  let r = R.add(null, cup('a', true, 88, 2, 0));
+  ok(r.best.cups === 1 && r.best.streak === 1 && !r.broken.length, 'the first cup sets the records and breaks none');
+  ok(R.add(r.best, cup('a', true, 99, 9, 0)).best.cups === 1, 'the same cup is never counted twice');
+  r = R.add(r.best, cup('b', true, 90, 3, 0, true));
+  ok(r.best.bestStreak === 2 && r.best.perfect === 1 && r.broken.join() === 'streak,team,win', 'better numbers break the records');
+  r = R.add(r.best, cup('c', false, 80, 0, 1));
+  ok(r.ended === 2 && r.best.streak === 0 && r.best.bestStreak === 2 && r.best.win.own === 3 && r.best.team.total === 90, 'losing ends the run and keeps the records');
+  const old = R.read({ cups: 4, perfect: 1, streak: 3, last: 'x' });
+  ok(old.bestStreak === 3 && old.played === 4 && !old.team, 'cups won before the records existed still count');
+}
+
 console.log(`Mercato: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
