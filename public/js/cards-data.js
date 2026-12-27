@@ -116,7 +116,17 @@ const NATION_KITS = {
   SE: ['trim', '#fecc02', '#006aa7', '#004f7d'], DZ: ['trim', '#ffffff', '#006233', '#006233'], CZ: ['trim', '#d7141a', '#11457e', '#ffffff'],
   CR: ['trim', '#ce1126', '#002b7f', '#ffffff'], MA: ['trim', '#c1272d', '#006233', '#ffffff'], UY: ['trim', '#7cb9e8', '#111111', '#111111'],
   WA: ['trim', '#c8102e', '#00843d', '#ffffff'], UA: ['trim', '#ffd500', '#005bbb', '#004a99'], LR: ['stripes', '#ffffff', '#bf0a30', '#002868'],
-  NG: ['trim', '#008751', '#ffffff', '#ffffff'], SC: ['trim', '#0b2545', '#ffffff', '#ffffff']
+  NG: ['trim', '#008751', '#ffffff', '#ffffff'], SC: ['trim', '#0b2545', '#ffffff', '#ffffff'],
+  RU: ['trim', '#b3121f', '#ffffff', '#ffffff'], DK: ['trim', '#c8102e', '#ffffff', '#ffffff'], SI: ['trim', '#ffffff', '#2a8c5a', '#1d5c3b'],
+  PY: ['stripes', '#ffffff', '#d52b1e', '#0038a8'], CL: ['trim', '#d52b1e', '#0039a6', '#ffffff'], CH: ['trim', '#d8232a', '#ffffff', '#ffffff'],
+  CO: ['trim', '#fcd116', '#003893', '#003893'], US: ['trim', '#ffffff', '#1f2f5c', '#1f2f5c'], IE: ['trim', '#169b62', '#ffffff', '#ffffff'],
+  MX: ['trim', '#006847', '#ce1126', '#ffffff'], BA: ['trim', '#002f6c', '#fecb00', '#ffffff'], JP: ['trim', '#1b2a7a', '#ffffff', '#ffffff'],
+  AU: ['trim', '#ffcd00', '#00843d', '#00593a'], RS: ['trim', '#c6363c', '#ffffff', '#ffffff'], AT: ['trim', '#ed2939', '#ffffff', '#ffffff'],
+  FI: ['trim', '#ffffff', '#003580', '#003580'], RO: ['trim', '#fcd116', '#ce1126', '#002b7f'], SK: ['trim', '#0b4ea2', '#ffffff', '#ffffff'],
+  GH: ['trim', '#ffffff', '#111111', '#111111'], AL: ['trim', '#d8121b', '#111111', '#ffffff'], TN: ['trim', '#ffffff', '#e70013', '#c30010'],
+  HU: ['trim', '#ce2939', '#477050', '#ffffff'], EC: ['trim', '#ffdd00', '#034ea2', '#034ea2'], AM: ['trim', '#d90012', '#f2a800', '#ffffff'],
+  KR: ['trim', '#c60c30', '#111111', '#ffffff'], NIR: ['trim', '#00843d', '#ffffff', '#ffffff'], BG: ['trim', '#ffffff', '#00966e', '#00664a'],
+  GE: ['trim', '#ffffff', '#e8112d', '#c30f28'], GA: ['trim', '#fcd116', '#009e60', '#00593a'], TG: ['trim', '#ffce00', '#006a4e', '#00503b']
 };
 Object.keys(CLUBS).forEach(k => add('club', k, Object.assign({ kit: CLUB_KITS[k], nation: (LEAGUES[CLUBS[k].league] || {}).nation }, CLUBS[k])));
 Object.keys(NATION_WON).forEach(k => add('nation', k, { en: M.NATIONS[k].en, ar: M.NATIONS[k].ar, kit: NATION_KITS[k], won: NATION_WON[k] }));
@@ -207,5 +217,5 @@ function places(list, winnerId){
   list.forEach(p => { out[p.id] = 1 + list.filter(q => score(q) > score(p)).length; });
   return out;
 }
-return { places, RULES, CARDS, link, playable, isSpecial, cardName, deckList };
+return { places, RULES, CARDS, NATION_KITS, link, playable, isSpecial, cardName, deckList };
 });

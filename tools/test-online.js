@@ -1058,10 +1058,15 @@ async function testMercato(){
   ok(card && card.en && card.ar && card.clubs.length && card.r === null && card.level === null && sa.lot.id === sb.lot.id, 'everyone sees the same footballer, and hidden ratings are not sent');
   /* two people press at the same moment */
   const mA = A.msgs.find(m => m.type === 'joined').you, a0 = A.mark(), b0 = B.mark();
-  const lot = sa.lot, before = A.msgs.filter(m => m.type === 'mercatoBid').length;
+  const lot = sa.lot;
+  A.send({ type: 'mkBid', n: lot.n, seen: lot.price, step: 1 });
+  await A.wait(m => m.type === 'mercatoNo', 300, a0);
+  ok(sa.phase === 'look', 'nobody can bid while everyone looks at the footballer');
+  await Promise.all([A, B].map(c => c.wait(m => m.type === 'mercatoState' && m.phase === 'bid')));
+  const before = A.msgs.filter(m => m.type === 'mercatoBid').length, a1 = A.mark();
   if (!before){
     A.send({ type: 'mkBid', n: lot.n, seen: lot.price, step: 5 }); await sleep(5); B.send({ type: 'mkBid', n: lot.n, seen: lot.price, step: 1 });
-    const no = await Promise.race([B.wait(m => m.type === 'mercatoNo', 2000, b0), A.wait(m => m.type === 'mercatoNo', 2000, a0)]);
+    const no = await Promise.race([B.wait(m => m.type === 'mercatoNo', 2000, b0), A.wait(m => m.type === 'mercatoNo', 2000, a1)]);
     ok(no.stale === true, 'the slower of two bids is refused instead of costing more than they saw');
   }
   A.send({ type: 'mkBid', n: lot.n, seen: lot.price, step: 999 }); A.send({ type: 'mkBid', n: 'x', seen: null, step: null }); A.send({ type: 'mkPick', pid: '__proto__' }); A.send({ type: 'mkSkip', stage: 'round0' });
@@ -1097,7 +1102,7 @@ async function testMercato(){
   stops.forEach(f => f());
   const w0 = W.mark();
   A.send({ type: 'rematch', again: true });
-  const next = await W.wait(m => m.type === 'mercatoState' && m.phase === 'bid', 3000, w0);
+  const next = await W.wait(m => m.type === 'mercatoState' && m.phase === 'look', 3000, w0);
   ok(next.players.some(p => p.name === 'Wes') && next.players.length === 4 && next.players.filter(p => p.bot).length === 1, 'playing again seats the late friend and keeps four teams');
   ok(mA && !next.players.some(p => p.name === 'Cai'), 'who left is gone');
   A.send({ type: 'rematch' });

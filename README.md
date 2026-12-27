@@ -187,7 +187,7 @@ Clubs are in `lib/career-data.js` (checked against Wikipedia in December 2026; l
 An auction, then a cup. Rules in `lib/mercato-game.js`, computer managers in `lib/mercato-bot.js`, screens in `public/js/mercato.js`.
 
 - **Not public yet:** open `/?mercato=1` once and the game appears on that phone's home page. Friends who join a room with its code need nothing. To launch it, make `isOpen()` in `public/js/mercato.js` return true.
-- Everyone has 20 million for each place in the team (5, 7 or 11). Each bid gives 5 more seconds. A bid carries the price that was on the phone, so a late one is refused instead of costing more.
+- Everyone has 20 million for each place in the team (5, 7 or 11). Nobody can bid for the first 3 seconds, then each bid gives 8 more. A bid carries the price that was on the phone, so a late one is refused instead of costing more.
 - 1 million is always kept aside for each empty place, so every team can be finished. When only one manager still needs a position, they choose one of three simple footballers at the end.
 - A phone that is gone keeps its team: a computer looks after it until the person is back.
 - **Ratings** are our own, in `lib/mercato-players.js`: 522 footballers, from 94 up for legends. Nothing comes from another game or website. Teammates who share a club or a country add up to 3.

@@ -76,6 +76,8 @@ ok(G.sizeFor(8, 11) === 5 && G.sizeFor(6, 11) === 7 && G.sizeFor(4, 11) === 11 &
 /* ---------- One sale, step by step ---------- */
 {
   const rnd = rng(7), g = G.create(names(4), { size: 5 }, taker(rnd), rnd), lot = g.lot, start = lot.price, n = lot.n;
+  ok(g.phase === 'look' && G.delay(g) === 3 && G.bid(g, 'p1', n, start, 1) === null && G.pass(g, 'p1') === null, 'nobody can bid while everyone looks at the footballer');
+  ok(G.timeUp(g).kind === 'open' && g.phase === 'bid' && g.lot === lot, 'then the bidding opens');
   ok(G.bid(g, 'p1', n, start + 1, 1).stale && lot.by === null, 'a bid at a price that moved is refused');
   ok(G.bid(g, 'p1', n + 1, start, 1).stale, 'a bid for another footballer is refused');
   ok(G.bid(g, 'nobody', n, start, 1) === null && G.bid(g, 'p1', n, start, 50) === null && G.bid(g, 'p1', n, start, -5) === null, 'strange bids are refused');
@@ -86,7 +88,7 @@ ok(G.sizeFor(8, 11) === 5 && G.sizeFor(6, 11) === 7 && G.sizeFor(4, 11) === 11 &
   G.pass(g, 'p3'); const e = G.pass(g, 'p4');
   ok(e.kind === 'sold' && e.by === 'p2' && g.managers.p2.money === 100 - lot.price && g.managers.p2.team[0].id === lot.id, 'sold as soon as the others are out');
   ok(G.bid(g, 'p3', n, lot.price, 1) === null, 'no bids after the sale');
-  G.timeUp(g); ok(g.phase === 'bid' && g.lot.n > n, 'then the next footballer');
+  G.timeUp(g); ok(g.phase === 'look' && g.lot.n > n, 'then the next footballer'); G.timeUp(g);
   names(4).forEach(id => G.pass(g, id)); ok(g.phase === 'sold' && !g.lot.by, 'nobody wants him: he leaves');
   g.managers.p1.money = 6; g.phase = 'bid'; g.lot = { n: 99, id: 'messi', pos: 'FW', price: 2, by: null, outs: {} };
   g.managers.p1.left = { GK: 1, DF: 1, MF: 2, FW: 1 };

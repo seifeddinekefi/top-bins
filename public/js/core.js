@@ -250,6 +250,9 @@ const Sound = (() => {
       noise(c, { d: 0.06, v: 0.16, type: 'highpass', f: 2200, q: 0.6, attack: 0.004 });
       tone(c, { f: 340, f2: 180, d: 0.16, v: 0.16, type: 'triangle' });
     },
+    hammer(){ const c = ac(); if (!c) return;
+      [0, 0.17].forEach(t => { noise(c, { t, d: 0.05, v: 0.3, type: 'lowpass', f: 1500, q: 0.6, attack: 0.002 }); tone(c, { t, f: 230, f2: 95, d: 0.13, v: 0.3, type: 'triangle' }); });
+    },
     timeUp(){ const c = ac(); if (c) tone(c, { f: 430, f2: 140, d: 0.34, v: 0.14, type: 'sawtooth' }); },
     whistle(kind){ const c = ac(); if (!c) return;
       if (kind === 'long'){ whistleAt(c, 0, 0.16); whistleAt(c, 0.22, 0.55); }

@@ -1096,11 +1096,12 @@ function startMercato(room){
 /* Nobody connected can do anything more about this footballer: the computers finish quickly. */
 function mercatoRushed(room){
   const g = room.mercato;
-  return !humans(connectedPlayers(room)).some(p => (g.phase === 'bid' && Mercato.canBid(g, p.id)) || (g.lot && g.lot.by === p.id));
+  return !humans(connectedPlayers(room)).some(p => (g.phase === 'bid' && Mercato.canBid(g, p.id)) || (g.phase === 'look' && Mercato.needs(g, p.id, g.lot.pos)) || (g.lot && g.lot.by === p.id));
 }
 function armMercatoTimer(room){
-  const g = room.mercato, rush = g.phase === 'sold' && mercatoRushed(room);
-  const ms = (rush ? 1200 : Mercato.delay(g) * 1000) / MERCATO_SPEED;
+  const g = room.mercato, rush = (g.phase === 'sold' || g.phase === 'look') && mercatoRushed(room);
+  const ms = (rush ? 1700 : Mercato.delay(g) * 1000) / MERCATO_SPEED;
+  g.lasts = ms;
   clearTimer(room);
   g.endsAt = nowMs() + ms;
   room.timer = setTimeout(() => {
@@ -1112,16 +1113,16 @@ function armMercatoTimer(room){
 }
 function footballerCard(id, shown){
   const f = MYSTERY.findPlayer(id), p = Mercato.PLAYERS[id], nat = MYSTERY.NATIONS[f.nat];
-  return { id, en: f.name.en, ar: f.name.ar, nat: [nat.en, nat.ar], pos: f.pos, clubs: p.clubs.map(c => Mercato.CLUBS[c]), r: shown ? p.r : null, level: shown ? Mercato.levelOf(p.r).key : null };
+  return { id, en: f.name.en, ar: f.name.ar, kit: f.nat, nat: [nat.en, nat.ar], pos: f.pos, clubs: p.clubs.map(c => Mercato.CLUBS[c]), r: shown ? p.r : null, level: shown ? Mercato.levelOf(p.r).key : null };
 }
 /* Everyone sees the same table. Each phone is sent a footballer's card only once, to save data. */
 function broadcastMercato(room, event){
   const g = room.mercato, over = g.phase === 'over', cup = g.cup, final = cup && cup.final;
-  const shown = room.options.ratings || !['bid', 'sold', 'free'].includes(g.phase), one = n => Math.round(n * 10) / 10;
+  const shown = room.options.ratings || !['look', 'bid', 'sold', 'free'].includes(g.phase), one = n => Math.round(n * 10) / 10;
   const base = {
     type: 'mercatoState', game: 'mercato', code: room.code, hostId: room.hostId, phase: g.phase, size: g.size, ratings: shown,
     lot: g.lot && { n: g.lot.n, id: g.lot.id, pos: g.lot.pos, price: g.lot.price, by: g.lot.by, outs: Object.keys(g.lot.outs) },
-    total: g.lots.length, endsAt: over ? null : g.endsAt, lasts: Mercato.delay(g) * 1000 / MERCATO_SPEED, now: nowMs(), event: event || null,
+    total: g.lots.length, endsAt: over ? null : g.endsAt, lasts: g.lasts, now: nowMs(), event: event || null,
     cup: cup && { round: cup.round, rounds: cup.fixtures.length, now: cup.now, before: Mercato.table(g, cup.played.filter(m => final || !cup.now.includes(m))), table: Mercato.table(g) },
     winnerId: g.winnerId, place: over ? Mercato.standings(g) : null, perfect: over ? g.ids.filter(id => Mercato.perfect(g, id)) : [], deals: over ? Mercato.deals(g) : null,
     skips: g.skip.size,
@@ -1147,7 +1148,7 @@ function broadcastMercato(room, event){
 }
 /* While the bidding goes on only the new price travels. */
 function broadcastBid(room, event){
-  const g = room.mercato, out = { type: 'mercatoBid', event, n: g.lot.n, price: g.lot.price, by: g.lot.by, outs: Object.keys(g.lot.outs), endsAt: g.endsAt, lasts: Mercato.delay(g) * 1000 / MERCATO_SPEED, now: nowMs() };
+  const g = room.mercato, out = { type: 'mercatoBid', event, n: g.lot.n, price: g.lot.price, by: g.lot.by, outs: Object.keys(g.lot.outs), endsAt: g.endsAt, lasts: g.lasts, now: nowMs() };
   broadcast(room, out);
   room.waiting.forEach(p => send(p.ws, out));
   planMercatoBots(room);
@@ -1166,8 +1167,8 @@ function planMercatoBots(room){
     run.filter(id => id !== g.lot.by && Mercato.canBid(g, id)).forEach(id => {
       if (!(id in plan.max)) plan.max[id] = MercatoBot.worth(g, id, level);
       const key = id + ':' + g.lot.price + ':' + g.lot.by;
-      if (!(key in plan.at)) plan.at[key] = now + BOT_THINK_MS * (0.6 + Math.random() * 1.6);
-      jobs.push({ at: rush ? now + 40 : plan.at[key], run: () => {
+      if (!(key in plan.at)) plan.at[key] = now + BOT_THINK_MS * (1.5 + Math.random() * 1.8);      // slow enough for people to think
+      jobs.push({ at: rush ? now + BOT_THINK_MS * 0.4 : plan.at[key], run: () => {
         const before = Mercato.stage(g), m = MercatoBot.move(g, plan.max[id]);
         const event = (m && Mercato.bid(g, id, g.lot.n, g.lot.price, m.step)) || Mercato.pass(g, id);
         if (event) afterMercatoMove(room, event, before);
