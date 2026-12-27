@@ -7,8 +7,10 @@ const TB = window.TB;
 const M = window.TB_MYSTERY;
 const C = window.TB_CARDS;
 const FX = window.TB_CARDS_FX;
-const GAME_ICONS = { cards: '🃏', mystery: '⭐', quiz: '🎯', impostor: '🕵️', career: '🧭' };
-const GAME_TITLES = { cards: 'home.cdTitle', mystery: 'home.msTitle', quiz: 'home.tbTitle', impostor: 'home.imTitle', career: 'home.cpTitle' };
+const MK = window.TB_MERCATO;
+const GAME_ICONS = { cards: '🃏', mystery: '⭐', quiz: '🎯', impostor: '🕵️', career: '🧭', mercato: '🔨' };
+const GAME_TITLES = { cards: 'home.cdTitle', mystery: 'home.msTitle', quiz: 'home.tbTitle', impostor: 'home.imTitle', career: 'home.cpTitle', mercato: 'home.mkTitle' };
+const gameList = () => Object.keys(GAME_TITLES).filter(g => g !== 'mercato' || MK.isOpen() || (net.lobby && net.lobby.game === g));
 const { $, $$, esc, toast, Sound, Confetti, initials, crestHTML, kitOf } = TB;
 const { MYSTERY_QUESTIONS, POSITIONS, NATIONS } = M;
 
@@ -209,6 +211,7 @@ function resetRoomState(){
   { const note = $('on-waking'); if (note) note.hidden = true; }
   net.resumed = false; net.resumedGuess = null; net.qr = null; net.peopleOpen = false; net.kickId = null;
   net.you = null; net.code = null; net.game = null; net.hostId = null; net.inRoom = false;
+  MK.reset();
   net.lobby = null; net.ms = defaultMs(); net.qz = defaultQz(); net.cd = defaultCd(); net.im = defaultIm(); net.cp = defaultCp(); net.errorKey = null;
   const root = $('og-root'); if (root) root.innerHTML = '';
   TB.setMyTurn(false);
@@ -234,7 +237,7 @@ function open(opts){
   if (!net.bots) return;
   /* Against the computer: straight to the table, no name or room page. */
   $('online-setup').hidden = true; $('online-quick').hidden = false;
-  createRoom(TB.savedPlayerName() || t('on.guest'), 'cards').catch(e => {
+  createRoom(TB.savedPlayerName() || t('on.guest'), sel.value).catch(e => {
     if (e.message === 'cancelled') return;
     showSetupPane(); dialFailed(e);
   });
@@ -338,6 +341,10 @@ function handleServer(m){
     case 'cardsState': handleCardsState(m); break;
     case 'impostorState': handleImpostorState(m); break;
     case 'careerState': handleCareerState(m); break;
+    case 'mercatoState': handleMercatoState(m); break;
+    case 'mercatoBid': MK.onBid(m); break;
+    case 'mercatoNo': MK.onNo(m); break;
+    case 'mercatoSkip': MK.onSkip(m); break;
     default: break;
   }
 }
@@ -402,7 +409,7 @@ function handleLobby(m){
   net.inRoom = true;
   if (m.qr) net.qr = m.qr;
   net.lobby = m; net.game = m.game; net.code = m.code; net.hostId = m.hostId;
-  net.ms = defaultMs(); net.qz = defaultQz(); net.cd = defaultCd(); net.im = defaultIm(); net.cp = defaultCp();
+  net.ms = defaultMs(); net.qz = defaultQz(); net.cd = defaultCd(); net.im = defaultIm(); net.cp = defaultCp(); MK.reset();
   net.watching = false; net.watch = null; net.waiting = []; net.result = null; net.cup = m.cup; net.reactOpen = false;
   if (m.starting) return;                                // the match itself is the next message
   if (TB.screen() !== 'screen-online') TB.show('screen-online');
@@ -446,10 +453,16 @@ const SETTINGS = {
     + setRow(t('im.tip'), t(o.tip ? 'im.tipOnSub' : 'im.tipOffSub'), switchHTML('ltip', t('im.tip'), o.tip, host))
     + levelRow(o, host, 'Star'),
   career: (o, host) => setRow(t('cp.howMany'), '', pills('lrounds', t('cp.howMany'), numbers([5, 7, 10]), o.rounds, host)) + levelRow(o, host, 'Star'),
+  mercato: (o, host, lb) => {
+    const most = lb.players.length > 6 ? 5 : lb.players.length > 4 ? 7 : 11, size = Math.min(o.size, most);
+    return setRow(t('mk.size'), t(size < o.size ? 'mk.sizeCut' : 'mk.size' + size, { n: size }), pills('lsize', t('mk.size'), numbers(Object.keys(MK.SHAPE).map(Number)), o.size, host))
+      + setRow(t('mk.ratings'), t(o.ratings ? 'mk.ratingsOn' : 'mk.ratingsOff'), switchHTML('lratings', t('mk.ratings'), o.ratings, host))
+      + setRow(t('bot.level'), t('mk.botNote'), pills('llevel', t('bot.level'), ['easy', 'normal', 'hard'].map(l => [l, t(`lv.${l}`)]), o.level, host), true);
+  },
   mystery: (o, host, lb) => (lb.players.length > 2 ? levelRow(o, host, 'Star') : '')
 };
 function rulesHTML(lb){
-  if (lb.game === 'cards') return `<ul class="set-rules">${t('cd.rules').split('\n').map(line => {
+  if (lb.game === 'cards' || lb.game === 'mercato') return `<ul class="set-rules">${t(lb.game === 'cards' ? 'cd.rules' : 'mk.rules').split('\n').map(line => {
     const cut = line.indexOf(' ');
     return `<li><span aria-hidden="true">${esc(line.slice(0, cut))}</span>${esc(line.slice(cut + 1))}</li>`;
   }).join('')}</ul>`;
@@ -464,7 +477,8 @@ function settingsChips(lb){
     quiz: () => [t('on.optionsSummary', { rounds: o.rounds, clock: o.clock > 0 ? TB.secs(o.clock) : t('on.noClock') }), level],
     impostor: () => [t('im.optSummary', { n: o.clues }), level],
     career: () => [t('cp.optSummary', { n: o.rounds }), level],
-    mystery: () => (crowd ? [level] : [])
+    mystery: () => (crowd ? [level] : []),
+    mercato: () => [t('mk.optSummary', { n: o.size })].concat(o.ratings ? [] : t('mk.ratingsHidden'))
   };
   return now[lb.game]().concat(o.cup ? t('cu.n', { n: o.cup }) : []);
 }
@@ -484,7 +498,7 @@ function renderSettings(){
   const at = document.activeElement, attr = at && $('lobby-set').contains(at) && Array.from(at.attributes).find(a => /^data-l/.test(a.name));
   $('set-title').textContent = t(host ? 'set.title' : 'on.setGuest');
   $('lobby-games').innerHTML = host
-    ? `<div class="set-games" role="group" aria-label="${esc(t('on.nextGame'))}">${Object.entries(GAME_TITLES).map(([g, k]) =>
+    ? `<div class="set-games${gameList().length > 5 ? ' six' : ''}" role="group" aria-label="${esc(t('on.nextGame'))}">${gameList().map(g => [g, GAME_TITLES[g]]).map(([g, k]) =>
       `<button type="button" data-lgame="${g}" class="${lb.game === g ? 'active' : ''}" aria-pressed="${lb.game === g}"><i aria-hidden="true">${GAME_ICONS[g]}</i><span>${esc(t(k))}</span></button>`).join('')}</div>`
     : `<p class="set-game">${GAME_ICONS[lb.game]} ${esc(t(GAME_TITLES[lb.game]))}</p>`;
   $('lobby-options').innerHTML = SETTINGS[lb.game](o, host, lb)
@@ -528,7 +542,7 @@ function showLobby(){
       ${p.wins ? `<span class="lp-wins">🏆 ${p.wins}</span>` : ''}
       ${kickButtonHTML(p)}
     </div>`;
-  }).join('') + (host && lb.game === 'cards' && players.length < lb.maxPlayers ? `<button type="button" class="btn btn-ghost add-bot" data-addbot="1">${esc(t('bot.add'))}</button>` : '');
+  }).join('') + (host && (lb.game === 'cards' || lb.game === 'mercato') && players.length < lb.maxPlayers ? `<button type="button" class="btn btn-ghost add-bot" data-addbot="1">${esc(t('bot.add'))}</button>` : '');
 
   $('lobby-table').innerHTML = lb.cup && lb.cup.played ? cupHTML(lb.cup) : '';
   const startBtn = $('btn-lobby-start'), wait = $('lobby-wait');
@@ -558,6 +572,8 @@ function onLobbyOptionsClick(e){
     d.llevel != null ? { level: d.llevel } :
     d.lclues != null ? { clues: Number(d.lclues) } :
     d.ltip != null ? { tip: d.ltip === '1' } :
+    d.lsize != null ? { size: Number(d.lsize) } :
+    d.lratings != null ? { ratings: d.lratings === '1' } :
     d.lhand != null ? { hand: Number(d.lhand) } :
     d.lhints != null ? { hints: d.lhints === '1' } :
     d.lrounds != null ? { rounds: Number(d.lrounds), clock: cur.clock } :
@@ -587,7 +603,7 @@ function onKickClick(e){
   net.kickId = b.dataset.kick; Sound.pop(); redraw();
   net.kickTimer = setTimeout(() => { net.kickId = null; redraw(); }, 4000);
 }
-function gamePlayers(){ return ({ mystery: net.ms, quiz: net.qz, cards: net.cd, impostor: net.im, career: net.cp }[net.game] || {}).players || []; }
+function gamePlayers(){ if (net.game === 'mercato') return MK.players(); return ({ mystery: net.ms, quiz: net.qz, cards: net.cd, impostor: net.im, career: net.cp }[net.game] || {}).players || []; }
 function renderPeople(){
   const btn = $('btn-og-people'), box = $('og-people'), host = net.hostId === net.you;
   const others = gamePlayers().filter(p => p.id !== net.you && !(p.out && !p.connected));
@@ -619,7 +635,7 @@ function renderGame(){
   const rosterScroll = prevRoster ? prevRoster.scrollTop : 0;
   const typing = ['im-clue', 'om-search', 'om-qsearch'].find(id => document.activeElement && document.activeElement.id === id);
   let html = '';
-  if (net.watching && net.game !== 'cards') html = watchHTML();
+  if (net.watching && net.game !== 'cards' && net.game !== 'mercato') html = watchHTML();
   else if (net.game === 'mystery'){
     const opp = msOpp();
     html = (net.ms.mode === 'duel' && opp.connected === false && !net.ms.over ? `<p class="away-note" role="status">${esc(t('on.waitingBack', { name: opp.name }))}</p>` : '') + mysteryViewHTML();
@@ -628,12 +644,14 @@ function renderGame(){
   else if (net.game === 'cards') html = cardsViewHTML();
   else if (net.game === 'impostor') html = impostorViewHTML();
   else if (net.game === 'career') html = careerViewHTML();
+  else if (net.game === 'mercato') html = MK.html();
   root.innerHTML = html;
   TB.setMyTurn(!!root.querySelector('.turn-banner:not(.opp)'));
   renderPeople(); renderReactions();
   const box = typing && $(typing);
   if (box){ box.focus({ preventScroll: true }); box.setSelectionRange(box.value.length, box.value.length); }
   if (net.game === 'cards') huntTick();
+  if (net.game === 'mercato') MK.drawn();
   const nextRoster = root.querySelector('.ms-roster');
   if (nextRoster && rosterScroll) nextRoster.scrollTop = rosterScroll;
   if (net.game === 'quiz'){
@@ -912,6 +930,7 @@ function topThree(){
   if (net.cup && net.cup.table.some(r => r.champion)) return net.cup.table.slice(0, 3).map((r, i) => ({ name: r.name, color: r.color, place: r.champion ? 1 : i + 1, note: t('cu.pts', { n: r.points }) }));
   const place = (net.result && net.result.place) || {}, ps = gamePlayers().filter(p => place[p.id]).sort((a, b) => place[a.id] - place[b.id]);
   const note = p => (net.game === 'cards' ? (place[p.id] === 1 ? t('pd.winner') : t('pd.left', { n: p.cards }))
+    : net.game === 'mercato' ? MK.note(p)
     : net.game === 'quiz' || net.game === 'career' ? t('cu.pts', { n: p.score }) : p.wins ? '🏆 ' + p.wins : '');
   return ps.slice(0, 3).map(p => ({ name: p.name, color: p.color, place: place[p.id], note: note(p) }));
 }
@@ -1161,6 +1180,7 @@ function huntTick(){
   if (table){ table.style.setProperty('--left', Math.min(1, left / C.RULES.turnSeconds)); table.classList.toggle('late', left <= 10); }
 }
 function tick(){
+  if (net.game === 'mercato'){ MK.tick(); return; }
   if (net.game !== 'quiz'){ huntTick(); return; }
   const s = net.qz;
   if (TB.screen() !== 'screen-online-game' || net.game !== 'quiz' || s.phase !== 'question' || !s.round || !s.round.endsAt) return;
@@ -1763,12 +1783,24 @@ function careerOverHTML(){
 }
 
 /* ============================================================
+   MERCATO (drawn by mercato.js)
+   ============================================================ */
+function handleMercatoState(m){
+  notePresence(MK.players(), m.players);
+  net.hostId = m.hostId; net.game = 'mercato'; net.code = m.code; net.inRoom = true; net.resumed = false;
+  MK.onState(m);
+  if (m.phase === 'over') stopTick(); else ensureTick();
+  showGameScreen();
+}
+
+/* ============================================================
    EVENT DELEGATION
    ============================================================ */
 function onRootClick(e){
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled) return;
   const act = el.dataset.act;
+  if (MK.click(act, el)) return;
 
   if (act === 'mpick'){
     const ms = net.ms, pid = el.dataset.pid; if (!pid) return;
@@ -1869,6 +1901,7 @@ function onOrLeave(){
     || (net.game === 'quiz' && qz.phase && qz.phase !== 'final')
     || (net.game === 'cards' && net.cd.phase === 'turn')
     || (net.game === 'impostor' && net.im.phase && net.im.phase !== 'over')
+    || (net.game === 'mercato' && MK.going())
     || (net.game === 'career' && net.cp.phase && net.cp.phase !== 'over'));
   if (inProgress && !window.confirm(t('on.leaveConfirm'))) return;
   leaveRoom();
@@ -1971,6 +2004,7 @@ function rerender(){
 }
 
 function init(){
+  MK.setup({ net, send: sendMsg, render: renderGame, podium: () => podiumHTML(topThree()), after: players => continueHTML() + scoreboardHTML(players) });
   bind();
   $('btn-net-leave').addEventListener('click', () => { leaveRoom(); });
   document.addEventListener('visibilitychange', onWake);

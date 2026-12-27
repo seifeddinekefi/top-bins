@@ -11,6 +11,7 @@ A bilingual (English / العربية) football party game site with five party 
 | **🃏 Link-Up Cards** — every card must connect to the last one. | — | ✅ 2–8 players, room + QR code |
 | **🕵️ Football Impostor** — one player doesn't know the secret footballer. | — | ✅ 3–8 players, room + QR code |
 | **🧭 Career Path** — name the footballer from his clubs. | — | ✅ 2–8 players, room + QR code |
+| **🔨 Mercato** — bid for footballers, then your teams play a cup. | — | ✅ 1–8 players, computers fill up to 4 teams |
 | **🎯 Numbers Quiz** — numeric football quiz with nearest-guess scoring. | ✅ 1–8 players | ✅ 2–8 players, room + QR code |
 
 No build step, no framework: a zero-dependency browser client (plain HTML/CSS/JS) served by a small Node server (`ws` for realtime rooms, `qrcode` for lobby QR codes).
@@ -180,6 +181,17 @@ A footballer's clubs appear one by one, from first to last (7 seconds each). The
 Clubs are in `lib/career-data.js` (checked against Wikipedia in December 2026; later moves are found automatically, see **Keeping the data right**). The timings are in `RULES` in `lib/career-game.js`. Players are only ever sent the clubs already on the table.
 
 ---
+
+## Mercato (online)
+
+An auction, then a cup. Rules in `lib/mercato-game.js`, computer managers in `lib/mercato-bot.js`, screens in `public/js/mercato.js`.
+
+- **Not public yet:** open `/?mercato=1` once and the game appears on that phone's home page. Friends who join a room with its code need nothing. To launch it, make `isOpen()` in `public/js/mercato.js` return true.
+- Everyone has 20 million for each place in the team (5, 7 or 11). Each bid gives 5 more seconds. A bid carries the price that was on the phone, so a late one is refused instead of costing more.
+- 1 million is always kept aside for each empty place, so every team can be finished. When only one manager still needs a position, they choose one of three simple footballers at the end.
+- A phone that is gone keeps its team: a computer looks after it until the person is back.
+- **Ratings** are our own, in `lib/mercato-players.js`: 522 footballers, from 94 up for legends. Nothing comes from another game or website. Teammates who share a club or a country add up to 3.
+- `node tools/test-mercato.js` plays thousands of whole games. `RUNS=20000` plays more. `MERCATO_SPEED=8` makes the server's clock run 8 times faster for testing.
 
 ## Daily games
 

@@ -76,7 +76,7 @@ async function httpGet(p, headers){
 function startServer(){
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
-      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800', MYSTERY_TURN_MS: '2500', CARD_TURN_MS: '2500', BOT_THINK_MS: '25', AWAY_TURN_MS: '700', IMPOSTOR_PHASE_MS: '2500', CAREER_STEP_MS: '900', LIVE_DATA: 'off', RENDER_EXTERNAL_URL: 'https://play.test' }), stdio: ['ignore', 'pipe', 'pipe']
+      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800', MYSTERY_TURN_MS: '2500', CARD_TURN_MS: '2500', BOT_THINK_MS: '25', AWAY_TURN_MS: '700', IMPOSTOR_PHASE_MS: '2500', CAREER_STEP_MS: '900', MERCATO_SPEED: '8', LIVE_DATA: 'off', RENDER_EXTERNAL_URL: 'https://play.test' }), stdio: ['ignore', 'pipe', 'pipe']
     });
     let out = '';
     const to = setTimeout(() => reject(new Error('server did not start:\n' + out)), 8000);
@@ -1019,6 +1019,104 @@ async function testBots(){
   ok((await C.wait(m => m.type === 'error')).code === 'ROOM_NOT_FOUND', 'the room closes when the last person leaves');
   A2.close(); B.close(); C.close();
 }
+/* A person's phone in the auction: bids on what it can, chooses the last places, never skips the cup. */
+function autoBid(c){
+  let done = 0;
+  const id = () => c.msgs.find(m => m.type === 'joined').you;
+  c.lot = null;
+  const timer = setInterval(() => {
+    for (; done < c.msgs.length; done++){
+      const m = c.msgs[done];
+      if (m.type === 'mercatoState'){ c.state = m; c.lot = m.phase === 'bid' ? Object.assign({}, m.lot) : null; }
+      if (m.type === 'mercatoBid' && c.lot && c.lot.n === m.n) Object.assign(c.lot, { price: m.price, by: m.by, outs: m.outs });
+    }
+    const s = c.state; if (!s) return;
+    if (s.phase === 'free' && s.offer) c.send({ type: 'mkPick', pid: s.offer[0] });
+    if (!c.lot || c.lot.by === id() || c.lot.outs.includes(id())) return;
+    const me = s.players.find(p => p.id === id());
+    if (!me || !me.left[c.lot.pos]) return;
+    if (c.lot.price < Math.min(me.max, 22)) c.send({ type: 'mkBid', n: c.lot.n, seen: c.lot.price, step: 1 }); else c.send({ type: 'mkPass', n: c.lot.n });
+  }, 40);
+  return () => clearInterval(timer);
+}
+async function testMercato(){
+  console.log('\nMercato with friends');
+  const A = new Client('A'), B = new Client('B'), C = new Client('C'), W = new Client('W');
+  await Promise.all([A, B, C, W].map(c => c.opened));
+  A.send({ type: 'create', game: 'mercato', name: 'Ana' });
+  const lb = await A.wait(m => m.type === 'lobby'), code = lb.code;
+  ok(lb.minPlayers === 1 && lb.options.size === 5 && lb.options.ratings === true, 'a Mercato room starts with teams of 5 and ratings shown');
+  A.send({ type: 'setOptions', options: { size: 6, ratings: false } });
+  ok((await A.wait(m => m.type === 'lobby' && m.options.ratings === false)).options.size === 5, 'only real team sizes are accepted');
+  B.send({ type: 'join', code, name: 'Ben' }); C.send({ type: 'join', code, name: 'Cai' });
+  await A.wait(m => m.type === 'lobby' && m.players.length === 3);
+  A.send({ type: 'start' });
+  const [sa, sb] = await Promise.all([A, B].map(c => c.wait(m => m.type === 'mercatoState')));
+  ok(sa.players.length === 4 && sa.players.filter(p => p.bot).length === 1, 'a computer fills the fourth place');
+  ok(sa.players.every(p => p.money === 100 && p.max === 96) && sa.total >= 25, 'everyone starts with 100 million and must keep 4 aside');
+  const card = sa.cards.find(c => c.id === sa.lot.id);
+  ok(card && card.en && card.ar && card.clubs.length && card.r === null && card.level === null && sa.lot.id === sb.lot.id, 'everyone sees the same footballer, and hidden ratings are not sent');
+  /* two people press at the same moment */
+  const mA = A.msgs.find(m => m.type === 'joined').you, a0 = A.mark(), b0 = B.mark();
+  const lot = sa.lot, before = A.msgs.filter(m => m.type === 'mercatoBid').length;
+  if (!before){
+    A.send({ type: 'mkBid', n: lot.n, seen: lot.price, step: 5 }); await sleep(5); B.send({ type: 'mkBid', n: lot.n, seen: lot.price, step: 1 });
+    const no = await Promise.race([B.wait(m => m.type === 'mercatoNo', 2000, b0), A.wait(m => m.type === 'mercatoNo', 2000, a0)]);
+    ok(no.stale === true, 'the slower of two bids is refused instead of costing more than they saw');
+  }
+  A.send({ type: 'mkBid', n: lot.n, seen: lot.price, step: 999 }); A.send({ type: 'mkBid', n: 'x', seen: null, step: null }); A.send({ type: 'mkPick', pid: '__proto__' }); A.send({ type: 'mkSkip', stage: 'round0' });
+  W.send({ type: 'join', code, name: 'Wes' });
+  const jw = await W.wait(m => m.type === 'joined'), sw = await W.wait(m => m.type === 'mercatoState');
+  ok(jw.watching && sw.cards.some(c => c.id === (sw.lot || {}).id) && !sw.offer, 'a late friend watches the auction');
+  const stops = [autoBid(A), autoBid(B)];
+  await A.wait(m => m.type === 'mercatoState' && m.event && m.event.kind === 'sold', 9000);
+  /* a phone dies, and comes back */
+  const jb = B.msgs.find(m => m.type === 'joined');
+  stops[1](); B.close();
+  await A.wait(m => m.type === 'mercatoState' && m.players.some(p => p.id === jb.you && !p.connected), 4000);
+  const auto = await A.wait(m => m.type === 'mercatoState' && m.players.some(p => p.id === jb.you && p.auto), 9000);
+  ok(!!auto, 'after the grace period a computer looks after the team');
+  const B2 = new Client('B2'); await B2.opened;
+  B2.send({ type: 'resume', code, token: jb.token });
+  const back = await B2.wait(m => m.type === 'mercatoState');
+  ok(back.players.some(p => p.id === jb.you && p.connected && !p.auto) && back.players.flatMap(p => p.team).every(x => back.cards.some(c => c.id === x[0])), 'they get their team back, with every footballer\'s card');
+  stops.push(autoBid(B2));
+  C.send({ type: 'leave' });
+  const teams = await A.wait(m => m.type === 'mercatoState' && m.phase === 'teams', 60000);
+  ok(teams.players.length === 4 && teams.players.every(p => p.team.length === 5 && p.money >= 0 && p.total > 0), 'every team is complete, also the one whose manager left, and ratings show now');
+  ok(new Set(teams.players.flatMap(p => p.team.map(x => x[0]))).size === 20, 'nobody shares a footballer');
+  const round = await A.wait(m => m.type === 'mercatoState' && m.phase === 'round', 5000), from = A.mark();
+  ok(round.cup.rounds === 3 && round.cup.now.length === 2 && round.cup.before.every(r => r.p === 0), 'the cup starts, and the table waits for the matches');
+  A.send({ type: 'mkSkip', stage: 'round1' });
+  await A.wait(m => m.type === 'mercatoSkip', 2000, from);
+  B2.send({ type: 'mkSkip', stage: 'round1' });
+  await A.wait(m => m.type === 'mercatoState' && m.cup && m.cup.round === 2, 900, from);
+  ok(true, 'a round is skipped once everyone here wants to');
+  const over = await A.wait(m => m.type === 'mercatoState' && m.phase === 'over', 15000), res = A.msgs.find(m => m.type === 'result');
+  ok(over.winnerId && Object.values(over.place).sort().join() === '1,2,3,4' && res.winners[0] === over.winnerId && res.people >= 2, 'one winner and a place for everyone');
+  stops.forEach(f => f());
+  const w0 = W.mark();
+  A.send({ type: 'rematch', again: true });
+  const next = await W.wait(m => m.type === 'mercatoState' && m.phase === 'bid', 3000, w0);
+  ok(next.players.some(p => p.name === 'Wes') && next.players.length === 4 && next.players.filter(p => p.bot).length === 1, 'playing again seats the late friend and keeps four teams');
+  ok(mA && !next.players.some(p => p.name === 'Cai'), 'who left is gone');
+  A.send({ type: 'rematch' });
+  await sleep(50);
+  [A, B2, C, W].forEach(c => c.close());
+}
+async function testMercatoAlone(){
+  console.log('\nMercato against the computer');
+  const A = new Client('A'); await A.opened;
+  A.send({ type: 'create', game: 'mercato', name: 'Ana', bots: 3, quick: true });
+  const first = await A.wait(m => m.type === 'mercatoState');
+  ok(first.players.length === 4 && first.cards[0].r > 0 && first.cards[0].level, 'one tap starts an auction with three computers');
+  const over = await A.wait(m => m.type === 'mercatoState' && m.phase === 'over', 60000), you = A.msgs.find(m => m.type === 'joined').you;
+  ok(over.players.every(p => p.team.length === 5) && over.place[you], 'doing nothing at all still ends with a full team and a place');
+  ok(A.msgs.find(m => m.type === 'result').people === 1 && over.players.every(p => !p.wins), 'beating only computers gives no trophy');
+  A.send({ type: 'rematch' });
+  ok((await A.wait(m => m.type === 'lobby' && m.players.length === 4, 3000, A.mark() - 1)).players.length === 4, 'back in the room, the computers are still there');
+  A.close();
+}
 async function testLevels(){
   console.log('\nDifficulty');
   const { A, B, jA } = await openRoom('quiz');
@@ -1256,7 +1354,7 @@ async function testPublicUrl(){
     await testStatic();
     await testMystery();
     await testQuiz();
-    await Promise.all([testTimeoutAndDisconnect(), testRejoin(), testGroupRoom(), testCards(), testImpostor(), testCareer(), testRemoving(), testNight(), testAnyone(), testBots(), testLevels(), testDaily(), testPublicUrl()]);   // separate rooms
+    await Promise.all([testTimeoutAndDisconnect(), testRejoin(), testGroupRoom(), testCards(), testImpostor(), testCareer(), testRemoving(), testNight(), testAnyone(), testBots(), testMercato(), testMercatoAlone(), testLevels(), testDaily(), testPublicUrl()]);   // separate rooms
     console.log(`\nAll ${passed} online checks passed.`);
   } catch (e) {
     console.error('\n' + (e && e.stack || e));

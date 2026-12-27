@@ -6,7 +6,7 @@ const TB = window.TB;
 const { $, esc, toast, loadJSON, saveJSON } = TB;
 const { t } = window.TB_I18N;
 const STORE = 'rakcha_stats_v1', KEEP_IDS = 8;
-const GAMES = { cards: 'home.cdTitle', mystery: 'home.msTitle', quiz: 'home.tbTitle', impostor: 'home.imTitle', career: 'home.cpTitle' };
+const GAMES = { cards: 'home.cdTitle', mystery: 'home.msTitle', quiz: 'home.tbTitle', impostor: 'home.imTitle', career: 'home.cpTitle', mercato: 'home.mkTitle' };
 
 /* played, won, streak and games count matches with friends; matches against only computers are separate. */
 const read = () => Object.assign({ played: 0, won: 0, streak: 0, best: 0, games: {}, botPlayed: 0, botWon: 0, hardWon: 0, cups: 0, badges: [], ids: [] }, loadJSON(STORE, null));
@@ -16,7 +16,7 @@ const BADGES = [
   { id: 'first', ico: '⚽', key: 'bd.first', need: 1, has: s => s.won },
   { id: 'cards10', ico: '🃏', key: 'bd.cards10', need: 10, has: s => wins(s, 'cards') },
   { id: 'streak3', ico: '🔥', key: 'bd.streak3', need: 3, has: s => s.best },
-  { id: 'all5', ico: '🎩', key: 'bd.all5', need: 5, has: s => Object.keys(GAMES).filter(g => wins(s, g)).length },
+  { id: 'all5', ico: '🎩', key: 'bd.all5', need: 5, has: s => Object.keys(GAMES).filter(g => g !== 'mercato' && wins(s, g)).length },
   { id: 'cup', ico: '🏆', key: 'bd.cup', need: 1, has: s => s.cups },
   { id: 'played25', ico: '🎮', key: 'bd.played25', need: 25, has: s => s.played },
   { id: 'won50', ico: '👑', key: 'bd.won50', need: 50, has: s => s.won },

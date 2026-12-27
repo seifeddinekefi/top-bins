@@ -227,6 +227,8 @@ function bind(){
   on('btn-cd-online', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'cards' }); });
   on('btn-cd-bots', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'cards', bots: 2 }); });
   on('btn-im-online', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'impostor' }); });
+  on('btn-mk-bots', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'mercato', bots: 3 }); });
+  on('btn-mk-online', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'mercato' }); });
   on('btn-cp-online', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'career' }); });
   on('btn-install', 'click', onInstall);
   on('btn-install-close', 'click', () => { saveJSON(STORE_INSTALL, true); renderInstall(); });

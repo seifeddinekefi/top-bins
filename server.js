@@ -7,6 +7,7 @@
        * Link-Up: football card game for 2-8 players (rules in lib/cards-game.js)
        * Football Impostor: hidden-role game for 3-8 players (rules in lib/impostor-game.js)
        * Career Path: name the footballer from his clubs, 2-8 players (rules in lib/career-game.js)
+       * Mercato: auction game, then a cup between the teams, 1-8 players (rules in lib/mercato-game.js)
        * Numbers Quiz 2–8 players (server-side timer, scoring, reveal, ET)
    Run:  node server.js        (PORT=3000 by default, HOST_IP override)
    ============================================================ */

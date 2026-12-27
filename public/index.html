@@ -39,6 +39,7 @@
 <script defer src="js/mystery.js"></script>
 <script defer src="js/share.js"></script>
 <script defer src="js/cards-fx.js"></script>
+<script defer src="js/mercato.js"></script>
 <script defer src="js/online.js"></script>
 <script defer src="js/app.js"></script>
 <script defer src="js/stats.js"></script>
@@ -124,6 +125,10 @@
 
     <h2 class="section-title" data-i18n="home.pickGame"></h2>
     <div class="game-tiles">
+      <button class="game-tile gc-mercato" type="button" id="tile-mercato" data-game="card-mercato" aria-haspopup="dialog" hidden>
+        <span class="gc-ico" aria-hidden="true">🔨</span>
+        <span class="gt-text"><b class="gc-title" data-i18n="home.mkTitle"></b><small class="gc-players" data-i18n="home.p1to8"></small><small class="gt-sub" data-i18n="home.mkSub"></small></span>
+      </button>
       <button class="game-tile gc-mind" type="button" id="btn-mr-play">
         <span class="gc-ico" aria-hidden="true">🧠</span>
         <span class="gt-text"><b class="gc-title" data-i18n="mr.title"></b><small class="gc-players" data-i18n="mr.players"></small><small class="gt-sub" data-i18n="mr.sub"></small></span>
@@ -541,6 +546,7 @@
             <option value="quiz" data-i18n="on.gameQuiz"></option>
             <option value="impostor" data-i18n="on.gameImpostor"></option>
             <option value="career" data-i18n="on.gameCareer"></option>
+            <option value="mercato" id="on-game-mercato" data-i18n="on.gameMercato" hidden disabled></option>
           </select>
         </label>
         <button class="btn btn-primary btn-xl" id="btn-create-room" type="button" data-i18n="on.createBtn"></button>
@@ -617,6 +623,27 @@
 </div>
 
 <dialog class="sheet" id="game-sheet" data-i18n-aria="home.pickGame">
+      <article class="sheet-card game-info gc-gold" id="card-mercato" hidden>
+        <div class="sheet-head gc-head">
+          <div class="gc-ico" aria-hidden="true">🔨</div>
+          <div class="gc-text">
+            <h3 class="gc-title" data-i18n="home.mkTitle"></h3>
+            <span class="gc-players" data-i18n="home.p1to8"></span>
+          </div>
+          <button class="icon-btn" type="button" data-sheet-close data-i18n-aria="set.close">✕</button>
+        </div>
+        <div class="sheet-body">
+        <p class="gc-sub" data-i18n="home.mkSub"></p>
+        <div class="gc-actions">
+          <button class="btn btn-gold" id="btn-mk-bots" type="button" data-i18n="mk.solo"></button>
+          <button class="btn btn-ghost" id="btn-mk-online" type="button" data-i18n="home.withFriends"></button>
+        </div>
+        <details class="set-how">
+          <summary data-i18n="home.howPlay"></summary>
+          <p class="pre-line" data-i18n="mk.rules"></p>
+        </details>
+        </div>
+      </article>
       <article class="sheet-card game-info gc-gold" id="card-mystery" hidden>
         <div class="sheet-head gc-head">
           <div class="gc-ico" aria-hidden="true">⭐</div>
