@@ -239,6 +239,11 @@ const STR = {
 
   'home.cdTitle': ['LINK-UP Cards', 'بطاقات لينك أب'],
   'home.cdSub': ['Drop a card that connects to the last one. First empty hand wins.', 'العب بطاقة ترتبط بالأخيرة. أول من ينهي بطاقاته يفوز.'],
+  'home.fan1': ['Salah', 'صلاح'],
+  'home.fan2': ['Liverpool', 'ليفربول'],
+  'home.fan3': ['Champions League', 'دوري الأبطال'],
+  'home.fan4': ['Barcelona', 'برشلونة'],
+  'home.fan5': ['Messi', 'ميسي'],
   'home.imTitle': ['FOOTBALL IMPOSTOR', 'الدخيل الكروي'],
   'home.imSub': ['Everyone knows the footballer except one. Find who is bluffing.', 'الجميع يعرف اللاعب إلا واحدًا. اكشف من يخادع.'],
   'home.cpTitle': ['CAREER PATH', 'مسيرة نجم'],
