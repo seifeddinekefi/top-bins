@@ -1123,7 +1123,8 @@ function broadcastMercato(room, event){
     type: 'mercatoState', game: 'mercato', code: room.code, hostId: room.hostId, phase: g.phase, size: g.size, ratings: shown,
     lot: g.lot && { n: g.lot.n, id: g.lot.id, pos: g.lot.pos, price: g.lot.price, by: g.lot.by, outs: Object.keys(g.lot.outs) },
     total: g.lots.length, endsAt: over ? null : g.endsAt, lasts: g.lasts, now: nowMs(), event: event || null,
-    cup: cup && { round: cup.round, rounds: cup.fixtures.length, now: cup.now, before: Mercato.table(g, cup.played.filter(m => final || !cup.now.includes(m))), table: Mercato.table(g) },
+    cup: cup && { round: cup.round, rounds: cup.fixtures.length, now: cup.now, before: Mercato.table(g, cup.played.filter(m => final || !cup.now.includes(m))), table: Mercato.table(g), times: Mercato.matchTimes(g), full: Mercato.delay(g),
+      scorers: over ? Mercato.topScorers(g) : null, all: over ? cup.played.map(m => [m.a, m.b, m.ga, m.gb]) : null },
     winnerId: g.winnerId, place: over ? Mercato.standings(g) : null, perfect: over ? g.ids.filter(id => Mercato.perfect(g, id)) : [], deals: over ? Mercato.deals(g) : null,
     skips: g.skip.size,
     players: room.players.map(p => {

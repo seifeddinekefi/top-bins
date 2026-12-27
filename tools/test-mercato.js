@@ -110,6 +110,22 @@ for (let s = 1; s <= 60; s++){
   ok(f.goals.filter(x => !x.side).length === f.ga && f.goals.every(x => g.managers[x.side ? f.b : f.a].team.some(q => q.id === x.id)), 'goals are scored by the right team');
 }
 
+/* What the phones show around the goals never disagrees with the score. */
+{
+  let shootOuts = 0, bad = 0, kicksBad = 0;
+  for (let i = 1; i <= 300; i++){
+    const g = play(4, 5, 3000 + i), f = g.cup.final;
+    g.cup.played.concat(f).forEach(m => { if (!m.chances.length || m.chances.some(c => c.min < 1 || c.min > 90 || !g.managers[c.side ? m.b : m.a].team.some(x => x.id === c.id) || m.goals.some(x => Math.abs(x.min - c.min) < 5))) bad++; });
+    if (f.kicks){ shootOuts++; if ([0, 1].some(side => f.kicks.filter((k, n) => n % 2 === side && k).length !== f.pens[side])) kicksBad++; }
+    const top = G.topScorers(g), all = g.cup.played.concat(f).flatMap(m => m.goals);
+    if (top.some(x => all.filter(q => q.id === x.id).length !== x.n)) bad++;
+  }
+  ok(!bad, 'missed chances and top scorers fit the matches');
+  ok(shootOuts > 10 && !kicksBad, 'the penalty kicks add up to the result');
+  const s = G.RULES.seconds;
+  ok(s.intro + s.play + 3 < s.round && s.intro + s.playFinal + 3 < s.final, 'there is time to see the result after the 90 minutes');
+}
+
 /* ---------- Fairness, only a rough guard: exact numbers move with the ratings ---------- */
 {
   let best = 0; const N = 600;

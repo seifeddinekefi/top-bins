@@ -8,12 +8,11 @@ const KITS = window.TB_CARDS.NATION_KITS;
 const { esc, crestHTML, initials, Sound, Confetti, loadJSON, saveJSON } = TB;
 const STEPS = [1, 3, 5], POS = ['GK', 'DF', 'MF', 'FW'];
 const SHAPE = { 5: { GK: 1, DF: 1, MF: 2, FW: 1 }, 7: { GK: 1, DF: 2, MF: 2, FW: 2 }, 11: { GK: 1, DF: 4, MF: 3, FW: 3 } };
-const PLAY_MS = 8000, FINAL_MS = 11000;              // how long the 90 minutes take on screen
 const GUARD_MS = 220;                                // a tap this soon after the price moved was meant for the old price
 const BEST = 'rakcha_mercato_best_v1', OPEN = 'rakcha_mercato_open_v1';
 
 let net, send, api;                                  // from online.js
-const fresh = () => ({ players: [], phase: null, cards: {}, lot: null, cup: null, offset: 0, sent: null, movedAt: 0, trail: [], note: '', half: '', heard: 0, overKey: '' });
+const fresh = () => ({ players: [], phase: null, cards: {}, lot: null, cup: null, offset: 0, sent: null, movedAt: 0, trail: [], note: '', half: '', overKey: '' });
 let s = fresh();
 
 const money = n => t('mk.m', { n });
@@ -35,13 +34,11 @@ function onState(m){
   if (!s.lot || s.lot.n !== lotWas || s.phase !== 'bid') s.note = '';
   if (s.lot && s.phase === 'bid' && was !== 'bid') s.movedAt = 0;
   if (s.lot && s.lot.n !== lotWas) s.trail = s.lot.by ? [[s.lot.by, s.lot.price]] : [];
-  if (s.phase !== was || ev.kind === 'round') s.heard = 0;
   document.querySelectorAll('.mk-fly').forEach(e => e.remove());
   if (ev.kind === 'start') Sound.whistle('double');
   else if (ev.kind === 'open') Sound.pop();
   else if (ev.kind === 'sold'){ Sound.hammer(); if (ev.by === net.you) setTimeout(() => Sound.lock(), 260); }
   else if (ev.kind === 'unsold') Sound.tick();
-  else if (ev.kind === 'round' || ev.kind === 'final') Sound.whistle('double');
   else if (ev.kind === 'free' && ev.by === net.you) Sound.lock();
   if (s.lot) TB.seen.add('mercato', s.lot.id);
 }
@@ -221,57 +218,14 @@ function freeHTML(){
 }
 
 /* ============================================================
-   THE CUP
+   THE CUP (drawn by mercato-cup.js)
    ============================================================ */
-function teamHTML(p, i){
-  return `<div class="panel mk-team${p.id === net.you ? ' you' : ''}"><div class="mk-team-head">${i ? `<b class="cup-rank">${i}</b>` : ''}${crestHTML(p, 'crest-sm')}<b dir="auto">${esc(who(p.id))}</b><span class="mk-total">${p.total == null ? '' : p.total}</span></div>
-      <small class="mk-from">${esc(t('mk.made', { r: p.rating, b: p.bonus }))}</small><ul class="mk-squad">${squadHTML(p, true)}</ul></div>`;
-}
-const strongest = () => s.players.slice().sort((a, b) => b.total - a.total);
-function teamsHTML(){
-  return `<div class="mk-top"><span class="chip chip-main">${esc(t('mk.teams'))}</span></div>${clockHTML()}
-    <p class="mk-note">${esc(t('mk.teamsSub'))}</p>${skipHTML()}<div class="mk-teams">${strongest().map(p => teamHTML(p)).join('')}</div>`;
-}
+const show = window.TB_MERCATO_CUP.create({ state: () => s, net: () => net, now, nameOf, who, money, shirtHTML, squadHTML, clockHTML, skipHTML });
 /* The stage goes along, so a late tap never skips the next round. */
 const stageKey = () => s.phase + (s.cup ? s.cup.round : 0);
 function skipHTML(){
   if (!me()) return '';
   return `<button class="btn btn-ghost mk-skip" id="mk-skip" type="button" data-act="mk-skip" ${s.skipped === stageKey() ? 'disabled' : ''}>${esc(t(s.skipped === stageKey() ? 'mk.skipWait' : 'mk.skip'))}</button>`;
-}
-/* The minute on screen: 0 to 90, then 91 when the match is over and 92 once the penalties are shown. */
-function minute(){
-  const ran = s.lasts - (s.endsAt - now()), length = (s.phase === 'final' ? FINAL_MS : PLAY_MS) * Math.min(1, s.lasts / (s.phase === 'final' ? 17000 : 12000));
-  if (ran >= length + (s.lasts - length) / 3) return 92;
-  return ran >= length ? 91 : Math.max(0, Math.floor(ran / length * 90));
-}
-function matchHTML(m, min, big){
-  const goals = m.goals.filter(g => g.min <= min), side = k => goals.filter(g => g.side === k), p = id => s.players.find(x => x.id === id) || { name: '?', color: 0 };
-  const list = k => `<ul>${side(k).map(g => `<li><span dir="auto">${esc(nameOf(g.id))}</span> ${g.min}′</li>`).join('')}</ul>`;
-  const last = goals[goals.length - 1], hot = last && min <= 90 && min - last.min < 6;
-  return `<div class="mk-match${big ? ' big' : ''}${m.a === net.you || m.b === net.you ? ' you' : ''}${hot ? ' goal' : ''}">
-      <div class="mk-side">${crestHTML(p(m.a), 'crest-sm')}<b dir="auto">${esc(who(m.a))}</b></div>
-      <span class="mk-score" dir="ltr">${isRTL() ? side(1).length : side(0).length} – ${isRTL() ? side(0).length : side(1).length}</span>
-      <div class="mk-side away">${crestHTML(p(m.b), 'crest-sm')}<b dir="auto">${esc(who(m.b))}</b></div>
-      ${big ? `${list(0)}${list(1)}` : ''}${m.pens && min >= 92 ? `<p class="mk-pens">${esc(t('mk.pens', { a: Math.max(...m.pens), b: Math.min(...m.pens), name: who(m.pens[0] > m.pens[1] ? m.a : m.b) }))}</p>` : m.pens && min === 91 ? `<p class="mk-pens">${esc(t('mk.pensNow'))}</p>` : ''}
-    </div>`;
-}
-const isRTL = () => window.TB_I18N.isRTL();
-const mine = m => m.a === net.you || m.b === net.you;
-function liveHTML(min){
-  const list = s.cup.now.slice().sort((a, b) => mine(b) - mine(a));
-  return `<div class="mk-min">${min > 90 ? esc(t('mk.fullTime')) : min + '′'}</div>${list.map((m, i) => matchHTML(m, min, i === 0 && (mine(m) || list.length === 1))).join('')}`;
-}
-function tableHTML(rows, top){
-  return `<div class="panel mk-table"><table><thead><tr><th></th><th class="n">${esc(t('mk.thTeam'))}</th><th>${esc(t('mk.thP'))}</th><th>${esc(t('mk.thGD'))}</th><th>${esc(t('mk.thPts'))}</th></tr></thead><tbody>${rows.map((r, i) => {
-    const p = s.players.find(x => x.id === r.id) || {}, gd = r.gf - r.ga;
-    return `<tr class="${r.id === net.you ? 'you' : ''}${top && i < 2 ? ' up' : ''}"><td>${i + 1}</td><td class="n" dir="auto">${p.bot ? '🤖 ' : ''}${esc(who(r.id))}</td><td>${r.p}</td><td dir="ltr">${gd > 0 ? '+' + gd : gd}</td><td><b>${r.pts}</b></td></tr>`;
-  }).join('')}</tbody></table>${top ? `<small>${esc(t('mk.topTwo'))}</small>` : ''}</div>`;
-}
-function cupViewHTML(){
-  const final = s.phase === 'final', min = minute();
-  return `<div class="mk-top"><span class="chip chip-main">${esc(final ? t('mk.final') : t('mk.round', { n: s.cup.round, total: s.cup.rounds }))}</span></div>
-    <div class="panel mk-live${final ? ' final' : ''}" id="mk-live">${liveHTML(min)}</div>${skipHTML()}
-    ${final ? '' : `<div id="mk-table">${tableHTML(min > 90 ? s.cup.table : s.cup.before, true)}</div>`}`;
 }
 
 /* ============================================================
@@ -281,7 +235,7 @@ function cupViewHTML(){
 function nearLine(){
   const f = s.cup.now[0], my = s.cup.table.find(r => r.id === net.you);
   if (!my) return '';
-  if (mine(f)){
+  if (show.mine(f)){
     const own = f.a === net.you ? [f.ga, f.gb] : [f.gb, f.ga], won = s.winnerId === net.you;
     if (s.perfect.includes(net.you)) return t('mk.perfect', { n: s.cup.rounds + 1 });
     if (f.pens) return t(won ? 'mk.wonPens' : 'mk.lostPens', { a: Math.max(...f.pens), b: Math.min(...f.pens) });
@@ -295,16 +249,19 @@ function overHTML(){
   const deal = (k, d) => `<li><small>${esc(t(k))}</small><b dir="auto">${esc(nameOf(d.id))}</b><span>${esc(t('mk.dealBy', { name: who(d.by), n: money(d.paid) }))}</span></li>`;
   return `<div class="final-hero">
       <p class="kicker">${esc(t('home.mkTitle'))}</p><div class="trophy" aria-hidden="true">🏆</div>
-      <h1 class="final-name">${esc(s.winnerId === net.you ? t('mk.youWin') : t('cd.wins', { name: w.name }))}</h1>
+      <h1 class="final-name">${esc(s.winnerId === net.you ? t('mk.youWin') : t('mk.winsCup', { name: w.name }))}</h1>
       <p class="final-quip">${esc(nearLine())}</p>
       ${alone && me() ? `<p class="mk-best">${esc(t('mk.best', { n: best.cups, p: best.perfect, s: best.streak }))}</p>` : ''}
     </div>
     ${net.cup && net.cup.table.some(r => r.champion) ? '' : api.podium()}
-    <div class="panel mk-live final">${matchHTML(s.cup.now[0], 92, true)}</div>
+    ${show.championsHTML()}
+    ${show.resultHTML()}
+    ${show.runHTML()}
+    ${show.bootHTML()}
     ${s.deals ? `<div class="panel"><h3 class="panel-title">${esc(t('mk.deals'))}</h3><ul class="mk-deals">${deal('mk.dealBest', s.deals.best)}${s.deals.worst ? deal('mk.dealWorst', s.deals.worst) : ''}</ul></div>` : ''}
-    ${tableHTML(s.cup.table)}
+    ${show.tableHTML(s.cup.table)}
     ${api.after(s.players)}
-    <details class="set-how"><summary>${esc(t('mk.teams'))}</summary><div class="mk-teams">${strongest().map(p => teamHTML(p)).join('')}</div></details>`;
+    <details class="set-how"><summary>${esc(t('mk.teams'))}</summary>${show.powerHTML()}</details>`;
 }
 /* Against computers only: cups won, perfect runs and the winning streak, kept on this phone. */
 function loadBest(){ return Object.assign({ cups: 0, perfect: 0, streak: 0, last: '' }, loadJSON(BEST, null)); }
@@ -330,8 +287,8 @@ function html(){
   switch (s.phase){
     case 'look': case 'bid': case 'sold': return auctionHTML();
     case 'free': return freeHTML();
-    case 'teams': return teamsHTML();
-    case 'round': case 'final': return cupViewHTML();
+    case 'teams': return show.teamsHTML();
+    case 'round': case 'final': return show.viewHTML();
     case 'over': celebrate(); return overHTML();
     default: return '';
   }
@@ -345,18 +302,7 @@ function tick(){
     bar.classList.toggle('late', left < 2500);
   }
   if (s.phase === 'look' || s.phase === 'bid') ringTick();
-  if (s.phase !== 'round' && s.phase !== 'final') return;
-  const min = minute(), live = el('mk-live');
-  if (!live || s.half === min) return;
-  s.half = min;
-  live.innerHTML = liveHTML(min);
-  const goals = s.cup.now.filter(m => mine(m) || s.phase === 'final').flatMap(m => m.goals.filter(g => g.min <= min).map(g => ({ g, m })));
-  if (goals.length > s.heard){
-    const { g, m } = goals[goals.length - 1];
-    if (min <= 90){ if (mine(m) && (g.side ? m.b : m.a) !== net.you) Sound.ooh(); else Sound.lock(); }
-    s.heard = goals.length;
-  }
-  if (min > 90 && el('mk-table')) el('mk-table').innerHTML = tableHTML(s.cup.table, true);
+  show.tick();
 }
 function click(act, b){
   if (act === 'mk-bid'){
