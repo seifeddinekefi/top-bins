@@ -20,7 +20,7 @@ const STORE_LANG = 'rakcha_lang_v1';
 const STR = {
   /* ---------- global ---------- */
   'app.title': ['RAKCHA KOURAA: Free Football Games to Play With Friends', 'ركشة كورة: ألعاب كرة قدم مجانية مع الأصدقاء'],
-  'app.desc': ['Free football games online: a card game, football impostor, guess the footballer, trivia and two daily puzzles. Play alone or with friends, no download, no sign-up.', 'ألعاب كرة قدم مجانية أونلاين: لعبة بطاقات، والدخيل، وخمّن اللاعب، وأسئلة، ولغزان كل يوم. العب وحدك أو مع أصدقائك، بلا تحميل وبلا تسجيل.'],
+  'app.desc': ['Free football games online: a player auction, a card game, football impostor, guess the footballer, trivia and two daily puzzles. Play alone or with friends, no download, no sign-up.', 'ألعاب كرة قدم مجانية أونلاين: مزاد اللاعبين، ولعبة بطاقات، والدخيل، وخمّن اللاعب، وأسئلة، ولغزان كل يوم. العب وحدك أو مع أصدقائك، بلا تحميل وبلا تسجيل.'],
   'g.quit': ['End game', 'إنهاء اللعبة'],
   'g.quitConfirm': ['End this game and go back to the home page?', 'إنهاء اللعبة والعودة إلى الصفحة الرئيسية؟'],
   'g.yourTurnTitle': ['Your turn!', 'دورك!'],
@@ -64,7 +64,7 @@ const STR = {
   'bd.first': ['First win', 'أول انتصار'],
   'bd.cards10': ['Won 10 Link-Up matches', 'الفوز في 10 مباريات لينك أب'],
   'bd.streak3': ['3 wins in a row', '3 انتصارات متتالية'],
-  'bd.all5': ['Won all 5 online games', 'الفوز في الألعاب الخمس أونلاين'],
+  'bd.all5': ['Won 5 different online games', 'الفوز في 5 ألعاب مختلفة أونلاين'],
   'bd.cup': ['Tournament champion', 'بطل دورة'],
   'bd.played25': ['Played 25 matches', 'لعب 25 مباراة'],
   'bd.won50': ['50 wins', '50 انتصارًا'],
@@ -119,6 +119,7 @@ const STR = {
   'ins.ios': ['In Safari, tap the Share button, then “Add to Home Screen”.', 'في Safari، اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».'],
   'ins.other': ['Open your browser’s menu, then tap “Install app” or “Add to Home screen”.', 'افتح قائمة المتصفح ثم اضغط «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».'],
   'ins.done': ['Installed! Look for it on your home screen.', 'تم التثبيت! ستجده على شاشتك الرئيسية.'],
+  'home.new': ['New game', 'لعبة جديدة'],
   'home.badge': ['Main game', 'اللعبة الرئيسية'],
   'home.p2to8': ['2–8 players', 'من 2 إلى 8 لاعبين'],
   'home.p1to8': ['1–8 players', 'من 1 إلى 8 لاعبين'],

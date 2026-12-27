@@ -198,11 +198,11 @@ function linkGuides(){                       // each language has its own pages
 }
 /* Their Play button comes here as /?play=<page>, and opens that game. */
 const PLAY = {
-  'link-up': 'btn-cd-bots', 'mind-reader': 'btn-mr-play', 'daily-football-games': 'btn-dy-star', 'mystery-star': 'btn-ms-online',
+  'mercato': 'btn-mk-bots', 'link-up': 'btn-cd-bots', 'mind-reader': 'btn-mr-play', 'daily-football-games': 'btn-dy-star', 'mystery-star': 'btn-ms-online',
   'football-impostor': 'btn-im-online', 'career-path': 'btn-cp-online', 'football-quiz': 'btn-tb-local'
 };
 function openFromGuide(){
-  const game = new URLSearchParams(location.search).get('play');
+  const q = new URLSearchParams(location.search), game = q.get('play') || (q.get('mercato') === '1' ? '-' : '');      // ?mercato=1: the link from before the launch
   if (!game) return;
   history.replaceState(history.state, '', location.pathname);      // so Back and refresh don't start it again
   if (Object.prototype.hasOwnProperty.call(PLAY, game) && currentScreen === 'screen-home') $(PLAY[game]).click();

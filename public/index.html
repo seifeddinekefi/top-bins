@@ -79,6 +79,32 @@
       <p class="subtag" data-i18n="home.subtag"></p>
     </div>
 
+    <div class="home-stars">
+    <article class="game-card gc-main gc-mercato" id="card-mercato">
+      <span class="gc-ribbon hot" data-i18n="home.new"></span>
+      <div class="gc-head">
+        <div class="gc-ico" aria-hidden="true">🔨</div>
+        <div class="gc-text">
+          <h3 class="gc-title" data-i18n="home.mkTitle"></h3>
+          <span class="gc-players" data-i18n="home.p1to8"></span>
+        </div>
+      </div>
+      <div class="gc-lots" aria-hidden="true">
+        <span class="gl-one"><span class="art shirt"><i class="k-trim" style="--a:#e8413a;--b:#fff;--ink:#fff">9</i></span><em>12M</em></span>
+        <span class="gl-one top"><span class="art shirt"><i class="k-trim" style="--a:#ffd34d;--b:#1d5c3b;--ink:#1d5c3b">10</i></span><em>31M</em></span>
+        <span class="gl-one"><span class="art shirt"><i class="k-trim" style="--a:#3d8bff;--b:#fff;--ink:#fff">7</i></span><em>18M</em></span>
+      </div>
+      <p class="gc-sub" data-i18n="home.mkSub"></p>
+      <div class="gc-actions">
+        <button class="btn btn-gold btn-xl gc-now" id="btn-mk-bots" type="button"><span data-i18n="home.playNow"></span><small data-i18n="home.playNowSub"></small></button>
+        <button class="btn btn-ghost" id="btn-mk-online" type="button" data-i18n="home.withFriends"></button>
+      </div>
+      <details class="gc-how">
+        <summary data-i18n="home.howPlay"></summary>
+        <p class="pre-line" data-i18n="mk.rules"></p>
+      </details>
+    </article>
+
     <article class="game-card gc-violet gc-main" id="card-cards">
       <span class="gc-ribbon" data-i18n="home.badge"></span>
       <div class="gc-head">
@@ -87,6 +113,11 @@
           <h3 class="gc-title" data-i18n="home.cdTitle"></h3>
           <span class="gc-players" data-i18n="home.p2to8"></span>
         </div>
+      </div>
+      <div class="gc-lots wide-only" aria-hidden="true">
+        <span class="gl-one"><span class="art shield"><i style="--a:#3d8bff;--ink:#fff">FC</i></span></span><b>🔗</b>
+        <span class="gl-one top"><span class="art shirt"><i class="k-trim" style="--a:#fff;--b:#b48cff;--ink:#3a2468">10</i></span></span><b>🔗</b>
+        <span class="gl-one"><span class="gl-cup">🏆</span></span>
       </div>
       <p class="gc-sub" data-i18n="home.cdSub"></p>
       <div class="gc-actions">
@@ -98,6 +129,7 @@
         <p data-i18n="cd.note"></p>
       </details>
     </article>
+    </div>
 
     <div class="panel join-panel" id="home-join">
       <div class="join-head">
@@ -126,10 +158,6 @@
 
     <h2 class="section-title" data-i18n="home.pickGame"></h2>
     <div class="game-tiles">
-      <button class="game-tile gc-mercato" type="button" id="tile-mercato" data-game="card-mercato" aria-haspopup="dialog" hidden>
-        <span class="gc-ico" aria-hidden="true">🔨</span>
-        <span class="gt-text"><b class="gc-title" data-i18n="home.mkTitle"></b><small class="gc-players" data-i18n="home.p1to8"></small><small class="gt-sub" data-i18n="home.mkSub"></small></span>
-      </button>
       <button class="game-tile gc-mind" type="button" id="btn-mr-play">
         <span class="gc-ico" aria-hidden="true">🧠</span>
         <span class="gt-text"><b class="gc-title" data-i18n="mr.title"></b><small class="gc-players" data-i18n="mr.players"></small><small class="gt-sub" data-i18n="mr.sub"></small></span>
@@ -165,6 +193,7 @@
 
     <details class="guides-fold"><summary data-i18n="home.guides"></summary>
     <nav class="home-guides" data-i18n-aria="home.guides">
+      <a href="/mercato" data-guide data-i18n="home.mkTitle"></a>
       <a href="/link-up" data-guide data-i18n="home.cdTitle"></a>
       <a href="/mind-reader" data-guide data-i18n="mr.title"></a>
       <a href="/daily-football-games" data-guide data-i18n="dy.section"></a>
@@ -547,7 +576,7 @@
             <option value="quiz" data-i18n="on.gameQuiz"></option>
             <option value="impostor" data-i18n="on.gameImpostor"></option>
             <option value="career" data-i18n="on.gameCareer"></option>
-            <option value="mercato" id="on-game-mercato" data-i18n="on.gameMercato" hidden disabled></option>
+            <option value="mercato" data-i18n="on.gameMercato"></option>
           </select>
         </label>
         <button class="btn btn-primary btn-xl" id="btn-create-room" type="button" data-i18n="on.createBtn"></button>
@@ -624,27 +653,6 @@
 </div>
 
 <dialog class="sheet" id="game-sheet" data-i18n-aria="home.pickGame">
-      <article class="sheet-card game-info gc-gold" id="card-mercato" hidden>
-        <div class="sheet-head gc-head">
-          <div class="gc-ico" aria-hidden="true">🔨</div>
-          <div class="gc-text">
-            <h3 class="gc-title" data-i18n="home.mkTitle"></h3>
-            <span class="gc-players" data-i18n="home.p1to8"></span>
-          </div>
-          <button class="icon-btn" type="button" data-sheet-close data-i18n-aria="set.close">✕</button>
-        </div>
-        <div class="sheet-body">
-        <p class="gc-sub" data-i18n="home.mkSub"></p>
-        <div class="gc-actions">
-          <button class="btn btn-gold" id="btn-mk-bots" type="button" data-i18n="mk.solo"></button>
-          <button class="btn btn-ghost" id="btn-mk-online" type="button" data-i18n="home.withFriends"></button>
-        </div>
-        <details class="set-how">
-          <summary data-i18n="home.howPlay"></summary>
-          <p class="pre-line" data-i18n="mk.rules"></p>
-        </details>
-        </div>
-      </article>
       <article class="sheet-card game-info gc-gold" id="card-mystery" hidden>
         <div class="sheet-head gc-head">
           <div class="gc-ico" aria-hidden="true">⭐</div>

@@ -914,7 +914,18 @@ button.foot-link{background:none;border:0;font-weight:inherit;text-decoration:un
 .rp-done{padding:26px 6px;text-align:center;font-weight:700;font-size:1.1rem}
 
 /* ---------- Mercato, the auction ---------- */
-.game-tile.gc-mercato{grid-column:1/-1}
+.home-stars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px}
+.home-stars .gc-actions{grid-auto-flow:row;margin-top:auto}
+#card-mercato{border-color:color-mix(in srgb,var(--gold) 55%,transparent);border-top-color:var(--gold);box-shadow:0 0 34px rgba(255,211,77,.14)}
+.gc-lots>b{align-self:center;font-size:1.2rem;opacity:.7}.gl-cup{font-size:2.9rem;line-height:1.1}
+.gc-ribbon.hot{background:var(--lime);color:#10160f}
+.gc-lots{min-height:148px;display:flex;justify-content:center;align-items:flex-end;gap:14px;padding:12px 8px 10px;border-radius:16px;overflow:hidden;
+  background:radial-gradient(60% 120% at 50% 0,rgba(255,240,190,.28),transparent 75%),linear-gradient(#0c2b1c,#0a1f15)}
+@media (max-width:760px){.gc-lots{min-height:0}.gc-lots.wide-only{display:none}}
+.gl-one{--art:54px;display:flex;flex-direction:column;align-items:center;gap:5px;opacity:.8}
+.gl-one.top{--art:82px;opacity:1}
+.gl-one em{padding:1px 9px;border-radius:8px;background:rgba(0,0,0,.45);font:900 1.05rem/1.4 var(--font-d)}
+.gl-one.top em{background:var(--gold);color:var(--gold-ink);font-size:1.35rem}
 .pre-line{white-space:pre-line}
 .lv-legend{--v:#ffd34d}.lv-star{--v:#d0a6ff}.lv-great{--v:#6cc4ff}.lv-good{--v:#4fdca6}.lv-simple,.lv-hid{--v:#b9c6be}
 .mk-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center}

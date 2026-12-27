@@ -10,7 +10,7 @@ const FX = window.TB_CARDS_FX;
 const MK = window.TB_MERCATO;
 const GAME_ICONS = { cards: '🃏', mystery: '⭐', quiz: '🎯', impostor: '🕵️', career: '🧭', mercato: '🔨' };
 const GAME_TITLES = { cards: 'home.cdTitle', mystery: 'home.msTitle', quiz: 'home.tbTitle', impostor: 'home.imTitle', career: 'home.cpTitle', mercato: 'home.mkTitle' };
-const gameList = () => Object.keys(GAME_TITLES).filter(g => g !== 'mercato' || MK.isOpen() || (net.lobby && net.lobby.game === g));
+const gameList = () => Object.keys(GAME_TITLES);
 const { $, $$, esc, toast, Sound, Confetti, initials, crestHTML, kitOf } = TB;
 const { MYSTERY_QUESTIONS, POSITIONS, NATIONS } = M;
 
@@ -1984,7 +1984,7 @@ let invitedTo = '';
 function showInvite(){
   if (!invitedTo) return;
   $('home-join').classList.add('invited');
-  $('card-cards').before($('home-join'));
+  document.querySelector('.home-stars').before($('home-join'));
   $('home-join-title').removeAttribute('data-i18n');
   $('home-join-title').textContent = t('home.invited', { code: invitedTo });
   $('home-join-sub').hidden = true;

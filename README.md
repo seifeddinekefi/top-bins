@@ -7,7 +7,7 @@ A bilingual (English / العربية) football party game site with five party 
 | Game | Local (pass one device) | Online (everyone on their own phone) |
 |---|---|---|
 | **🌟 Daily Star** and **🧭 Daily Career** — a new footballer to find every day. | ✅ 1 player | — |
-| **⭐ Mystery Star** — the main game. 1 v 1 "guess my secret footballer" duel. | ✅ 2 players | ✅ 2–8 players, room + QR code |
+| **⭐ Mystery Star** — 1 v 1 "guess my secret footballer" duel. | ✅ 2 players | ✅ 2–8 players, room + QR code |
 | **🃏 Link-Up Cards** — every card must connect to the last one. | — | ✅ 2–8 players, room + QR code |
 | **🕵️ Football Impostor** — one player doesn't know the secret footballer. | — | ✅ 3–8 players, room + QR code |
 | **🧭 Career Path** — name the footballer from his clubs. | — | ✅ 2–8 players, room + QR code |
@@ -186,7 +186,6 @@ Clubs are in `lib/career-data.js` (checked against Wikipedia in December 2026; l
 
 An auction, then a cup. Rules in `lib/mercato-game.js`, computer managers in `lib/mercato-bot.js`, screens in `public/js/mercato.js`.
 
-- **Not public yet:** open `/?mercato=1` once and the game appears on that phone's home page. Friends who join a room with its code need nothing. To launch it, make `isOpen()` in `public/js/mercato.js` return true.
 - Everyone has 20 million for each place in the team (5, 7 or 11). Nobody can bid for the first 3 seconds, then each bid gives 8 more. A bid carries the price that was on the phone, so a late one is refused instead of costing more.
 - 1 million is always kept aside for each empty place, so every team can be finished. When only one manager still needs a position, they choose one of three simple footballers at the end.
 - A phone that is gone keeps its team: a computer looks after it until the person is back.

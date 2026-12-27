@@ -9,7 +9,7 @@ const { esc, crestHTML, initials, Sound, Confetti, loadJSON, saveJSON } = TB;
 const STEPS = [1, 3, 5], POS = ['GK', 'DF', 'MF', 'FW'];
 const SHAPE = { 5: { GK: 1, DF: 1, MF: 2, FW: 1 }, 7: { GK: 1, DF: 2, MF: 2, FW: 2 }, 11: { GK: 1, DF: 4, MF: 3, FW: 3 } };
 const GUARD_MS = 220;                                // a tap this soon after the price moved was meant for the old price
-const BEST = 'rakcha_mercato_best_v1', OPEN = 'rakcha_mercato_open_v1';
+const BEST = 'rakcha_mercato_best_v1';
 
 let net, send, api;                                  // from online.js
 const fresh = () => ({ players: [], phase: null, cards: {}, lot: null, cup: null, offset: 0, sent: null, movedAt: 0, trail: [], note: '', half: '', overKey: '' });
@@ -323,23 +323,8 @@ function click(act, b){
   return true;
 }
 
-/* ============================================================
-   PRIVATE UNTIL THE OWNER SAYS SO
-   ?mercato=1 opens the game once and keeps its tile on this phone's home page. To launch it for everybody,
-   make isOpen() return true.
-   ============================================================ */
-function isOpen(){ return loadJSON(OPEN, false) === true; }
-function unlock(){
-  const q = new URLSearchParams(location.search), asked = q.get('mercato') === '1';
-  if (asked){ saveJSON(OPEN, true); history.replaceState(history.state, '', location.pathname); }
-  const show = isOpen();
-  el('tile-mercato').hidden = !show; el('on-game-mercato').hidden = el('on-game-mercato').disabled = !show;
-  if (asked && TB.screen() === 'screen-home') el('tile-mercato').click();
-}
-document.addEventListener('DOMContentLoaded', unlock);
-
 window.TB_MERCATO = {
-  SHAPE, isOpen, onState, onBid, onNo, onSkip, html, drawn, tick, click,
+  SHAPE, onState, onBid, onNo, onSkip, html, drawn, tick, click,
   setup(o){ net = o.net; send = o.send; api = o; },
   reset(){ s = fresh(); },
   players: () => s.players,
