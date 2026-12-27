@@ -1295,3 +1295,4 @@ html[lang="ar"] .im-show-who strong,html[lang="ar"] .im-show-tell b{line-height:
 /* ---------- Mercato: the ending in tabs ---------- */
 .mk-tabs button{min-height:46px}
 .tb-seat.you .tb-name{max-width:150px}
+.tb-seat.you .tb-count{bottom:8px;inset-inline-end:-20px}
