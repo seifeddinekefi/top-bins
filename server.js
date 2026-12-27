@@ -33,10 +33,14 @@ const Fresh = require('./lib/fresh.js');
 const Daily = require('./lib/daily.js');
 const LiveData = require('./lib/live-data.js');
 const { createSite } = require('./lib/site.js');
+const Mercato = require('./lib/mercato-game.js');
+const MercatoBot = require('./lib/mercato-bot.js');
 const Cup = require('./lib/cup.js');
 
-const GAMES = ['cards', 'mystery', 'quiz', 'impostor', 'career'];
-const minPlayersOf = game => (game === 'impostor' ? Impostor.RULES.minPlayers : 2);
+const GAMES = ['cards', 'mystery', 'quiz', 'impostor', 'career', 'mercato'];
+const WITH_BOTS = ['cards', 'mercato'];                   // games computer players can join
+const OPEN_TABLE = ['cards', 'mercato'];                  // games people can watch while they wait for a seat
+const minPlayersOf = game => (game === 'impostor' ? Impostor.RULES.minPlayers : game === 'mercato' ? 1 : 2);
 
 const PORT = Math.max(1, Number(process.env.PORT) || 3000);
 const envMs = (key, dflt) => { const n = Number(process.env[key]); return n > 0 ? n : dflt; };
@@ -53,7 +57,7 @@ const MAX_ROOMS = envMs('MAX_ROOMS', 500);
 const MAX_MSGS_PER_SEC = 100;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 MYSTERY.addPlayers(require('./public/js/footballers.js'));      // anyone can be picked or guessed
-const KNOWN = { quiz: new Set(QUESTIONS.map(q => q.id)), star: new Set(Object.values(MYSTERY.STARS).flat()), career: new Set(Career.STARS) };
+const KNOWN = { quiz: new Set(QUESTIONS.map(q => q.id)), star: new Set(Object.values(MYSTERY.STARS).flat()), career: new Set(Career.STARS), mercato: new Set(Object.keys(Mercato.PLAYERS)) };
 const nights = Night.create();
 /* The daily games keep to the 64 checked by hand; changing their lists would change the order of the days. */
 const DAILY = MYSTERY.MYSTERY_PLAYERS.map(p => p.id);
@@ -167,7 +171,9 @@ function sanitizeOptions(o, base){
   const tip = o && typeof o.tip === 'boolean' ? o.tip : b.tip !== false;
   const level = LEVELS.includes(o && o.level) ? o.level : (b.level || 'normal');
   const cup = o && (o.cup === 0 || Cup.LENGTHS.includes(o.cup)) ? o.cup : (b.cup || 0);      // matches in a tournament, 0 = single matches
-  return { rounds, clock, hand, hints, clues, tip, level, cup };
+  const size = Mercato.RULES.sizes.includes(Number(o && o.size)) ? Number(o.size) : (b.size || Mercato.RULES.defaultSize);
+  const ratings = o && typeof o.ratings === 'boolean' ? o.ratings : b.ratings !== false;
+  return { rounds, clock, hand, hints, clues, tip, level, cup, size, ratings };
 }
 function randInt(min, max){ return min + Math.floor(Math.random() * (max - min + 1)); }
 
@@ -247,13 +253,15 @@ function addBot(room){
   while (used.has(color)) color++;
   room.players.push({ id: 'p' + (++room.seq), name: 'Computer ' + bot, bot, color: color % 10, ws: null, connected: true, token: null, device: null, away: false, holding: false, graceTimer: null, holdTimer: null, wins: 0, score: 0 });
 }
+/* Computers that only filled the table for one game of Mercato. */
+function dropFillers(room){ room.players = room.players.filter(p => !p.filler); }
 function dropBots(room){ room.players = humans(room.players); }
 function newRoom(game, options){
   return {
     code: makeCode(), game, hostId: null, players: [], state: 'lobby',
     options: sanitizeOptions(options || {}), createdAt: nowMs(), activeAt: nowMs(), seq: 0,
     timer: null, qr: null, qrPromise: null, joinUrl: '',
-    quiz: null, mystery: null, cards: null, imp: null,
+    quiz: null, mystery: null, cards: null, imp: null, career: null, mercato: null,
     waiting: [],              // people who came during a match: they watch, and play in the next one
     cup: null, result: null,  // the tournament being played, and how the last match ended
     past: new Map(),          // seat token -> { name, wins } of players whose seat ran out
@@ -287,7 +295,7 @@ function handleCreate(ws, msg){
   Fresh.learn(room.memory, msg.seen, KNOWN);
   const player = addPlayer(room, name, ws, msg);
   room.hostId = player.id;
-  if (game === 'cards') for (let i = Math.min(Number(msg.bots) || 0, 3); i > 0; i--) addBot(room);
+  if (WITH_BOTS.includes(game)) for (let i = Math.min(Number(msg.bots) || 0, 3); i > 0; i--) addBot(room);
   rooms.set(room.code, room);
   bindWs(ws, room, player);
   send(ws, { type: 'joined', you: player.id, code: room.code, game, hostId: room.hostId, token: player.token });
@@ -329,7 +337,7 @@ function joinWaiting(ws, room, name, msg){
   bindWs(ws, room, player);
   send(ws, { type: 'joined', you: player.id, code: room.code, game: room.game, hostId: room.hostId, token: player.token, watching: true });
   tellWaitList(room, name);
-  if (room.game === 'cards') broadcastCards(room, null); else sendWatch(room);
+  if (OPEN_TABLE.includes(room.game)) broadcastRoom(room); else sendWatch(room);
   log(`${name} is waiting for the next match in room ${room.code}`);
 }
 function tellWaitList(room, joined){ broadcast(room, { type: 'waiting', names: room.waiting.map(p => p.name), joined: joined || null }); }
@@ -342,7 +350,7 @@ function leaveWaiting(room, id){
 }
 /* What people waiting see in games that can't be watched without giving something away. */
 function sendWatch(room){
-  if (room.game === 'cards') return;                     // broadcastCards shows them the table
+  if (OPEN_TABLE.includes(room.game)) return;            // they are sent the table itself
   const msg = JSON.stringify({ type: 'watch', game: room.game, code: room.code, hostId: room.hostId, over: room.state === 'over', cup: cupView(room),
     players: presentPlayers(room).map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, wins: p.wins })) });
   room.waiting.forEach(p => { if (p.watch !== msg && p.ws.readyState === 1){ p.watch = msg; p.ws.send(msg); } });
@@ -377,9 +385,10 @@ function toLobby(room){
   room.players.forEach(p => { if (!p.connected && !p.away) rememberWins(room, p); });
   room.players = presentPlayers(room).concat(room.waiting);
   room.waiting = [];
+  dropFillers(room);
   while (room.players.length > MAX_PLAYERS && room.players.some(p => p.bot)) room.players.splice(room.players.findLastIndex(p => p.bot), 1);
   if (!room.players.some(p => p.id === room.hostId)){ const h = humans(room.players); room.hostId = (h.find(p => p.connected) || h[0]).id; }
-  room.state = 'lobby'; room.quiz = null; room.mystery = null; room.cards = null; room.imp = null; room.career = null; room.result = null;
+  room.state = 'lobby'; room.quiz = null; room.mystery = null; room.cards = null; room.imp = null; room.career = null; room.mercato = null; room.result = null;
   if (room.cup && Cup.isOver(room.cup)) room.cup = null;
 }
 
@@ -443,6 +452,7 @@ function resumeSeat(ws, room, player){
   clearAway(player);
   player.ws = ws; player.connected = true;
   bindWs(ws, room, player);
+  if (room.mercato) room.mercato.managers[player.id].asleep = false;
   const guess = room.quiz && room.quiz.round && room.quiz.round.guesses[player.id];
   send(ws, { type: 'joined', resumed: true, you: player.id, code: room.code, game: room.game, hostId: room.hostId, token: player.token, guess: guess || null });
   if (room.result) send(ws, room.result);
@@ -456,6 +466,7 @@ function broadcastRoom(room){
   else if (room.game === 'cards') broadcastCards(room, null);
   else if (room.game === 'impostor') broadcastImpostor(room, null);
   else if (room.game === 'career') broadcastCareer(room, null);
+  else if (room.game === 'mercato') broadcastMercato(room, null);
   else if (room.game === 'mystery'){
     if (room.mystery.phase === 'over') broadcastMysteryOver(room);
     else broadcastMysteryState(room, null);
@@ -485,12 +496,12 @@ function handleSetGame(ws, msg){
   if (!room || !player || room.hostId !== player.id || room.state !== 'lobby') return;
   if (!GAMES.includes(msg.game)) return;
   room.game = msg.game;
-  if (room.game !== 'cards') dropBots(room);
+  if (!WITH_BOTS.includes(room.game)) dropBots(room);
   broadcastLobby(room);
 }
 function handleAddBot(ws){
   const room = requireRoom(ws); const player = requirePlayer(room, ws);
-  if (!room || !player || room.hostId !== player.id || room.state !== 'lobby' || room.game !== 'cards') return;
+  if (!room || !player || room.hostId !== player.id || room.state !== 'lobby' || !WITH_BOTS.includes(room.game)) return;
   if (presentPlayers(room).length >= MAX_PLAYERS) return;
   addBot(room);
   broadcastLobby(room);
@@ -506,6 +517,7 @@ function handleStart(ws){
   if (room.game === 'impostor') startImpostor(room);
   else if (room.game === 'career') startCareer(room);
   else if (room.game === 'cards') startCards(room);
+  else if (room.game === 'mercato') startMercato(room);
   else if (room.game === 'mystery'){
     if (room.players.length > 2){ startHunt(room); return; }
     room.state = 'playing';
@@ -632,6 +644,7 @@ function handlePlayerExit(room, player){
     afterCareerMove(room, null, before);
     return;
   }
+  if (room.game === 'mercato'){ broadcastMercato(room, null); return; }      // a computer looks after the team
   if (room.game === 'cards'){
     const before = room.cards.turnId;
     CardsGame.remove(room.cards, player.id, connectedIn(room));
@@ -1061,6 +1074,140 @@ function handleCareer(ws, msg){
 }
 
 /* ============================================================
+   MERCATO, the auction game (online, or alone against computers)
+   ============================================================ */
+const MERCATO_SPEED = envMs('MERCATO_SPEED', 1);          // tests run the clock faster
+/* A computer decides for computer players and for people who are gone. Someone who comes back takes over again. */
+const isRun = p => !!p.bot || !(p.connected || p.away);
+
+function startMercato(room){
+  dropFillers(room);
+  while (presentPlayers(room).length < Mercato.RULES.minManagers){ addBot(room); room.players[room.players.length - 1].filler = true; }
+  room.players = presentPlayers(room);
+  room.state = 'playing';
+  room.mercato = Mercato.create(room.players.map(p => p.id), { size: room.options.size }, (kind, ids, n) => Fresh.take(room.memory, kind, ids, n));
+  room.mercato.people = humans(room.players).length;
+  room.mercato.skip = new Set();
+  armMercatoTimer(room);
+  broadcastMercato(room, { kind: 'start' });
+  log(`room ${room.code}: Mercato started with ${room.players.length} managers, teams of ${room.mercato.size}`);
+}
+/* Nobody connected can do anything more about this footballer: the computers finish quickly. */
+function mercatoRushed(room){
+  const g = room.mercato;
+  return !humans(connectedPlayers(room)).some(p => (g.phase === 'bid' && Mercato.canBid(g, p.id)) || (g.lot && g.lot.by === p.id));
+}
+function armMercatoTimer(room){
+  const g = room.mercato, rush = g.phase === 'sold' && mercatoRushed(room);
+  const ms = (rush ? 1200 : Mercato.delay(g) * 1000) / MERCATO_SPEED;
+  clearTimer(room);
+  g.endsAt = nowMs() + ms;
+  room.timer = setTimeout(() => {
+    if (room.mercato !== g || g.phase === 'over') return;
+    if (!humans(connectedPlayers(room)).length){ armMercatoTimer(room); return; }   // wait for someone to come back
+    const before = Mercato.stage(g);
+    afterMercatoMove(room, Mercato.timeUp(g), before);
+  }, ms);
+}
+function footballerCard(id, shown){
+  const f = MYSTERY.findPlayer(id), p = Mercato.PLAYERS[id], nat = MYSTERY.NATIONS[f.nat];
+  return { id, en: f.name.en, ar: f.name.ar, nat: [nat.en, nat.ar], pos: f.pos, clubs: p.clubs.map(c => Mercato.CLUBS[c]), r: shown ? p.r : null, level: shown ? Mercato.levelOf(p.r).key : null };
+}
+/* Everyone sees the same table. Each phone is sent a footballer's card only once, to save data. */
+function broadcastMercato(room, event){
+  const g = room.mercato, over = g.phase === 'over', cup = g.cup, final = cup && cup.final;
+  const shown = room.options.ratings || !['bid', 'sold', 'free'].includes(g.phase), one = n => Math.round(n * 10) / 10;
+  const base = {
+    type: 'mercatoState', game: 'mercato', code: room.code, hostId: room.hostId, phase: g.phase, size: g.size, ratings: shown,
+    lot: g.lot && { n: g.lot.n, id: g.lot.id, pos: g.lot.pos, price: g.lot.price, by: g.lot.by, outs: Object.keys(g.lot.outs) },
+    total: g.lots.length, endsAt: over ? null : g.endsAt, lasts: Mercato.delay(g) * 1000 / MERCATO_SPEED, now: nowMs(), event: event || null,
+    cup: cup && { round: cup.round, rounds: cup.fixtures.length, now: cup.now, before: Mercato.table(g, cup.played.filter(m => final || !cup.now.includes(m))), table: Mercato.table(g) },
+    winnerId: g.winnerId, place: over ? Mercato.standings(g) : null, perfect: over ? g.ids.filter(id => Mercato.perfect(g, id)) : [], deals: over ? Mercato.deals(g) : null,
+    skips: g.skip.size,
+    players: room.players.map(p => {
+      const m = g.managers[p.id], s = Mercato.strength(m.team);
+      return { id: p.id, name: p.name, color: p.color, connected: p.connected, wins: p.wins, bot: p.bot, auto: !p.bot && isRun(p), money: m.money, max: Mercato.places(m) ? Mercato.spendable(m) : 0, left: m.left,
+        team: m.team.map(x => [x.id, x.paid]), rating: shown ? one(s.rating) : null, bonus: one(s.bonus), total: shown ? one(s.total) : null };
+    })
+  };
+  const everyone = g.ids.flatMap(id => g.managers[id].team.map(x => x.id)).concat(g.lot ? g.lot.id : []);
+  const tell = p => {
+    const ws = p.ws; if (!ws) return;
+    if (ws.cards !== g){ ws.cards = g; ws.cardsSent = new Set(); }
+    const offer = (g.phase === 'free' && g.offers[p.id]) || null;
+    const need = [...new Set(everyone.concat(offer || []))].filter(id => !ws.cardsSent.has(id + shown));
+    need.forEach(id => ws.cardsSent.add(id + shown));
+    const mine = g.managers[p.id];
+    send(ws, Object.assign({}, base, { offer, fit: mine && g.lot ? Mercato.fit(mine.team, g.lot.id) : 0, cards: need.map(id => footballerCard(id, shown)) }));
+  };
+  room.players.forEach(p => { if (p.connected) tell(p); });
+  room.waiting.forEach(tell);
+  planMercatoBots(room);
+}
+/* While the bidding goes on only the new price travels. */
+function broadcastBid(room, event){
+  const g = room.mercato, out = { type: 'mercatoBid', event, n: g.lot.n, price: g.lot.price, by: g.lot.by, outs: Object.keys(g.lot.outs), endsAt: g.endsAt, lasts: Mercato.delay(g) * 1000 / MERCATO_SPEED, now: nowMs() };
+  broadcast(room, out);
+  room.waiting.forEach(p => send(p.ws, out));
+  planMercatoBots(room);
+}
+function planMercatoBots(room){
+  const g = room.mercato;
+  clearTimeout(room.botTimer);
+  if (room.state !== 'playing' || !humans(connectedPlayers(room)).length) return;
+  const run = room.players.filter(isRun).map(p => p.id), now = nowMs(), jobs = [], level = room.options.level;
+  if (g.phase === 'free'){
+    const id = run.find(x => g.offers[x]);
+    if (id) jobs.push({ at: now + BOT_THINK_MS / 4, run: () => { const before = Mercato.stage(g); afterMercatoMove(room, Mercato.choose(g, id, g.offers[id][randInt(0, g.offers[id].length - 1)]), before); } });
+  } else if (g.phase === 'bid'){
+    if (!g.plan || g.plan.n !== g.lot.n) g.plan = { n: g.lot.n, max: {}, at: {} };
+    const plan = g.plan, rush = mercatoRushed(room);
+    run.filter(id => id !== g.lot.by && Mercato.canBid(g, id)).forEach(id => {
+      if (!(id in plan.max)) plan.max[id] = MercatoBot.worth(g, id, level);
+      const key = id + ':' + g.lot.price + ':' + g.lot.by;
+      if (!(key in plan.at)) plan.at[key] = now + BOT_THINK_MS * (0.6 + Math.random() * 1.6);
+      jobs.push({ at: rush ? now + 40 : plan.at[key], run: () => {
+        const before = Mercato.stage(g), m = MercatoBot.move(g, plan.max[id]);
+        const event = (m && Mercato.bid(g, id, g.lot.n, g.lot.price, m.step)) || Mercato.pass(g, id);
+        if (event) afterMercatoMove(room, event, before);
+      } });
+    });
+  }
+  if (!jobs.length) return;
+  const next = jobs.sort((a, b) => a.at - b.at)[0];
+  room.botTimer = setTimeout(() => {
+    if (room.mercato === g && room.state === 'playing' && rooms.get(room.code) === room) next.run();
+  }, Math.max(0, next.at - now));
+}
+function afterMercatoMove(room, event, before){
+  const g = room.mercato;
+  if (g.phase === 'over' && room.state !== 'over'){
+    clearTimer(room);
+    finishMatch(room, Mercato.standings(g), [g.winnerId], g.people > 1 ? 1 : 0);      // no trophy for beating only computers
+    log(`room ${room.code}: Mercato over, winner ${g.winnerId}`);
+  } else if (g.phase !== 'over' && Mercato.stage(g) !== before){ g.skip.clear(); armMercatoTimer(room); }
+  if (g.phase === 'bid' && event && (event.kind === 'bid' || event.kind === 'out')) broadcastBid(room, event);
+  else broadcastMercato(room, event);
+}
+function handleMercato(ws, msg){
+  const room = requireRoom(ws); const player = requirePlayer(room, ws);
+  if (!room || !player || room.game !== 'mercato' || room.state !== 'playing' || !room.mercato) return;
+  const g = room.mercato, before = Mercato.stage(g);
+  if (msg.type === 'mkSkip'){
+    if (!['teams', 'round', 'final'].includes(g.phase) || msg.stage !== g.phase + (g.cup ? g.cup.round : 0)) return;
+    g.skip.add(player.id);
+    if (humans(connectedPlayers(room)).every(p => g.skip.has(p.id))) afterMercatoMove(room, Mercato.timeUp(g), before);
+    else broadcast(room, { type: 'mercatoSkip', n: g.skip.size });
+    return;
+  }
+  const event = msg.type === 'mkBid' ? Mercato.bid(g, player.id, msg.n, msg.seen, msg.step)
+    : msg.type === 'mkPass' ? (g.lot && msg.n === g.lot.n ? Mercato.pass(g, player.id) : null)
+    : Mercato.choose(g, player.id, String(msg.pid || ''));
+  if (event && !event.stale) afterMercatoMove(room, event, before);
+  else send(ws, { type: 'mercatoNo', stale: !!(event && event.stale) });
+}
+
+/* ============================================================
    NUMBERS QUIZ (online)
    ============================================================ */
 function roundPayload(room, withTiming){
@@ -1312,6 +1459,7 @@ wss.on('connection', (ws, req) => {
         case 'cardPlay': case 'cardDraw': case 'cardPass': case 'cardLast': case 'cardCatch': handleCards(ws, msg); break;
         case 'impClue': case 'impVote': case 'impGuess': handleImpostor(ws, msg); break;
         case 'careerGuess': handleCareer(ws, msg); break;
+        case 'mkBid': case 'mkPass': case 'mkPick': case 'mkSkip': handleMercato(ws, msg); break;
         case 'quizSubmit': handleQuizSubmit(ws, msg); break;
         case 'quizReady': handleQuizReady(ws); break;
         default: break;

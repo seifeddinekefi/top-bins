@@ -1,0 +1,125 @@
+#!/usr/bin/env node
+/* Mercato, the auction game: footballers, money, auction and cup. Run: node tools/test-mercato.js */
+const G = require('../lib/mercato-game.js');
+const Bot = require('../lib/mercato-bot.js');
+const Fresh = require('../lib/fresh.js');
+const M = require('../public/js/mystery-data.js');
+M.addPlayers(require('../public/js/footballers.js'));
+let pass = 0, fail = 0;
+function ok(c, msg){ if (c) pass++; else { fail++; console.log('  ✗ ' + msg); } }
+const rng = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const taker = (rnd, mem = Fresh.create()) => (k, ids, n) => Fresh.take(mem, k, ids, n, rnd);
+const names = n => Array.from({ length: n }, (_, i) => 'p' + (i + 1));
+
+/* ---------- Footballers ---------- */
+const all = Object.values(G.PLAYERS);
+ok(all.length > 500, 'more than 500 footballers, got ' + all.length);
+all.forEach(p => {
+  const f = M.findPlayer(p.id);
+  ok(f && f.name.en && f.name.ar && M.NATIONS[f.nat] && G.POS.includes(f.pos), p.id + ' has names, a country and a position');
+  ok(p.r >= 70 && p.r <= 99 && p.clubs.length && p.clubs.every(c => G.CLUBS[c]), p.id + ' has a rating and clubs');
+});
+const seenNames = {}; all.forEach(p => { const n = M.findPlayer(p.id).name.en; ok(!seenNames[n], 'two footballers called ' + n); seenNames[n] = 1; });
+
+/* ---------- Whole games ---------- */
+/* idle: these never do anything. mad: bids at random. Everyone else is a computer. */
+function play(n, size, seed, o = {}){
+  const rnd = rng(seed), ids = names(n), g = G.create(ids, { size }, taker(rnd, o.mem), rnd);
+  let steps = 0, lot = -1, max = {}, bids = 0;
+  const start = g.size * G.RULES.moneyPerPlace, check = why => ids.forEach(id => {
+    const m = g.managers[id], paid = m.team.reduce((s, x) => s + x.paid, 0);
+    if (m.money + paid !== start || m.money < G.places(m)) throw new Error(`${why}: ${id} has ${m.money}, paid ${paid}, ${G.places(m)} places left`);
+  });
+  while (g.phase !== 'over'){
+    if (++steps > 20000) throw new Error('never ends, phase ' + g.phase);
+    if (g.phase === 'bid'){
+      if (lot !== g.lot.n){ lot = g.lot.n; max = {}; }
+      const can = ids.filter(id => id !== g.lot.by && G.canBid(g, id) && !(o.idle || []).includes(id));
+      const id = can[Math.floor(rnd() * can.length)];
+      if (!id) G.timeUp(g);
+      else if ((o.mad || []).includes(id)) G.bid(g, id, g.lot.n, g.lot.price, G.RULES.steps[Math.floor(rnd() * 3)]) || G.pass(g, id);
+      else {
+        if (!(id in max)) max[id] = Bot.worth(g, id, o.level || 'normal', rnd);
+        const m = Bot.move(g, max[id], rnd);
+        if (m){ bids++; G.bid(g, id, g.lot.n, g.lot.price, m.step) || G.pass(g, id); } else G.pass(g, id);
+      }
+      check('bid');
+    } else if (g.phase === 'free'){
+      const id = Object.keys(g.offers).find(x => !(o.idle || []).includes(x));
+      if (id) G.choose(g, id, g.offers[id][0]); else G.timeUp(g);
+      check('free');
+    } else G.timeUp(g);
+  }
+  return g;
+}
+const count = (team, pos) => team.filter(x => G.posOf(x.id) === pos).length;
+function sound(g, what){
+  const shape = G.RULES.shape[g.size], used = g.ids.flatMap(id => g.managers[id].team.map(x => x.id));
+  ok(g.ids.every(id => G.POS.every(pos => count(g.managers[id].team, pos) === shape[pos])), what + ': every team is complete');
+  ok(new Set(used).size === used.length, what + ': nobody plays for two teams');
+  ok(Object.values(G.standings(g)).sort((a, b) => a - b).join() === g.ids.map((_, i) => i + 1).join(), what + ': everyone has a different place');
+  ok(G.table(g).every(r => r.p === g.ids.length - 1), what + ': everyone plays everyone once');
+}
+const RUNS = Number(process.env.RUNS) || 40;
+for (const [n, size] of [[2, 5], [3, 11], [4, 5], [4, 7], [4, 11], [5, 7], [6, 7], [7, 5], [8, 5], [8, 11]]){
+  for (let s = 1; s <= RUNS; s++){
+    try {
+      sound(play(n, size, s), `${n} managers, team of ${size}, game ${s}`);
+      sound(play(n, size, s, { idle: names(n) }), `${n} idle managers`);
+      sound(play(n, size, s, { mad: names(n) }), `${n} mad managers`);
+      sound(play(n, size, s, { idle: ['p1'], mad: ['p2'] }), `${n} mixed managers`);
+    } catch (e){ ok(false, `${n} managers, team of ${size}, game ${s}: ${e.message}`); }
+  }
+}
+ok(G.sizeFor(8, 11) === 5 && G.sizeFor(6, 11) === 7 && G.sizeFor(4, 11) === 11 && G.sizeFor(8, 5) === 5, 'big groups get smaller teams');
+
+/* ---------- One sale, step by step ---------- */
+{
+  const rnd = rng(7), g = G.create(names(4), { size: 5 }, taker(rnd), rnd), lot = g.lot, start = lot.price, n = lot.n;
+  ok(G.bid(g, 'p1', n, start + 1, 1).stale && lot.by === null, 'a bid at a price that moved is refused');
+  ok(G.bid(g, 'p1', n + 1, start, 1).stale, 'a bid for another footballer is refused');
+  ok(G.bid(g, 'nobody', n, start, 1) === null && G.bid(g, 'p1', n, start, 50) === null && G.bid(g, 'p1', n, start, -5) === null, 'strange bids are refused');
+  ok(G.bid(g, 'p1', n, start, 1).price === start, 'the first bid is the starting price');
+  ok(G.bid(g, 'p1', n, start, 1) === null && G.pass(g, 'p1') === null, 'the highest bidder can neither raise nor leave');
+  ok(G.bid(g, 'p2', n, start, 3).price === start + 3 && G.bid(g, 'p3', n, start, 3).stale, 'two bids at once: only the first counts');
+  G.pass(g, 'p1'); ok(G.bid(g, 'p1', n, lot.price, 1) === null, 'out means out');
+  G.pass(g, 'p3'); const e = G.pass(g, 'p4');
+  ok(e.kind === 'sold' && e.by === 'p2' && g.managers.p2.money === 100 - lot.price && g.managers.p2.team[0].id === lot.id, 'sold as soon as the others are out');
+  ok(G.bid(g, 'p3', n, lot.price, 1) === null, 'no bids after the sale');
+  G.timeUp(g); ok(g.phase === 'bid' && g.lot.n > n, 'then the next footballer');
+  names(4).forEach(id => G.pass(g, id)); ok(g.phase === 'sold' && !g.lot.by, 'nobody wants him: he leaves');
+  g.managers.p1.money = 6; g.phase = 'bid'; g.lot = { n: 99, id: 'messi', pos: 'FW', price: 2, by: null, outs: {} };
+  g.managers.p1.left = { GK: 1, DF: 1, MF: 2, FW: 1 };
+  ok(G.spendable(g.managers.p1) === 2 && G.bid(g, 'p1', 99, 2, 3) === null && G.bid(g, 'p1', 99, 2, 1).price === 2, 'one million is kept for every other empty place');
+}
+
+/* ---------- Cup ---------- */
+for (let n = 2; n <= 8; n++){
+  const seen = new Set(), f = G.fixtures(names(n));
+  f.forEach(r => { const ids = r.flat(); ok(new Set(ids).size === ids.length, n + ' teams: one match each in a round'); r.forEach(m => seen.add(m.slice().sort().join())); });
+  ok(seen.size === n * (n - 1) / 2, n + ' teams: all pairs meet');
+}
+{ const rnd = rng(3); let bad = 0; for (let i = 0; i < 3000; i++){ const s = G.shootOut(rnd); if (s[0] === s[1] || Math.min(...s) < 0) bad++; } ok(!bad, 'penalties always have a winner'); }
+/* A real cup with the winner checked by hand from its goals. */
+for (let s = 1; s <= 60; s++){
+  const g = play(4, 5, 500 + s), f = g.cup.final, t = G.table(g);
+  ok([f.a, f.b].sort().join() === [t[0].id, t[1].id].sort().join(), 'the best two play the final');
+  ok((f.ga === f.gb) === !!f.pens, 'penalties only after a draw');
+  ok(f.goals.filter(x => !x.side).length === f.ga && f.goals.every(x => g.managers[x.side ? f.b : f.a].team.some(q => q.id === x.id)), 'goals are scored by the right team');
+}
+
+/* ---------- Fairness, only a rough guard: exact numbers move with the ratings ---------- */
+{
+  let best = 0; const N = 600;
+  for (let s = 1; s <= N; s++){
+    const g = play(4, 5, 9000 + s), top = g.ids.slice().sort((a, b) => G.strength(g.managers[b].team).total - G.strength(g.managers[a].team).total)[0];
+    if (top === g.winnerId) best++;
+  }
+  ok(best / N > 0.36 && best / N < 0.62, `the strongest team wins often but not always: ${(best / N * 100).toFixed(0)}%`);
+  if (process.env.VERBOSE) console.log('strongest team wins', (best / N * 100).toFixed(0) + '%');
+}
+/* New footballers first: two games in a row in the same room share almost nobody. */
+{ const mem = Fresh.create(), a = play(4, 5, 1, { mem }).lots, b = play(4, 5, 2, { mem }).lots; ok(!b.some(id => a.includes(id)), 'the next game brings other footballers'); }
+
+console.log(`Mercato: ${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
