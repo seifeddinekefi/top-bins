@@ -1230,7 +1230,7 @@ html[lang="ar"] .jr-club,html[lang="ar"] .jr-name{font-size:1.6rem;line-height:1
 .jr-road{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:8px 0}
 .jr-stop{--art:36px;position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
 .jr-stop .art{position:relative;z-index:1}
-.jr-stop span{position:relative;z-index:1;max-width:100%;padding:0 3px;font-weight:700;font-size:.74rem;line-height:1.22;overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.jr-stop span{position:relative;z-index:1;max-width:100%;padding:0 3px;font-weight:700;font-size:.74rem;line-height:1.22;overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .jr-stop small{color:var(--ink-dim);font-weight:600}
 .jr-stop::before{position:absolute;height:4px;width:100%;top:16px;border-radius:4px;background:var(--lime);opacity:.8}
 .jr-stop.from-start::before{content:"";inset-inline-start:-50%}

@@ -136,7 +136,7 @@ const secs = n => window.TB_I18N.t('g.secs', { n });
 function toastSpot(el){
   const box = s => Array.from(document.querySelectorAll(s)).map(x => x.getBoundingClientRect()).filter(r => r.height && r.bottom > 0 && r.top < innerHeight);
   const bar = box('.screen.active > .topbar, .screen.active > .og-top, .screen.active > .home-top')[0];
-  const busy = box('.screen.active button, .screen.active input, .screen.active select, .screen.active .turn-banner, .screen.active .who-row, .screen.active .jr-now, .screen.active [role="alert"]');
+  const busy = box('.screen.active button, .screen.active input, .screen.active select, .screen.active .turn-banner, .screen.active .who-row, .screen.active .jr, .screen.active [role="alert"]');
   const w = el.offsetWidth, h = el.offsetHeight, x = (innerWidth - w) / 2, first = Math.max(12, bar ? bar.bottom + 6 : 0);
   for (let y = first; y + h < innerHeight - 12; y += 6){
     if (!busy.some(r => r.left < x + w && r.right > x && r.top < y + h + 4 && r.bottom > y - 4)) return y;
