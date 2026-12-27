@@ -11,9 +11,11 @@ const STAR_TRIES = 6;
 const MARK = { yes: '🟩', part: '🟨', no: '🟥' };
 
 let today = null;                 // { day, endsAt, star, career, clubs, transfers }
+let justEnded = false;             // the answer has just come out: show it with lights
 let mode = 'star', query = '', picked = null, loading = false;
 
 const isAr = () => getLang() === 'ar';
+const LIST = () => (isAr() ? '، ' : ', ');
 const nameOf = id => { const p = M.findPlayer(id); return p ? M.playerName(p, getLang()) : ''; };
 const play = () => loadJSON(STORE_PLAY, null) || {};
 
@@ -60,10 +62,18 @@ function attempt(id){
   const all = play(); all[mode] = g; saveJSON(STORE_PLAY, all);
   if (g.won !== null) TB.seen.add(mode, answer);
   picked = null; query = ''; $('dy-search').value = '';
-  if (g.won){ Sound.win(); Confetti.burst({ count: 110, x: 0.5, y: 0.34, power: 13, life: 2.5 }); }
-  else if (g.won === false) Sound.ooh();
-  else Sound.lock();
+  if (g.won === null) Sound.lock();
+  else {
+    justEnded = true;
+    Sound.riser();
+    setTimeout(() => {
+      if (TB.screen() !== 'screen-daily') return;
+      if (!g.won){ Sound.ooh(); return; }
+      Sound.win(); Confetti.burst({ count: 110, x: 0.5, y: 0.34, power: 13, life: 2.5 });
+    }, window.TB_JOURNEY.secondsToName * 1000);
+  }
   render(); renderHome();
+  justEnded = false;
   try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
 }
 
@@ -73,7 +83,7 @@ function compare(guess, answer){
   const group = (mine, theirs, label) => {
     const both = mine.filter(x => theirs.includes(x));
     const same = both.length === mine.length && mine.length === theirs.length;
-    return { mark: same ? 'yes' : both.length ? 'part' : 'no', text: (both.length ? both : mine).map(label).join(isAr() ? '، ' : ', ') || t('dy.none') };
+    return { mark: same ? 'yes' : both.length ? 'part' : 'no', text: (both.length ? both : mine).map(label).join(LIST()) || t('dy.none') };
   };
   const q = (id) => window.TB_CARDS.CARDS[id];
   return [
@@ -95,10 +105,22 @@ function guessHTML(id, n){
 }
 
 /* ---------------- Screen ---------------- */
-function clubsHTML(shown){
-  return `<ol class="cp-path">${today.clubs.map((c, i) => (i < shown
-    ? `<li class="cp-club${i === shown - 1 && shown < today.clubs.length ? ' new' : ''}">${window.TB_CLUBS.shield(c.en)}<span>${esc(L(c))}${c.loan ? ` <small>${esc(t('cp.loan'))}</small>` : ''}</span></li>`
-    : `<li class="cp-club hid" aria-hidden="true">${window.TB_CLUBS.shield('')}</li>`)).join('')}</ol>`;
+let drawn = '';                    // the last stage that was animated: each one is shown moving only once
+const isFresh = key => { const fresh = drawn !== key; drawn = key; return fresh; };
+/* What the guesses have proved so far, from the cells of each guess. */
+function factsHTML(g){
+  const star = M.findPlayer(today.star), facts = compare(star, star).map(c => ({ label: c.label, text: '', sure: false }));
+  g.tries.map(id => M.findPlayer(id)).filter(Boolean).forEach(p => compare(p, star).forEach((c, i) => {
+    if (c.mark === 'yes') facts[i] = { label: c.label, text: c.text, sure: true };
+    else if (c.mark === 'part' && !facts[i].sure) facts[i].text = [...new Set(facts[i].text.split(LIST()).filter(Boolean).concat(c.text.split(LIST())))].join(LIST());
+  }));
+  return window.TB_JOURNEY.dossier({ facts, nat: facts[0].sure ? star.nat : '', head: t('dy.starTitle'), title: t('cp.who'), fresh: isFresh(['star', today.day, g.tries.length].join()) });
+}
+function stageHTML(g){
+  const done = g.won !== null, p = M.findPlayer(today[mode]), clubs = mode === 'star' ? [] : today.clubs, shown = done ? clubs.length : g.tries.length + 1;
+  if (!done) return mode === 'star' ? factsHTML(g) : window.TB_JOURNEY.html({ clubs: clubs.slice(0, shown), count: clubs.length, head: t('cp.clubNo', { n: shown, total: clubs.length }), fresh: isFresh(['career', today.day, shown].join()) });
+  return window.TB_JOURNEY.html({ clubs, count: clubs.length, fresh: justEnded && isFresh([mode, today.day, 'end'].join()),
+    reveal: { name: nameOf(today[mode]), nat: p ? p.nat : '', title: t(g.won ? 'dy.won' : 'dy.lost'), good: g.won, note: `<b>${esc(g.won ? t('dy.wonIn', { n: g.tries.length, total: triesFor(mode) }) : t('dy.lostNote'))}</b>` } });
 }
 function timeLeft(){
   const min = Math.max(1, Math.ceil((today.endsAt - Date.now()) / 60000));
@@ -114,23 +136,20 @@ function render(){
   }
   const g = gameOf(mode), total = triesFor(mode), done = g.won !== null, left = total - g.tries.length;
   const head = `<div class="chip-row"><span class="chip chip-main">${esc(t('dy.day', { n: today.day }))}</span><span class="chip">${esc(done ? timeLeft() : t(left === 1 ? 'dy.lastTry' : 'dy.triesLeft', { n: left }))}</span></div>`;
-  const result = done ? `<div class="panel cp-panel dy-result" role="status">
-      <p class="kicker">${esc(t(g.won ? 'dy.won' : 'dy.lost'))}</p>
-      <h2 class="ms-title">${esc(nameOf(today[mode]))}</h2>
-      <p class="ms-note">${esc(g.won ? t('dy.wonIn', { n: g.tries.length, total }) : t('dy.lostNote'))}</p>
+  const result = done ? `<div class="panel cp-panel dy-result">
       ${streakNow(g) ? `<p class="ms-note"><b>${esc(t('dy.streak', { n: streakNow(g), best: g.best }))}</b></p>` : ''}
       <div class="dy-actions"><button class="btn btn-gold" type="button" data-dy="share">${esc(t('dy.share'))}</button>
       ${gameOf(mode === 'star' ? 'career' : 'star').won === null ? `<button class="btn btn-ghost" type="button" data-dy="other">${esc(t(mode === 'star' ? 'dy.toCareer' : 'dy.toStar'))}</button>` : ''}</div>
       <button class="foot-link" type="button" data-report="daily ${mode}">${esc(t('rp.open'))}</button>
     </div>` : '';
   if (mode === 'star'){
-    box.innerHTML = head + result + (g.tries.length
+    box.innerHTML = head + stageHTML(g) + result + (g.tries.length
       ? `<ol class="dy-guesses">${g.tries.map((id, i) => guessHTML(id, i + 1)).reverse().join('')}</ol>`
-      : `<div class="panel cp-panel"><p class="ms-note">${esc(t('dy.starHow'))}</p></div>`);
+      : `<p class="ms-note dy-how">${esc(t('dy.starHow'))}</p>`);
   } else {
     const wrong = g.tries.filter(id => id && id !== today.career);
-    box.innerHTML = head + result + `<div class="panel cp-panel">${done || g.tries.length ? '' : `<p class="ms-note">${esc(t('dy.careerHow'))}</p>`}${clubsHTML(done ? today.clubs.length : g.tries.length + 1)}
-      ${wrong.length ? `<p class="ms-note">✕ ${wrong.map(id => esc(nameOf(id))).join(' · ')}</p>` : ''}</div>`;
+    box.innerHTML = head + stageHTML(g) + result + (done || g.tries.length ? '' : `<p class="ms-note dy-how">${esc(t('dy.careerHow'))}</p>`)
+      + (wrong.length ? `<p class="ms-note dy-how">✕ ${wrong.map(id => esc(nameOf(id))).join(' · ')}</p>` : '');
   }
   form.hidden = done;
   if (!done){ $('btn-dy-skip').hidden = mode === 'star' || left === 1; renderRoster(); }

@@ -199,7 +199,7 @@ function linkGuides(){                       // each language has its own pages
 /* Their Play button comes here as /?play=<page>, and opens that game. */
 const PLAY = {
   'mercato': 'btn-mk-bots', 'link-up': 'btn-cd-bots', 'mind-reader': 'btn-mr-play', 'daily-football-games': 'btn-dy-star', 'mystery-star': 'btn-ms-online',
-  'football-impostor': 'btn-im-online', 'career-path': 'btn-cp-online', 'football-quiz': 'btn-tb-local'
+  'football-impostor': 'btn-im-online', 'career-path': 'btn-cp-bots', 'football-quiz': 'btn-tb-bots'
 };
 function openFromGuide(){
   const q = new URLSearchParams(location.search), game = q.get('play') || (q.get('mercato') === '1' ? '-' : '');      // ?mercato=1: the link from before the launch
@@ -229,6 +229,8 @@ function bind(){
   on('btn-im-online', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'impostor' }); });
   on('btn-mk-bots', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'mercato', bots: 3 }); });
   on('btn-mk-online', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'mercato' }); });
+  on('btn-cp-bots', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'career', bots: 2 }); });
+  on('btn-tb-bots', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'quiz', bots: 2 }); });
   on('btn-cp-online', 'click', () => { Sound.unlock(); Sound.pop(); TB_ONLINE.open({ game: 'career' }); });
   on('btn-install', 'click', onInstall);
   on('btn-install-close', 'click', () => { saveJSON(STORE_INSTALL, true); renderInstall(); });

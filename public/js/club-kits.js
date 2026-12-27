@@ -185,5 +185,8 @@ Shandong Taishan|trim f26522 fff
 /* name: the club's English name, whatever the language on screen. No name: the shield of a club still hidden. */
 const kitOf = name => KITS[name] ? [KITS[name][0], '#' + KITS[name][1], '#' + KITS[name][2]] : null;
 const shield = name => name ? window.TB_ART.club(kitOf(name), name) : window.TB_ART.hidden();
-window.TB_CLUBS = { shield, kitOf, has: name => name in KITS };
+/* The kit for a shirt, with a lettering colour that can be read on it. */
+const isLight = hex => { const h = hex.length === 4 ? hex.replace(/[^#]/g, '$&$&') : hex, n = parseInt(h.slice(1), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 > 150; };
+const shirtKit = name => { const k = kitOf(name); return k && [k[0], k[1], k[2], isLight(k[0] === 'band' ? k[2] : k[1]) ? '#111111' : '#ffffff']; };
+window.TB_CLUBS = { shield, kitOf, has: name => name in KITS, shirtKit };
 })();

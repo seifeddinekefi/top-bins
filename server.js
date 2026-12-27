@@ -28,6 +28,7 @@ const CardsGame = require('./lib/cards-game.js');
 const CardsBot = require('./lib/cards-bot.js');
 const Impostor = require('./lib/impostor-game.js');
 const Career = require('./lib/career-game.js');
+const PartyBots = require('./lib/party-bots.js');
 const { CAREERS } = require('./lib/career-data.js');
 const Night = require('./lib/night.js');
 const Fresh = require('./lib/fresh.js');
@@ -39,7 +40,7 @@ const MercatoBot = require('./lib/mercato-bot.js');
 const Cup = require('./lib/cup.js');
 
 const GAMES = ['cards', 'mystery', 'quiz', 'impostor', 'career', 'mercato'];
-const WITH_BOTS = ['cards', 'mercato'];                   // games computer players can join
+const WITH_BOTS = ['cards', 'mercato', 'career', 'quiz'];                   // games computer players can join
 const OPEN_TABLE = ['cards', 'mercato'];                  // games people can watch while they wait for a seat
 const minPlayersOf = game => (game === 'impostor' ? Impostor.RULES.minPlayers : game === 'mercato' ? 1 : 2);
 
@@ -372,6 +373,8 @@ function finishMatch(room, place, winners, trophies){
   broadcast(room, room.result);
   room.waiting.forEach(p => send(p.ws, room.result));
 }
+/* No trophy for beating only computers. */
+function trophiesFor(room, ids){ return humans(room.players.filter(p => ids.includes(p.id))).length > 1 ? 1 : 0; }
 function cupView(room){
   if (!room.cup) return null;
   const champions = Cup.champions(room.cup), idOf = key => (room.players.concat(room.waiting).find(p => (p.device || p.id) === key) || {}).id || null;
@@ -684,7 +687,8 @@ function handlePlayerExit(room, player){
 function mysteryPlayers(room){
   return room.players.map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, wins: p.wins }));
 }
-function mysteryStatePayload(room, event){
+/* viewer: the one person who gets this copy, with their own secret footballer in it. */
+function mysteryStatePayload(room, event, viewer){
   const m = room.mystery;
   return {
     type: 'mysteryState', game: 'mystery', code: room.code, hostId: room.hostId,
@@ -693,6 +697,7 @@ function mysteryStatePayload(room, event){
     phase: m.phase, turnId: m.turnId,
     picked: Object.keys(m.picked),
     order: m.order, pending: m.pending,
+    mine: (viewer && m.secrets && m.secrets[viewer.id]) || null,
     event: event || null,
     now: nowMs()
   };
@@ -709,7 +714,7 @@ function mysteryOverPayload(room){
     now: nowMs()
   };
 }
-function broadcastMysteryState(room, event){ broadcast(room, mysteryStatePayload(room, event)); }
+function broadcastMysteryState(room, event){ connectedPlayers(room).forEach(p => send(p.ws, mysteryStatePayload(room, event, p))); }
 function broadcastMysteryOver(room){ broadcast(room, mysteryOverPayload(room)); }
 
 /* ---- Group hunt (3-8 players): one hidden star picked by the server, everyone hears every
@@ -1042,6 +1047,7 @@ function armCareerTimer(room){
     const before = Career.stage(g);
     afterCareerMove(room, Career.step(g), before);
   }, ms);
+  planCareerBots(room);
 }
 /* Players only ever receive the clubs that are already on the table. */
 function broadcastCareer(room, event){
@@ -1052,15 +1058,34 @@ function broadcastCareer(room, event){
     clubs: Career.clubs(g).map(c => ({ en: c.en, ar: c.ar, loan: c.loan })),
     star: g.phase === 'play' ? null : Career.star(g), locked: Object.keys(g.locked), scorerId: g.winnerId,
     winners: over ? Career.winners(g) : [], reason: g.reason,
-    endsAt: over ? null : g.endsAt, event: event || null, now: nowMs(),
-    players: room.players.map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, wins: p.wins, score: g.scores[p.id] || 0, out: !(p.id in g.scores) || !!g.out[p.id] }))
+    endsAt: over ? null : g.endsAt, seconds: Career.delay(g), event: event || null, now: nowMs(), log: over ? g.log : null,
+    players: room.players.map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, wins: p.wins, bot: p.bot, score: g.scores[p.id] || 0, out: !(p.id in g.scores) || !!g.out[p.id] }))
   });
+}
+/* Each computer decides once per club what it does, somewhere before the next club comes. */
+function planCareerBots(room){
+  const g = room.career, at = Career.stage(g), wait = Math.max(0, g.endsAt - nowMs());
+  clearTimeout(room.botTimer);
+  if (g.phase !== 'play') return;
+  const moves = room.players.filter(p => p.bot && !g.out[p.id]).map(p => ({ id: p.id, move: PartyBots.career(g, room.options.level) })).filter(x => x.move).sort((a, b) => a.move.when - b.move.when);
+  const start = nowMs();
+  (function next(){
+    const job = moves.shift();
+    if (!job) return;
+    room.botTimer = setTimeout(() => {
+      if (room.career !== g || room.state !== 'playing' || Career.stage(g) !== at) return;
+      next();
+      if (!humans(connectedPlayers(room)).length) return;
+      const event = Career.guess(g, job.id, job.move.pid, connectedIn(room));
+      if (event) afterCareerMove(room, event, at);
+    }, Math.max(0, start + wait * job.move.when - nowMs()));
+  })();
 }
 function afterCareerMove(room, event, before){
   const g = room.career;
   if (g.phase === 'over' && room.state !== 'over'){
-    clearTimer(room);
-    finishMatch(room, Cup.places(g.ids, id => (g.out[id] ? -1 : g.scores[id])), Career.winners(g));
+    clearTimer(room); clearTimeout(room.botTimer);
+    finishMatch(room, Cup.places(g.ids, id => (g.out[id] ? -1 : g.scores[id])), Career.winners(g), trophiesFor(room, g.ids));
     log(`room ${room.code}: Career Path over (${g.reason})`);
   } else if (g.phase !== 'over' && Career.stage(g) !== before) armCareerTimer(room);
   broadcastCareer(room, event);
@@ -1231,7 +1256,7 @@ function quizSnapshot(room){
   const base = {
     type: 'quizState', game: 'quiz', code: room.code, hostId: room.hostId,
     options: { rounds: room.options.rounds, clock: room.options.clock },
-    players: room.players.map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, score: p.score, captainUsed: p.captainUsed, wins: p.wins })),
+    players: room.players.map(p => ({ id: p.id, name: p.name, color: p.color, connected: p.connected, score: p.score, captainUsed: p.captainUsed, wins: p.wins, bot: p.bot })),
     phase: qz.phase,
     now: nowMs()
   };
@@ -1269,6 +1294,24 @@ function startQuizRound(room){
     }, clock * 1000 + 60);
   }
   broadcast(room, quizSnapshot(room));
+  planQuizBots(room);
+}
+/* Computers think for a few seconds, whatever the clock says. */
+function planQuizBots(room){
+  const qz = room.quiz, round = qz.round, waits = room.players.filter(p => p.bot).map(p => ({ p, at: BOT_THINK_MS * (2 + Math.random() * 4) })).sort((a, b) => a.at - b.at);
+  clearTimeout(room.botTimer);
+  (function next(spent){
+    const job = waits.shift();
+    if (!job) return;
+    room.botTimer = setTimeout(() => {
+      if (room.quiz !== qz || qz.round !== round || qz.phase !== 'question') return;
+      const captain = !job.p.captainUsed && Math.random() < 1 / room.options.rounds;
+      if (captain) job.p.captainUsed = true;
+      round.guesses[job.p.id] = { value: PartyBots.number(Q_BY_ID[round.qid].a, room.options.level), captain };
+      next(job.at);
+      if (!checkQuizProgress(room)) broadcast(room, quizSnapshot(room));
+    }, job.at - spent);
+  })(0);
 }
 
 /* Move on once everyone we are waiting for has answered / pressed ready. True if it moved. */
@@ -1276,7 +1319,7 @@ function checkQuizProgress(room){
   const qz = room.quiz;
   if (!qz || rooms.get(room.code) !== room) return false;
   const connected = connectedPlayers(room);
-  if (!connected.length) return false;               // nobody is watching: wait for someone to return
+  if (!humans(connected).length) return false;               // nobody is watching: wait for someone to return
   if (qz.phase === 'question' && qz.round){
     if (room.players.every(p => qz.round.guesses[p.id] || !(p.connected || p.holding))){ revealQuiz(room); return true; }
   } else if (qz.phase === 'reveal'){
@@ -1296,7 +1339,8 @@ function revealQuiz(room){
   clearTimer(room);
   const qz = room.quiz;
   if (!qz || qz.phase !== 'question' || !qz.round) return;
-  qz.phase = 'reveal'; qz.ready = new Set();
+  clearTimeout(room.botTimer);
+  qz.phase = 'reveal'; qz.ready = new Set(room.players.filter(p => p.bot).map(p => p.id));
   const q = Q_BY_ID[qz.round.qid];
   const ans = q.a;
   const double = !!qz.round.double;
@@ -1378,12 +1422,12 @@ function finalizeQuiz(room){
     (b.score - a.score) || (b.stats.exact - a.stats.exact) || (avg(a) - avg(b)) || a.name.localeCompare(b.name)
   );
   qz.phase = 'final'; qz.ready = new Set(); qz.reveal = null;
-  finishMatch(room, Object.fromEntries(sorted.map((p, i) => [p.id, i + 1])), [sorted[0].id]);
+  finishMatch(room, Object.fromEntries(sorted.map((p, i) => [p.id, i + 1])), [sorted[0].id], trophiesFor(room, room.players.map(p => p.id)));
   qz.final = {
     wentET: qz.isET,
     championId: sorted[0].id,
     standings: sorted.map((p, i) => ({
-      rank: i + 1, id: p.id, name: p.name, color: p.color, score: p.score,
+      rank: i + 1, id: p.id, name: p.name, color: p.color, bot: p.bot, score: p.score,
       exact: p.stats.exact, valid: p.stats.valid, totalDist: p.stats.totalDist,
       avgMiss: p.stats.valid ? p.stats.totalDist / p.stats.valid : null,
       capPts: p.stats.capPts, runnerUps: p.stats.runnerUps

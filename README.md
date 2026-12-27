@@ -10,9 +10,9 @@ A bilingual (English / العربية) football party game site with five party 
 | **⭐ Mystery Star** — 1 v 1 "guess my secret footballer" duel. | ✅ 2 players | ✅ 2–8 players, room + QR code |
 | **🃏 Link-Up Cards** — every card must connect to the last one. | — | ✅ 2–8 players, room + QR code |
 | **🕵️ Football Impostor** — one player doesn't know the secret footballer. | — | ✅ 3–8 players, room + QR code |
-| **🧭 Career Path** — name the footballer from his clubs. | — | ✅ 2–8 players, room + QR code |
+| **🧭 Career Path** — name the footballer from his clubs. | — | ✅ 1–8 players (alone against computers), room + QR code |
 | **🔨 Mercato** — bid for footballers, then your teams play a cup. | — | ✅ 1–8 players, computers fill up to 4 teams |
-| **🎯 Numbers Quiz** — numeric football quiz with nearest-guess scoring. | ✅ 1–8 players | ✅ 2–8 players, room + QR code |
+| **🎯 Numbers Quiz** — numeric football quiz with nearest-guess scoring. | ✅ 1–8 players | ✅ 1–8 players (alone against computers), room + QR code |
 
 No build step, no framework: a zero-dependency browser client (plain HTML/CSS/JS) served by a small Node server (`ws` for realtime rooms, `qrcode` for lobby QR codes).
 
@@ -121,6 +121,8 @@ With `PUBLIC_URL` set, the server answers `/robots.txt` and `/sitemap.xml` (`lib
 
 ## Game 1 — ⭐ Mystery Star (main game)
 
+During a match the hidden stars stand face to face (`public/js/face-off.js`): every answer becomes a clue under the shirt, and a known country or club gives the shirt its colours.
+
 A 1 v 1 duel. Each player secretly picks any footballer they can think of (see [Any footballer](#any-footballer)); then you take turns trying to work out **your opponent's** secret star.
 
 **Rules**
@@ -181,6 +183,8 @@ Players sit around a table in speaking order and can write their clue before the
 A footballer's clubs appear one by one, from first to last (7 seconds each). The first player to name him scores a point. A wrong guess locks you until the next club. After the last club there are 15 seconds left. A match has 5, 7 or 10 footballers; most points wins, and players level at the top share the win.
 
 Clubs are in `lib/career-data.js` (checked against Wikipedia in December 2026; later moves are found automatically, see **Keeping the data right**). The timings are in `RULES` in `lib/career-game.js`. Players are only ever sent the clubs already on the table. The shields are drawn in each club's colours by `public/js/club-kits.js`; they are not real logos.
+
+The journey on screen (the shirt that changes colours, the road and the reveal) is `public/js/journey.js`, shared with the daily games. Computer players for this game and Numbers Quiz are in `lib/party-bots.js`: the level sets how close their numbers are, and in Career Path how often they know the answer (two computers solve about 25%, 60% or 90% of footballers).
 
 ---
 
@@ -291,6 +295,8 @@ rakcha-kouraa/
 │     ├─ mystery.js          Local pass-and-play Mystery Star
 │     ├─ online.js           Online client: WebSocket, lobby/QR, online Mystery Star, online Quiz
 │     ├─ daily.js            Daily Star and Daily Career
+│     ├─ journey.js          The footballer's journey and reveal (Career Path, daily games)
+│     ├─ face-off.js         The hidden stars of Mystery Star, face to face
 │     └─ app.js              Screen router, home screen, language toggle, deep link ?code=
 └─ tools/
    ├─ test-data.js           Data validation (bilingual coverage, balances, duplicates)

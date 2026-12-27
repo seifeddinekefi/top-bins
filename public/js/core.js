@@ -136,7 +136,7 @@ const secs = n => window.TB_I18N.t('g.secs', { n });
 function toastSpot(el){
   const box = s => Array.from(document.querySelectorAll(s)).map(x => x.getBoundingClientRect()).filter(r => r.height && r.bottom > 0 && r.top < innerHeight);
   const bar = box('.screen.active > .topbar, .screen.active > .og-top, .screen.active > .home-top')[0];
-  const busy = box('.screen.active button, .screen.active input, .screen.active select, .screen.active .turn-banner, .screen.active .who-row, .screen.active [role="alert"]');
+  const busy = box('.screen.active button, .screen.active input, .screen.active select, .screen.active .turn-banner, .screen.active .who-row, .screen.active .jr-now, .screen.active [role="alert"]');
   const w = el.offsetWidth, h = el.offsetHeight, x = (innerWidth - w) / 2, first = Math.max(12, bar ? bar.bottom + 6 : 0);
   for (let y = first; y + h < innerHeight - 12; y += 6){
     if (!busy.some(r => r.left < x + w && r.right > x && r.top < y + h + 4 && r.bottom > y - 4)) return y;
@@ -361,7 +361,9 @@ const Confetti = (() => {
 })();
 
 /* ---------------- Goal line reveal (shared by local + online quiz) ---------------- */
-function renderGoalLine(container, ans, entries){
+/* play: the ball rolls along the line and stops at the answer, LINE_SECONDS after the start. */
+const LINE_SECONDS = 3;
+function renderGoalLine(container, ans, entries, play){
   const vals = entries.filter(e => e.value !== null && e.value !== undefined).map(e => e.value);
   let lo = Math.min(ans, ...vals), hi = Math.max(ans, ...vals);
   const span = hi - lo;
@@ -381,6 +383,16 @@ function renderGoalLine(container, ans, entries){
     html += `<div class="gl-token${e.win ? ' win' : ''}" style="left:${x(e.value).toFixed(2)}%;--c:${k.c};--ci:${k.ci};--lvl:${lvl};--d:${(0.18 + order * 0.09).toFixed(2)}s" title="${esc(e.name)}: ${e.value}">${esc(initials(e.name))}</div>`;
   });
   container.innerHTML = html;
+  container.classList.toggle('play', !!play);
+  if (!play) return;
+  const label = container.querySelector('.gl-anslabel'), ball = container.querySelector('.gl-answer');
+  container.style.setProperty('--to', x(ans).toFixed(2) + '%');
+  (function count(){                                        // the number under the ball follows it
+    if (!label.isConnected) return;
+    const at = parseFloat(getComputedStyle(ball).left) / (container.clientWidth || 1), stopped = !ball.getAnimations || ball.getAnimations().every(a => a.playState === 'finished');
+    label.textContent = stopped ? ans : Math.round(lo + at * range);
+    if (!stopped) requestAnimationFrame(count);
+  })();
 }
 
 /* ---------------- Club Legends (local hall of fame) ---------------- */
@@ -416,7 +428,7 @@ function recordMatchResult(players, winnerIds){
 
 window.TB = Object.assign(window.TB || {}, {
   KITS, questionsHTML, secs, placeToast, $, $$, esc, shuffle, pick, randInt, kitOf, kitName, initials, crestHTML,
-  loadJSON, saveJSON, seen, night, suggestHTML, toast, Sound, Confetti, renderGoalLine, renderHallOfFame, recordMatchResult,
+  loadJSON, saveJSON, seen, night, suggestHTML, toast, Sound, Confetti, renderGoalLine, LINE_SECONDS, renderHallOfFame, recordMatchResult,
   STORE_HOF
 });
 })();

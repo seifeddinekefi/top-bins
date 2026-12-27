@@ -216,7 +216,8 @@ async function testMystery(){
   const turnA = await A.wait(m => m.type === 'mysteryState' && m.phase === 'turn', 3000, mA);
   const turnB = await B.wait(m => m.type === 'mysteryState' && m.phase === 'turn', 3000, mB);
   ok(turnA.turnId === turnB.turnId && (turnA.turnId === idA || turnA.turnId === idB), 'duel begins, first turn assigned');
-  ok(!JSON.stringify(turnA).includes(secretA) && !JSON.stringify(turnA).includes(secretB), 'turn state leaks no secrets');
+  ok(turnA.mine === secretA && turnB.mine === secretB, 'each player is reminded of their own star');
+  ok(!JSON.stringify(turnA).includes(secretB) && !JSON.stringify(turnB).includes(secretA), 'turn state never gives away the rival\'s star');
 
   const asker = turnA.turnId === idA ? A : B;
   const other = asker === A ? B : A;
@@ -981,9 +982,9 @@ async function testBots(){
   A.send({ type: 'kick', id: bots(lb)[0].id });
   lb = await lobby(A, m => m.players.length === 7, from);
   ok(bots(lb).length === 5, 'only the host adds and removes computers');
-  A.send({ type: 'setGame', game: 'quiz' });
-  lb = await lobby(A, m => m.game === 'quiz');
-  ok(lb.players.length === 2 && !bots(lb).length, 'computers only play Link-Up');
+  A.send({ type: 'setGame', game: 'mystery' });
+  lb = await lobby(A, m => m.game === 'mystery');
+  ok(lb.players.length === 2 && !bots(lb).length, 'computers leave when the game is not one they play');
   A.send({ type: 'setGame', game: 'cards' });
   B.send({ type: 'leave' });
   await lobby(A, m => m.players.length === 1, A.mark() - 1);
@@ -1018,6 +1019,42 @@ async function testBots(){
   C.send({ type: 'join', code: lb.code, name: 'Cy' });
   ok((await C.wait(m => m.type === 'error')).code === 'ROOM_NOT_FOUND', 'the room closes when the last person leaves');
   A2.close(); B.close(); C.close();
+
+  for (const game of ['career', 'quiz']){
+    const P = new Client('Party'); await P.opened;
+    P.send({ type: 'create', game, name: 'Ana', bots: 2 });
+    const j = await P.wait(m => m.type === 'joined');
+    await lobby(P, m => m.players.length === 3);
+    P.send({ type: 'setOptions', options: { rounds: 5, level: 'hard' } });
+    P.send({ type: 'start' });
+    if (game === 'career'){
+      const { CAREERS } = require(path.join(ROOT, 'lib/career-data.js'));
+      for (let round = 2; round <= 5; round++){               // the first footballer is left to the computers, then we answer to save time
+        const v = await P.wait(m => m.type === 'careerState' && m.round === round, 25000);
+        const fits = Object.keys(CAREERS).filter(id => CAREERS[id].length === v.count && v.clubs.every((c, i) => CAREERS[id][i].en === c.en));
+        for (const pid of fits.slice(0, 1)) P.send({ type: 'careerGuess', pid });
+      }
+      const over = await P.wait(m => m.type === 'careerState' && m.phase === 'over', 40000);
+      ok(over.players.filter(p => p.bot).length === 2, 'Career Path: computers play to the end');
+      ok(over.log.length === over.total && over.log.every(x => x.star && x.clubs > 0), 'Career Path: the end lists every footballer');
+      ok(over.players.every(p => !p.wins), 'Career Path: no trophy for playing alone');
+    } else {
+      let end = null;
+      for (let i = 0; i < 40 && !end; i++){
+        const q = await P.wait(m => m.type === 'quizState' && (m.phase === 'final' || (m.phase === 'question' && !m.submitted.includes(j.you))), 9000, i ? P.mark() - 1 : 0);
+        if (q.phase === 'final'){ end = q; break; }
+        let mark = P.mark();
+        P.send({ type: 'quizSubmit', value: 5 });
+        const rv = await P.wait(m => m.type === 'quizState' && m.phase === 'reveal', 9000, mark);
+        if (!i) ok(rv.reveal.results.filter(x => x.id !== j.you && x.value !== null).length === 2, 'Numbers Quiz: computers guess too');
+        mark = P.mark();
+        P.send({ type: 'quizReady' });
+        await P.wait(m => m.type === 'quizState' && m.phase !== 'reveal', 9000, mark);
+      }
+      ok(end && end.final.standings.length === 3 && end.players.every(p => !p.wins), 'Numbers Quiz: a whole match against computers, and no trophy');
+    }
+    P.close();
+  }
 }
 /* A person's phone in the auction: bids on what it can, chooses the last places, never skips the cup. */
 function autoBid(c){

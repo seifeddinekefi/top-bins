@@ -483,7 +483,8 @@ function revealRound(){
   $('qz-reveal-fact').textContent = qFact(r.q);
   const num = $('qz-reveal-num');
   num.style.animation = 'none'; void num.offsetWidth; num.style.animation = '';
-  TB.renderGoalLine($('goalline-qz'), ans, entries);
+  TB.renderGoalLine($('goalline-qz'), ans, entries, true);
+  const scr = $('screen-quiz-reveal'); scr.classList.remove('line-first'); void scr.offsetWidth; scr.classList.add('line-first');
   renderResults(entries);
   $('btn-qz-next').textContent = nextLabel();
   renderMatchbar();
@@ -497,7 +498,7 @@ function revealRound(){
       Sound.goal(anyTop);
       Confetti.burst({ count: anyTop ? 120 : 55, y: anyTop ? 0.32 : 0.42, power: anyTop ? 13 : 9.5, life: anyTop ? 2.2 : 1.4 });
     } else Sound.ooh();
-  }, 620);
+  }, TB.LINE_SECONDS * 1000);
 }
 
 function nextStep(){

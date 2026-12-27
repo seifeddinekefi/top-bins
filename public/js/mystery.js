@@ -5,7 +5,6 @@ const { t } = window.TB_I18N;
 const TB = window.TB;
 const M = window.TB_MYSTERY;
 const { $, $$, esc, toast, Sound, Confetti } = TB;
-const { POSITIONS, NATIONS } = M;
 
 const STORE_NAMES = 'rakcha_ms_names_v1';
 const KIT_C = [
@@ -156,16 +155,10 @@ function handoffGo(){
 }
 
 /* ---------------- Turn screen ---------------- */
-function notesHTML(){
-  if (!game.order.length) return `<p class="ms-notes-empty">${esc(t('ms.noQuestionsYet'))}</p>`;
-  return game.order.map(item => `
-    <div class="note-row">
-      <span class="note-ans ${item.yes ? 'yes' : 'no'}">${esc(item.yes ? t('ms.answerYes') : t('ms.answerNo'))}</span>
-      <span class="note-main">
-        <span class="note-q">${esc(qText(item.qid))}</span>
-        <span class="note-meta">${esc(game.names[item.by])}</span>
-      </span>
-    </div>`).join('');
+/* Both hidden stars. The one who holds the phone is asking about the other. */
+function faceHTML(){
+  return window.TB_FACE.board([0, 1].map(i => ({ owner: { name: game.names[i], color: i }, title: t('ms.secretOf', { name: game.names[i] }), lit: i !== game.turn,
+    order: game.order.filter(q => q.by !== i) })), { fresh: game.phase === 'answer' ? game.pending : '' });
 }
 function renderTurn(){
   const turn = game.turn, rival = 1 - turn;
@@ -174,8 +167,7 @@ function renderTurn(){
   $('ms-turn-who').textContent = t('ms.rivalLabel') + ': ' + game.names[rival];
   $('ms-turn-title').textContent = t('ms.askTitle');
   $('ms-turn-sub').textContent = t('ms.askSub', { name: game.names[rival] });
-  $('ms-notes-count').textContent = String(game.order.length);
-  $('ms-notes-list').innerHTML = notesHTML();
+  $('ms-face').innerHTML = faceHTML();
 
   const answerPanel = $('ms-answer-panel');
   const askPanel = $('ms-ask-panel');
@@ -215,7 +207,7 @@ function askQuestion(qid){
   game.phase = 'answer';
   Sound.pop();
   renderTurn();
-  try { $('ms-answer-panel').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+  try { $('ms-answer-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
   try { $('ms-answer-panel').querySelector('.kicker').setAttribute('tabindex', '-1'); $('ms-answer-panel').querySelector('.kicker').focus({ preventScroll: true }); } catch (e) {}
 }
 function endTurn(){
@@ -278,7 +270,7 @@ function makeGuess(){
 }
 
 /* ---------------- Game over ---------------- */
-function renderOver(){
+function renderOver(fresh){
   const w = game.winner, l = game.loser;
   $('ms-over-kicker').textContent = t('home.msTitle');
   const k = KIT_C[w];
@@ -290,16 +282,7 @@ function renderOver(){
   $('ms-over-reason').textContent = game.reason === 'correct'
     ? t('ms.overCorrect', { winner: game.names[w], star: pName(game.secrets[l]) })
     : t('ms.overWrong', { winner: game.names[w], loser: game.names[l], guess: pName(game.guessId), secret: pName(game.secrets[w]) });
-  $('ms-over-stars').innerHTML = [0, 1].map(i => {
-    const p = M.findPlayer(game.secrets[i]);
-    const nat = p ? NATIONS[p.nat] : null;
-    const posTxt = p ? (isAr() ? POSITIONS[p.pos].ar : POSITIONS[p.pos].en) : '';
-    return `<div class="ms-secret-card${i === w ? ' win' : ''}">
-      <span class="msc-label">${esc(t('ms.secretOf', { name: game.names[i] }))}</span>
-      <span class="msc-name">${esc(p ? pName(p) : '—')}</span>
-      <span class="msc-sub">${esc(posTxt)}${p ? ` · ${esc(isAr() ? nat.ar : nat.en)}` : ''}</span>
-    </div>`;
-  }).join('');
+  $('ms-over-stars').innerHTML = window.TB_FACE.stars([0, 1].map(i => ({ title: t('ms.secretOf', { name: game.names[i] }), star: game.secrets[i], won: i === w })), fresh);
   $('ms-over-notes').innerHTML = game.order.length ? game.order.map(item => `
     <div class="note-row">
       <span class="note-ans ${item.yes ? 'yes' : 'no'}">${esc(item.yes ? t('ms.answerYes') : t('ms.answerNo'))}</span>
@@ -313,7 +296,7 @@ function renderOver(){
 }
 function showOver(){
   TB.show('screen-ms-over');
-  renderOver();
+  renderOver(true);
   setTimeout(() => {
     if (TB.screen() !== 'screen-ms-over') return;
     Sound.win();

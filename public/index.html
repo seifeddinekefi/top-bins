@@ -37,6 +37,8 @@
 <script defer src="js/core.js"></script>
 <script defer src="js/kit-art.js"></script>
 <script defer src="js/club-kits.js"></script>
+<script defer src="js/journey.js"></script>
+<script defer src="js/face-off.js"></script>
 <script defer src="js/quiz.js"></script>
 <script defer src="js/mystery.js"></script>
 <script defer src="js/share.js"></script>
@@ -180,7 +182,7 @@
       </button>
       <button class="game-tile gc-green" type="button" data-game="card-career" aria-haspopup="dialog">
         <span class="gc-ico" aria-hidden="true">🧭</span>
-        <span class="gt-text"><b class="gc-title" data-i18n="home.cpTitle"></b><small class="gc-players" data-i18n="home.p2to8"></small><small class="gt-sub" data-i18n="home.cpSub"></small></span>
+        <span class="gt-text"><b class="gc-title" data-i18n="home.cpTitle"></b><small class="gc-players" data-i18n="home.p1to8"></small><small class="gt-sub" data-i18n="home.cpSub"></small></span>
       </button>
       <button class="game-tile gc-blue" type="button" data-game="card-quiz" aria-haspopup="dialog">
         <span class="gc-ico" aria-hidden="true">🎯</span>
@@ -382,13 +384,15 @@
     <div class="reveal-head">
       <p class="kicker" id="qz-reveal-kicker"></p>
       <p class="reveal-q" id="qz-reveal-q"></p>
+    </div>
+    <div class="panel gl-panel"><div class="gl" id="goalline-qz"></div></div>
+    <div class="reveal-head">
       <div class="reveal-answer">
         <span class="ans-num" id="qz-reveal-num">0</span>
         <span class="ans-unit" id="qz-reveal-unit"></span>
       </div>
       <p class="reveal-fact" id="qz-reveal-fact"></p>
     </div>
-    <div class="panel gl-panel"><div class="gl" id="goalline-qz"></div></div>
     <div class="results" id="qz-reveal-results"></div>
     <button class="btn btn-primary btn-xl" id="btn-qz-next" type="button"></button>
   </section>
@@ -493,10 +497,7 @@
       <p class="ms-note" id="ms-turn-sub"></p>
     </div>
 
-    <div class="panel ms-notes">
-      <h3 class="panel-title"><span data-i18n="ms.askedLogTitle"></span> <span class="count-pill" id="ms-notes-count">0</span></h3>
-      <div id="ms-notes-list" class="ms-notes-list"></div>
-    </div>
+    <div id="ms-face"></div>
 
     <div class="panel ms-answer-panel" id="ms-answer-panel" hidden>
       <p class="kicker" data-i18n="ms.answerTitle"></p>
@@ -551,7 +552,7 @@
       <h1 class="final-name" id="ms-over-name"></h1>
       <p class="final-quip" id="ms-over-reason"></p>
     </div>
-    <div class="ms-reveal-stars" id="ms-over-stars"></div>
+    <div id="ms-over-stars"></div>
     <div class="panel">
       <h3 class="panel-title" data-i18n="ms.matchNotes"></h3>
       <div class="ms-notes-list" id="ms-over-notes"></div>
@@ -715,14 +716,15 @@
           <div class="gc-ico" aria-hidden="true">🧭</div>
           <div class="gc-text">
             <h3 class="gc-title" data-i18n="home.cpTitle"></h3>
-            <span class="gc-players" data-i18n="home.p2to8"></span>
+            <span class="gc-players" data-i18n="home.p1to8"></span>
           </div>
           <button class="icon-btn" type="button" data-sheet-close data-i18n-aria="set.close">✕</button>
         </div>
         <div class="sheet-body">
         <p class="gc-sub" data-i18n="home.cpSub"></p>
         <div class="gc-actions">
-          <button class="btn btn-gold" id="btn-cp-online" type="button" data-i18n="home.tbOnline"></button>
+          <button class="btn btn-gold btn-xl gc-now" id="btn-cp-bots" type="button"><span data-i18n="home.playNow"></span><small data-i18n="home.playNowSub"></small></button>
+          <button class="btn btn-ghost" id="btn-cp-online" type="button" data-i18n="home.withFriends"></button>
         </div>
         <details class="set-how">
           <summary data-i18n="home.howPlay"></summary>
@@ -742,7 +744,8 @@
         <div class="sheet-body">
         <p class="gc-sub" data-i18n="home.tbSub"></p>
         <div class="gc-actions">
-          <button class="btn btn-gold" id="btn-tb-online" type="button" data-i18n="home.tbOnline"></button>
+          <button class="btn btn-gold btn-xl gc-now" id="btn-tb-bots" type="button"><span data-i18n="home.playNow"></span><small data-i18n="home.playNowSub"></small></button>
+          <button class="btn btn-ghost" id="btn-tb-online" type="button" data-i18n="home.withFriends"></button>
           <button class="btn btn-ghost" id="btn-tb-local" type="button" data-i18n="home.tbLocal"></button>
         </div>
         <details class="set-how">

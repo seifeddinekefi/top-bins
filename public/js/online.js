@@ -312,7 +312,7 @@ function doJoin(name, code){
    SERVER MESSAGES
    ============================================================ */
 function handleServer(m){
-  (m.players || []).concat((m.cup && m.cup.table) || []).forEach(p => { if (p.bot) p.name = t('bot.name', { n: p.bot }); });
+  (m.players || []).concat((m.cup && m.cup.table) || [], (m.final && m.final.standings) || []).forEach(p => { if (p.bot) p.name = t('bot.name', { n: p.bot }); });
   const mine = m.players && m.players.find(p => p.id === net.you);
   if (mine && mine.wins != null) TB.night.save(mine.wins);
   switch (m.type){
@@ -434,26 +434,27 @@ function switchHTML(attr, title, on, host){
   if (!host) return `<span class="set-val">${esc(t(on ? 'set.on' : 'set.off'))}</span>`;
   return `<button type="button" class="switch" role="switch" data-${attr}="${on ? 0 : 1}" aria-checked="${!!on}" aria-label="${esc(title)}"><i></i></button>`;
 }
+const WITH_BOTS = ['cards', 'mercato', 'career', 'quiz'];       // the same list as on the server
 const numbers = list => list.map(n => [n, String(n)]);
 /* Difficulty: what the secret footballers or questions are like (kind 'Star' or 'Quiz'), or how well the computer plays. */
-function levelRow(o, host, kind){
+function levelRow(o, host, kind, lb){
   const title = t(kind ? 'lv.title' : 'bot.level');
-  return setRow(title, t(kind ? `lv.${o.level}${kind}` : 'bot.note'), pills('llevel', title, ['easy', 'normal', 'hard'].map(l => [l, t(`lv.${l}`)]), o.level, host), true);
+  return setRow(title, t(kind ? `lv.${o.level}${kind}` : 'bot.note') + (lb && lb.players.some(p => p.bot) ? ' ' + t('lv.andBots') : ''), pills('llevel', title, ['easy', 'normal', 'hard'].map(l => [l, t(`lv.${l}`)]), o.level, host), true);
 }
 const SETTINGS = {
   cards: (o, host, lb) => setRow(t('cd.handSize'), '', pills('lhand', t('cd.handSize'), numbers(C.RULES.handSizes), o.hand, host))
     + setRow(t('cd.hints'), t(o.hints ? 'cd.hintsOnSub' : 'cd.hintsOffSub'), switchHTML('lhints', t('cd.hints'), o.hints, host))
     + (lb.players.some(p => p.bot) ? levelRow(o, host, null) : ''),
-  quiz: (o, host) => {
+  quiz: (o, host, lb) => {
     const clocks = [[20, 'quiz.clockOn'], [45, 'quiz.clockRelaxed'], [0, 'quiz.clockOff']];
     return setRow(t('set.rounds'), '', pills('lrounds', t('set.rounds'), numbers([5, 7, 10]), o.rounds, host))
       + setRow(t('quiz.clock'), t(clocks.find(c => c[0] === o.clock)[1] + 'Sub'), pills('lclock', t('quiz.clock'), clocks.map(([v, k]) => [v, t(k)]), o.clock, host), true)
-      + levelRow(o, host, 'Quiz');
+      + levelRow(o, host, 'Quiz', lb);
   },
   impostor: (o, host) => setRow(t('im.clueRounds'), '', pills('lclues', t('im.clueRounds'), numbers([1, 2, 3]), o.clues, host))
     + setRow(t('im.tip'), t(o.tip ? 'im.tipOnSub' : 'im.tipOffSub'), switchHTML('ltip', t('im.tip'), o.tip, host))
     + levelRow(o, host, 'Star'),
-  career: (o, host) => setRow(t('cp.howMany'), '', pills('lrounds', t('cp.howMany'), numbers([5, 7, 10]), o.rounds, host)) + levelRow(o, host, 'Star'),
+  career: (o, host, lb) => setRow(t('cp.howMany'), '', pills('lrounds', t('cp.howMany'), numbers([5, 7, 10]), o.rounds, host)) + levelRow(o, host, 'Star', lb),
   mercato: (o, host, lb) => {
     const most = lb.players.length > 6 ? 5 : lb.players.length > 4 ? 7 : 11, size = Math.min(o.size, most);
     return setRow(t('mk.size'), t(size < o.size ? 'mk.sizeCut' : 'mk.size' + size, { n: size }), pills('lsize', t('mk.size'), numbers(Object.keys(MK.SHAPE).map(Number)), o.size, host))
@@ -543,7 +544,7 @@ function showLobby(){
       ${p.wins ? `<span class="lp-wins">🏆 ${p.wins}</span>` : ''}
       ${kickButtonHTML(p)}
     </div>`;
-  }).join('') + (host && (lb.game === 'cards' || lb.game === 'mercato') && players.length < lb.maxPlayers ? `<button type="button" class="btn btn-ghost add-bot" data-addbot="1">${esc(t('bot.add'))}</button>` : '');
+  }).join('') + (host && WITH_BOTS.includes(lb.game) && players.length < lb.maxPlayers ? `<button type="button" class="btn btn-ghost add-bot" data-addbot="1">${esc(t('bot.add'))}</button>` : '');
 
   $('lobby-table').innerHTML = lb.cup && lb.cup.played ? cupHTML(lb.cup) : '';
   const startBtn = $('btn-lobby-start'), wait = $('lobby-wait');
@@ -661,7 +662,7 @@ function renderGame(){
     const s = net.qz;
     if (s.phase === 'reveal' && s.reveal && s.round){
       const gl = $('oq-goalline');
-      if (gl) TB.renderGoalLine(gl, s.reveal.answer, goalLineEntries());
+      if (gl) TB.renderGoalLine(gl, s.reveal.answer, goalLineEntries(), revealIsNew());
     } else if (s.phase === 'question' && s.round && s.round.clock > 0){
       tick();
     }
@@ -687,6 +688,8 @@ function handleMysteryState(m){
   if (ms.endsAt) ensureTick();
   ms.phase = m.phase; ms.turnId = m.turnId; ms.picked = m.picked || [];
   ms.order = m.order || []; ms.pending = m.pending || null; ms.over = null;
+  if (ms.phase === 'pick') ms.overKey = ms.shownOver = '';
+  ms.mine = m.mine || null;                                // our own secret footballer, in a duel
   ms.pickSent = false; ms.askSent = false; ms.guessSent = false;
   net.hostId = m.hostId; net.game = 'mystery'; net.code = m.code; net.inRoom = true;
 
@@ -730,10 +733,11 @@ function handleMysteryOver(m){
   ms.mode = m.mode || 'duel'; ms.out = m.out || []; ms.misses = m.misses || [];
   ms.over = m; ms.phase = 'over'; ms.pending = null; ms.guessOpen = false; ms.guessSent = false;
   net.hostId = m.hostId; net.game = 'mystery'; net.code = m.code; net.inRoom = true;
+  const key = [m.winnerId, m.loserId, m.reason, m.guessId, ms.order.length].join(':'), ended = ms.overKey !== key;
+  ms.overKey = key;
   showGameScreen();
-  const key = [m.winnerId, m.loserId, m.reason, m.guessId, ms.order.length].join(':');
-  if (ms.overKey !== key){
-    ms.overKey = key;
+  if (ended){
+    if (ms.mode === 'group') Sound.riser();
     setTimeout(() => {
       if (TB.screen() !== 'screen-online-game' || !net.ms.over) return;
       if (m.winnerId === net.you){
@@ -741,7 +745,7 @@ function handleMysteryOver(m){
         Confetti.burst({ count: 110, x: 0.5, y: 0.34, power: 13, life: 2.5 });
         setTimeout(() => { if (TB.screen() === 'screen-online-game') Confetti.burst({ count: 55, x: 0.08, y: 0.5, dir: -Math.PI / 3.1, cone: 0.9, power: 14, life: 2.2 }); }, 240);
       } else Sound.ooh();
-    }, 180);
+    }, ms.mode === 'group' ? window.TB_JOURNEY.secondsToName * 1000 : 900);
   }
 }
 
@@ -904,14 +908,10 @@ function mysteryTurnViewHTML(){
     body = `<div class="panel wait-panel slim"><p class="wait-note"><span aria-hidden="true">⏳</span> ${esc(t('om.theirTurnSub', { name: opp.name }))}</p></div>${planHTML()}`;
   }
 
-  const includeNotes = ms.order.length > 0 && !(yourTurn && ms.guessOpen);
-  const notes = includeNotes
-    ? `<div class="panel ms-notes">
-        <h3 class="panel-title"><span>${esc(t('om.askedTitle'))}</span> <span class="count-pill">${ms.order.length}</span></h3>
-        <div class="ms-notes-list">${orderHTML()}</div>
-      </div>`
-    : '';
-  return banner + notes + body;
+  const about = ms.order.filter(q => q.by === you), aboutMe = ms.order.filter(q => q.by !== you), fresh = pending || '';
+  const mine = { owner: me, title: t('fo.yours'), order: aboutMe, star: ms.mine, note: ms.mine ? pName(ms.mine) : '', lit: !yourTurn };
+  const theirs = { owner: opp, title: t('ms.secretOf', { name: opp.name }), order: about, lit: yourTurn };
+  return banner + (yourTurn && ms.guessOpen ? body.replace('<div class="panel ms-pick-panel">', () => window.TB_FACE.clues(about) + '<div class="panel ms-pick-panel">') : window.TB_FACE.board([mine, theirs], { fresh }) + body);
 }
 
 /* ---- Group hunt: 3-8 players, one hidden star ---- */
@@ -997,7 +997,7 @@ function huntViewHTML(){
         <h2 class="ms-title">${esc(t('oh.guessTitle'))}</h2>
         <p class="ms-warn">${esc(t('oh.guessWarn'))}</p>
       </div>
-      ${pickBoxHTML(true)}
+      ${window.TB_FACE.clues(ms.order)}${pickBoxHTML(true)}
       <div class="ms-sticky ms-sticky-pair">
         <button class="btn btn-ghost" data-act="mguess-back" ${ms.guessSent ? 'disabled' : ''}>${esc(t('om.guessBack'))}</button>
         <button class="btn btn-gold" id="btn-om-confirm" data-act="mguess-confirm" ${(sel && !ms.guessSent) ? '' : 'disabled'}>${esc(ms.guessSent ? t('om.guessWait') : (sel ? t('om.guessConfirm', { name: pName(sel.id) }) : t('om.guessNeedPick')))}</button>
@@ -1031,25 +1031,23 @@ function huntViewHTML(){
   } else {
     body = out ? '' : planHTML();
   }
-  return head + (out ? `<p class="away-note" role="status">${esc(t('oh.youAreOut'))}</p>` : '') + huntNotesHTML() + body;
+  const missed = ms.misses.length ? `<p class="fo-missed">${ms.misses.map(x => `<span>✕ ${esc(pName(x.pid))}</span>`).join('')}</p>` : '';
+  const star = window.TB_FACE.board([{ title: t('oh.starWas'), order: ms.order, lit: true }], { fresh: ms.pending || '', extra: missed });
+  return head + (out ? `<p class="away-note" role="status">${esc(t('oh.youAreOut'))}</p>` : '') + star + body;
 }
+/* True only the first time the end of a match is drawn, so its animation plays once. */
+function overIsNew(){ const ms = net.ms, fresh = ms.shownOver !== ms.overKey; ms.shownOver = ms.overKey; return fresh; }
 function huntOverViewHTML(){
   const ms = net.ms, o = ms.over;
   const winner = ms.players.find(p => p.id === o.winnerId) || { id: o.winnerId, name: '?', color: 0 };
   const fp = o.star ? M.findPlayer(o.star) : null;
   const nat = fp ? NATIONS[fp.nat] : null;
   const reason = t(o.reason === 'correct' ? 'oh.overCorrect' : (o.reason === 'last' ? 'oh.overLast' : 'oh.overLeft'), { name: winner.name, star: pName(o.star) });
-  return `<div class="final-hero">
-      <p class="kicker">${esc(t('home.msTitle'))}</p>
-      <div class="trophy" aria-hidden="true">🏆</div>
+  return `${window.TB_JOURNEY.html({ clubs: [], count: 0, fresh: overIsNew(), reveal: { name: pName(o.star), nat: fp ? fp.nat : '', title: t('oh.starWas'), note: esc(nat ? nat[lang()] : ''), good: true } })}
+    <div class="final-hero">
       ${crestHTML(winner, 'crest-xl')}
       <h1 class="final-name">${esc(o.winnerId === net.you ? t('oh.youWin') : t('oh.wins', { name: winner.name }))}</h1>
       <p class="final-quip">${esc(reason)}</p>
-    </div>
-    <div class="ms-secret-card win">
-      <span class="msc-label">${esc(t('oh.starWas'))}</span>
-      <span class="msc-name">${esc(pName(o.star))}</span>
-      <span class="msc-sub">${esc(nat ? nat[lang()] : '')}</span>
     </div>
     ${scoreboardHTML(ms.players)}
     ${huntNotesHTML()}
@@ -1077,18 +1075,7 @@ function mysteryOverViewHTML(){
   else if (o.reason === 'correct') reason = t('om.overCorrect', { winner: winner.name, star: pName(secrets[loser.id]) });
   else reason = t('om.overWrong', { loser: loser.name, guess: pName(o.guessId), secret: pName(secrets[winner.id]) });
 
-  const stars = players.map(p => {
-    const fpid = secrets[p.id];
-    const fp = fpid ? M.findPlayer(fpid) : null;
-    const nat = fp ? NATIONS[fp.nat] : null;
-    const owner = p.name + (p.id === you ? ' (' + t('g.you') + ')' : '');
-    const info = fp && nat ? (isAr() ? POSITIONS[fp.pos].ar + ' · ' + nat.ar : POSITIONS[fp.pos].en + ' · ' + nat.en) : '';
-    return `<div class="ms-secret-card${p.id === o.winnerId ? ' win' : ''}">
-      <span class="msc-label">${esc(t('om.secretOf') + ' · ' + owner)}</span>
-      <span class="msc-name">${esc(fp ? pName(fp.id) : '—')}</span>
-      <span class="msc-sub">${esc(info)}</span>
-    </div>`;
-  }).join('');
+  const stars = window.TB_FACE.stars(players.map(p => ({ title: t('om.secretOf') + ' · ' + p.name + (p.id === you ? ' (' + t('g.you') + ')' : ''), star: secrets[p.id], won: p.id === o.winnerId })), overIsNew());
 
   return `<div class="final-hero">
       <p class="kicker">${esc(t('home.msTitle'))}</p>
@@ -1097,7 +1084,7 @@ function mysteryOverViewHTML(){
       <h1 class="final-name">${esc(iWon ? t('om.overYouWin') : t('om.overWin', { name: winner.name }))}</h1>
       <p class="final-quip">${esc(reason)}</p>
     </div>
-    <div class="ms-reveal-stars">${stars}</div>
+    ${stars}
     ${scoreboardHTML(players)}
     <div class="panel">
       <h3 class="panel-title">${esc(t('om.notes'))} <span class="count-pill">${ms.order.length}</span></h3>
@@ -1143,7 +1130,7 @@ function handleQuizState(m){
     stopTick();
     s.round = m.round; s.reveal = m.reveal; s.ready = m.ready || []; s.submitted = m.submitted || []; s.final = null;
     const key = s.roundKey + ':' + (m.round.isET ? 'et' + m.round.etCount : 'r' + m.round.no) + ':' + m.reveal.answer;
-    if (s.fxKey !== key){ s.fxKey = key; queueRevealFx(key); }
+    if (s.fxKey !== key){ s.fxKey = key; s.revealAt = resumed ? 0 : Date.now(); queueRevealFx(key); }
   } else if (m.phase === 'final'){
     stopTick();
     s.round = null; s.reveal = null; s.final = m.final; s.phase = 'final';
@@ -1166,7 +1153,7 @@ function queueRevealFx(key){
       if (mine.top) Confetti.burst({ count: 120, y: 0.32, power: 13, life: 2.2 });
       else if (mine.win) Confetti.burst({ count: 55, y: 0.42, power: 9.5, life: 1.4 });
     } else Sound.ooh();
-  }, 560);
+  }, TB.LINE_SECONDS * 1000);
 }
 function queueFinalFx(key){
   setTimeout(() => {
@@ -1316,6 +1303,8 @@ function quizQuestionHTML(){
     </div>`;
 }
 
+/* While the ball still rolls. A reveal that is drawn again after that shows its end at once. */
+function revealIsNew(){ return Date.now() - (net.qz.revealAt || 0) < 400; }
 function goalLineEntries(){
   const s = net.qz, rv = s.reveal;
   return (s.players || []).map(p => {
@@ -1363,16 +1352,18 @@ function quizRevealHTML(){
   const iReady = ready.indexOf(you) !== -1 || s.readyLocal;
   const readyDots = connected.map(p => `<span class="qp-dot${isReady(p) ? ' done' : ''}${p.id === you ? ' you' : ''}">${isReady(p) ? '✓ ' : ''}${esc(p.name)}</span>`).join('');
 
-  return `<div class="reveal-head">
+  return `<div class="oq-reveal${revealIsNew() ? ' line-first' : ''}"><div class="reveal-head">
       <p class="kicker">${esc(roundLabel + ' · ' + cat.emoji + ' ' + L(cat.name) + (rv.double ? ' · ' + t('quiz.doubleGoals') : ''))}</p>
       <p class="reveal-q">${esc(isAr() ? r.q.qAr : r.q.qEn)}</p>
+    </div>
+    <div class="panel gl-panel"><div class="gl" id="oq-goalline"></div></div>
+    <div class="reveal-head">
       <div class="reveal-answer">
         <span class="ans-num" id="oq-ans-num">${rv.answer}</span>
         <span class="ans-unit">${esc(isAr() ? r.q.unitAr : r.q.unitEn)}</span>
       </div>
       <p class="reveal-fact">${esc(isAr() ? rv.factAr : rv.factEn)}</p>
     </div>
-    <div class="panel gl-panel"><div class="gl" id="oq-goalline"></div></div>
     <div class="results">${rows}</div>
     <div class="panel quiz-standings">
       <h3 class="panel-title">${esc(t('oq.liveTable'))}</h3>
@@ -1381,7 +1372,7 @@ function quizRevealHTML(){
     <div class="og-continue">
       ${iReady ? `<p class="lobby-wait">${esc(t('oq.waitingReady'))}</p>` : `<button class="btn btn-primary btn-xl" data-act="qcontinue">${esc(t('oq.continue'))}</button>`}
       <div class="quiz-progress">${readyDots}</div>
-    </div>`;
+    </div></div>`;
 }
 
 function awardCard(icon, label, names, sub){
@@ -1754,8 +1745,15 @@ function handleCareerState(m){
   if (newRound){ ms.guessSel = null; ms.guessQuery = ''; }
   if (ev.kind === 'round') Sound.whistle('double');
   else if (ev.kind === 'club') Sound.pop();
-  else if (ev.kind === 'nobody') Sound.ooh();
-  else if (ev.kind === 'right'){ if (ev.by === net.you){ Sound.win(); Confetti.burst({ count: 70, x: 0.5, y: 0.34, power: 12, life: 2 }); } else Sound.lock(); }
+  else if (ev.kind === 'nobody' || ev.kind === 'right'){
+    const mine = ev.by === net.you, at = cp.round;
+    Sound.riser();
+    setTimeout(() => {
+      if (TB.screen() !== 'screen-online-game' || net.cp !== cp || cp.round !== at || cp.phase !== 'reveal') return;
+      if (!mine){ if (ev.by) Sound.lock(); else Sound.ooh(); return; }
+      Sound.win(); Confetti.burst({ count: 90, x: 0.5, y: 0.3, power: 12, life: 2.2 });
+    }, window.TB_JOURNEY.secondsToName * 1000);
+  }
   else if (ev.kind === 'wrong'){
     if (ev.by === net.you){ ms.guessSel = null; ms.guessQuery = ''; Sound.ooh(); }
     else toast(t('cp.wrong', { name: cpName(ev.by), guess: pName(ev.pid) }));
@@ -1767,34 +1765,34 @@ function handleCareerState(m){
     if (m.winners.indexOf(net.you) !== -1){ Sound.win(); Confetti.burst({ count: 110, x: 0.5, y: 0.34, power: 13, life: 2.5 }); }
   }
 }
-function careerClubsHTML(){
-  const cp = net.cp, last = cp.phase === 'play' ? cp.clubs.length - 1 : -1;
-  const shown = cp.clubs.map((c, i) => `<li class="cp-club${i === last ? ' new' : ''}">${window.TB_CLUBS.shield(c.en)}<span>${esc(L(c))}${c.loan ? ` <small>${esc(t('cp.loan'))}</small>` : ''}</span></li>`);
-  for (let i = cp.clubs.length; i < cp.count; i++) shown.push(`<li class="cp-club hid" aria-hidden="true">${window.TB_CLUBS.shield('')}</li>`);
-  return `<ol class="cp-path">${shown.join('')}</ol>`;
+/* The road, or the footballer stepping into the light. Each stop is animated once, however often the page is drawn. */
+function careerJourneyHTML(){
+  const cp = net.cp, key = [cp.round, cp.phase, cp.clubs.length].join(':'), fresh = cp.drawn !== key, round = t('cp.round', { n: cp.round, total: cp.total });
+  cp.drawn = key;
+  if (cp.phase !== 'reveal'){
+    return window.TB_JOURNEY.html({ clubs: cp.clubs, count: cp.count, fresh, head: round,
+      time: { left: Math.max(0, (cp.endsAt - Date.now() - cp.offset) / 1000), full: cp.seconds } });
+  }
+  const p = M.findPlayer(cp.star), by = cp.players.find(x => x.id === cp.scorerId);
+  return window.TB_JOURNEY.html({ clubs: cp.clubs, count: cp.count, fresh, reveal: { name: pName(cp.star), nat: p ? p.nat : '', title: `${round} · ${t('cp.itWas')}`, good: !!by,
+    note: by ? `${crestHTML(by, 'crest-sm')}<b>${esc(t(by.id === net.you ? 'cp.youGotIt' : 'cp.gotIt', { name: by.name }))}</b>` : `<b>${esc(t('cp.nobody'))}</b>` } });
 }
 function careerPointsHTML(){
   const cp = net.cp;
-  return `<div class="quiz-progress">${cp.players.slice().sort((a, b) => b.score - a.score).map(p =>
-    `<span class="qp-dot${p.id === net.you ? ' you' : ''}${p.out || !p.connected ? ' gone' : ''}">${cp.phase === 'play' && cp.locked.indexOf(p.id) !== -1 ? '✕ ' : ''}${esc(p.name)} <b>${p.score}</b></span>`).join('')}</div>`;
+  return `<div class="jr-runners">${cp.players.slice().sort((a, b) => b.score - a.score).map(p => {
+    const locked = cp.phase === 'play' && cp.locked.indexOf(p.id) !== -1, won = cp.phase === 'reveal' && cp.scorerId === p.id;
+    return `<span class="jr-run${p.id === net.you ? ' you' : ''}${p.out || !p.connected ? ' gone' : ''}${locked ? ' locked' : ''}${won ? ' won' : ''}">${crestHTML(p, 'crest-sm')}<b dir="auto">${esc(p.id === net.you ? t('g.you') : p.name)}</b><em>${locked ? '✕' : p.score}</em></span>`;
+  }).join('')}</div>`;
 }
 function careerViewHTML(){
   const cp = net.cp, ms = net.ms, me = cp.players.find(p => p.id === net.you) || { out: true };
   if (!cp.phase) return '';
   if (cp.phase === 'over') return careerOverHTML();
   const banner = (txt, on) => `<div class="turn-banner${on ? '' : ' opp'}"><span class="turn-dot" aria-hidden="true"></span><span>${esc(txt)}</span> <b id="om-clock"></b></div>`;
-  const head = `<div class="chip-row"><span class="chip chip-main">${esc(t('cp.round', { n: cp.round, total: cp.total }))}</span></div>`;
-  if (cp.phase === 'reveal'){
-    return `${head}${banner(t(cp.round < cp.total ? 'cp.nextSoon' : 'cp.resultSoon'), false)}
-      <div class="panel cp-panel"><p class="kicker">${esc(t('cp.itWas'))}</p><h2 class="ms-title">${esc(pName(cp.star))}</h2>
-        <p class="ms-note">${esc(cp.scorerId ? t(cp.scorerId === net.you ? 'cp.youGotIt' : 'cp.gotIt', { name: cpName(cp.scorerId) }) : t('cp.nobody'))}</p>
-        ${careerClubsHTML()}</div>
-      ${careerPointsHTML()}`;
-  }
+  if (cp.phase === 'reveal') return `${banner(t(cp.round < cp.total ? 'cp.nextSoon' : 'cp.resultSoon'), false)}${careerJourneyHTML()}${careerPointsHTML()}`;
   const locked = cp.locked.indexOf(net.you) !== -1, sel = ms.guessSel ? M.findPlayer(ms.guessSel) : null;
   const all = cp.clubs.length >= cp.count;
-  const top = `${head}${banner(t(all ? 'cp.lastCall' : 'cp.who', { n: cp.clubs.length, total: cp.count }), !locked && !me.out)}
-    <div class="panel cp-panel">${careerClubsHTML()}</div>${careerPointsHTML()}`;
+  const top = `${banner(t(all ? 'cp.lastCall' : 'cp.who'), !locked && !me.out)}${careerJourneyHTML()}${careerPointsHTML()}`;
   if (me.out) return `${top}<p class="away-note">${esc(t('im.watching'))}</p>`;
   if (locked) return `${top}<p class="away-note" role="status">${esc(t(all ? 'cp.lockedLast' : 'cp.locked'))}</p>`;
   return `${top}
@@ -1810,8 +1808,11 @@ function careerOverHTML(){
       <h1 class="final-name">${esc(title)}</h1>
       ${cp.reason === 'left' ? `<p class="final-quip">${esc(t('cp.left'))}</p>` : ''}
     </div>
-    <div class="panel"><h3 class="panel-title">${esc(t('cp.points'))}</h3><div class="lobby-players">${cp.players.slice().sort((a, b) => b.score - a.score).map(p =>
-      `<div class="lobby-player">${crestHTML(p, 'crest-sm')}<span class="lp-name">${esc(cpName(p.id))}</span><span class="lp-wins">${p.score}</span></div>`).join('')}</div></div>
+    ${net.cup && net.cup.table.some(r => r.champion) || !cp.winners.length ? '' : podiumHTML(topThree())}
+    ${(cp.log || []).length ? `<div class="panel"><h3 class="panel-title">${esc(t('cp.recap'))}</h3><ol class="jr-log">${cp.log.map(x => {
+      const p = M.findPlayer(x.star), by = cp.players.find(q => q.id === x.by);
+      return `<li>${p ? window.TB_JOURNEY.footballerShirt(p) : ''}<span><b dir="auto">${esc(pName(x.star))}</b><small>${esc(by ? t('cp.recapBy', { name: by.id === net.you ? t('g.you') : by.name, n: x.clubs }) : t('cp.nobody'))}</small></span>${by ? crestHTML(by, 'crest-sm') : '<i aria-hidden="true">✕</i>'}</li>`;
+    }).join('')}</ol></div>` : ''}
     ${scoreboardHTML(cp.players)}
     ${continueHTML()}`;
 }
