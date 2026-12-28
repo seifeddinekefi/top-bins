@@ -126,6 +126,38 @@ for (let s = 1; s <= 60; s++){
   ok(s.intro + s.play + 3 < s.round && s.intro + s.playFinal + 3 < s.final, 'there is time to see the result after the 90 minutes');
 }
 
+/* The football between the goals (public/js/mercato-play.js). */
+{
+  const Play = require('../public/js/mercato-play.js'), { findPlayer } = require('../public/js/mystery-data.js');
+  let close = 0, wrong = 0, away = 0, far = 0, share = 0, n = 0;
+  for (let i = 1; i <= 120; i++){
+    const g = play(4, 5, 7000 + i);
+    g.cup.played.forEach(m => {
+      if (m.goals.some((x, k) => k && x.min - m.goals[k - 1].min < 3)) close++;
+      const teams = [m.a, m.b].map(id => g.managers[id].team.map(x => ({ id: x.id, pos: findPlayer(x.id).pos })));
+      const events = m.goals.map(x => Object.assign({ goal: true }, x)).concat(m.chances, { min: 45.5, half: true }).sort((x, y) => x.min - y.min);
+      const make = () => Play.create({ key: 'k' + i + m.a, teams, events, step: 5 }), p = make();
+      if (JSON.stringify(p.touches) !== JSON.stringify(make().touches)) wrong++;
+      events.filter(e => !e.half).forEach(e => {
+        const t = p.touches.find(x => x.shot && x.min === e.min && x.side === e.side), at = t && p.spot(e.side, t.i, e.min);
+        if (!t || p.dots[t.side][t.i].id !== e.id) wrong++;
+        else if (e.side ? at[0] > 32 : at[0] < 68) far++;
+      });
+      for (let min = 0; min <= 90; min += 0.7){ const b = p.ball(min).at; if (!b.every(v => v >= 0 && v <= 100)) away++; }
+      const q = p.numbers(90, events.length);
+      if (q.ball[0] + q.ball[1] !== 100 || q.target.some((v, k) => v > q.shots[k]) || q.shots[0] + q.shots[1] !== events.length - 1 || m.ga > q.target[0] || m.gb > q.target[1]) wrong++;
+      share += q.ball[0]; n++;
+    });
+  }
+  ok(!close, 'there is always time between two goals');
+  ok(!wrong, 'the passes lead to the right footballer, and the match numbers fit the score');
+  ok(!far, 'every shot is taken near the goal');
+  ok(!away, 'the ball never leaves the pitch');
+  ok(share / n > 40 && share / n < 60, 'no side is given more of the ball than the other');
+  const goal = (side, id) => ({ side, id });
+  ok(['first', 'level', 'lead', 'more', 'hat'].join() === [[goal(0, 'a')], [goal(0, 'a'), goal(1, 'b')], [goal(0, 'a'), goal(1, 'b'), goal(1, 'c')], [goal(0, 'a'), goal(0, 'b')], [goal(0, 'a'), goal(0, 'a'), goal(0, 'a')]].map(Play.meaning).join(), 'a goal is announced for what it is');
+}
+
 /* ---------- Fairness, only a rough guard: exact numbers move with the ratings ---------- */
 {
   let best = 0; const N = 600;
