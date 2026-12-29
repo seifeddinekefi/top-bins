@@ -175,7 +175,7 @@ const STR = {
   'mk.havePos': ['You don’t need another one here: {pos}.', 'لا تحتاج إلى المزيد في هذا المركز: {pos}.'],
   'mk.tooDear': ['Too expensive. You can bid up to {n}.', 'السعر مرتفع. يمكنك المزايدة حتى {n}.'],
   'mk.watching': ['You’re watching. You play in the next match.', 'أنت تشاهد الآن وستلعب في المباراة التالية.'],
-  'mk.money': ['You have {n}. You can bid up to {max}.', 'لديك {n}. يمكنك المزايدة حتى {max}.'],
+  'mk.yours': ['Your money', 'رصيدك'], 'mk.upTo': ['You can bid up to', 'أقصى مزايدة لك'], 'mk.ifYours': ['Left if you win him', 'يبقى لك إن فزت به'],
   'mk.teamFull': ['Your team is complete', 'فريقك مكتمل'],
   'mk.st_top': ['Highest', 'الأعلى'], 'mk.st_out': ['Out', 'انسحب'], 'mk.st_full': ['Full', 'مكتمل'], 'mk.st_choosing': ['Choosing', 'يختار'],
   'mk.sold': ['Sold!', 'تم البيع!'],

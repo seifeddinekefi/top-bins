@@ -120,7 +120,7 @@ function seatsHTML(){
     const st = stateOf(p), top = st === 'top', drop = mid ? Math.pow((i - mid) / mid, 2) : 0;
     return `<div class="mk-seat ${st}${p.connected || p.bot ? '' : ' away'}" data-seat="${p.id}" style="--drop:${drop.toFixed(2)}">
       <span class="mk-paddle">${top ? esc(money(s.lot.price)) : st === 'out' ? '✋' : st === 'full' ? '✓' : ''}</span>
-      ${crestHTML(p, 'crest-sm')}<b dir="auto">${esc(p.name)}</b><small>${esc(money(p.money))}</small>${st ? `<span class="sr">${esc(t(`mk.st_${st}`))}</span>` : ''}</div>`;
+      ${crestHTML(p, 'crest-sm')}<b dir="auto">${esc(p.name)}</b><small class="mk-cash">${esc(money(p.money))}</small>${st ? `<span class="sr">${esc(t(`mk.st_${st}`))}</span>` : ''}</div>`;
   }).join('');
 }
 function leadHTML(){
@@ -154,10 +154,17 @@ function auctionHTML(){
       <div class="mk-block" id="mk-block"><div class="mk-ring" id="mk-ring"><b id="mk-price" aria-live="polite"></b><small id="mk-secs"></small></div><div class="mk-lead" id="mk-lead"></div></div>
       ${stamp}
     </div></div>
+    ${p ? `<div class="mk-dock"><div class="mk-wallet" id="mk-wallet"></div><div class="mk-acts" id="mk-acts">${STEPS.map(n => `<button class="btn ${n === 1 ? 'btn-gold' : 'btn-ghost'}" type="button" data-act="mk-bid" data-step="${n}"><b></b><small></small></button>`).join('')}
+      <button class="btn btn-ghost mk-out" type="button" data-act="mk-pass"><b aria-hidden="true">✋</b><small>${esc(t('mk.out'))}</small></button></div></div>` : ''}
     <p class="mk-note" id="mk-note" role="status"></p>
-    ${p ? `<div class="mk-acts" id="mk-acts">${STEPS.map(n => `<button class="btn ${n === 1 ? 'btn-gold' : 'btn-ghost'}" type="button" data-act="mk-bid" data-step="${n}"><b></b><small></small></button>`).join('')}
-      <button class="btn btn-ghost mk-out" type="button" data-act="mk-pass"><b aria-hidden="true">✋</b><small>${esc(t('mk.out'))}</small></button></div>
-    <div class="panel mk-mine"><ul class="mk-squad" id="mk-squad">${squadHTML(p)}</ul></div>` : ''}`;
+    ${p ? `<div class="panel mk-mine"><ul class="mk-squad" id="mk-squad">${squadHTML(p)}</ul></div>` : ''}`;
+}
+/* My money is always on screen, right above the buttons: what I have, and how far I can go for this footballer. */
+function walletHTML(p){
+  const lot = s.lot, lead = lot.by === net.you && s.phase !== 'sold', paid = s.phase === 'sold' && lot.by === net.you;
+  const side = !empty(p) ? ['', t('mk.teamFull')] : lead ? [t('mk.ifYours'), money(p.money - lot.price)] : [t('mk.upTo'), money(p.max)];
+  return `<span class="mk-purse"><i aria-hidden="true">💰</i><span><small>${esc(t('mk.yours'))}</small><b>${esc(money(p.money))}</b></span>${paid ? `<em>${esc('\u2066−\u2069' + money(lot.price))}</em>` : ''}</span>
+    <span class="mk-upto"><small>${esc(side[0])}</small><b>${esc(side[1])}</b></span>`;
 }
 /* The buttons stay the same elements while the price moves; only their words change. */
 function drawBid(pop){
@@ -176,7 +183,11 @@ function drawBid(pop){
     });
     acts.querySelector('.mk-out').disabled = !live || !p.left[s.lot.pos] || s.lot.by === net.you || s.lot.outs.includes(net.you) || !!s.sent;
   }
-  el('mk-note').textContent = s.note || why || (p ? (empty(p) ? t('mk.money', { n: money(p.money), max: money(p.max) }) : t('mk.teamFull')) : '');
+  el('mk-note').textContent = s.note || why;
+  if (p){
+    const box = el('mk-wallet'), html = walletHTML(p);
+    if (s.wallet !== html || !box.firstChild) box.innerHTML = s.wallet = html;
+  }
   el('mk-note').classList.toggle('hot', !!s.note);
   el('mk-managers').innerHTML = seatsHTML();
 }
