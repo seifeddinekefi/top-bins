@@ -134,13 +134,22 @@ const secs = n => window.TB_I18N.t('g.secs', { n });
 
 /* The highest place under the top bar where a message covers no button, box or "your turn" line. */
 function toastSpot(el){
-  const box = s => Array.from(document.querySelectorAll(s)).map(x => x.getBoundingClientRect()).filter(r => r.height && r.bottom > 0 && r.top < innerHeight);
+  /* A card that is still sliding counts where it will land, not where it is now. */
+  const rest = x => {
+    const r = x.getBoundingClientRect();
+    if (!x.classList.contains('fcard') || !x.getAnimations || !x.getAnimations().length) return r;
+    const m = new DOMMatrix(getComputedStyle(x).transform), w = x.offsetWidth, h = x.offsetHeight;
+    const left = r.left + (r.width - w) / 2 - m.m41, top = r.top + (r.height - h) / 2 - m.m42;
+    return { left, top, right: left + w, bottom: top + h, width: w, height: h };
+  };
+  const box = s => Array.from(document.querySelectorAll(s)).map(rest).filter(r => r.height && r.bottom > 0 && r.top < innerHeight);
   const bar = box('.screen.active > .topbar, .screen.active > .og-top, .screen.active > .home-top')[0];
   const people = box('.screen.active .tb-seat, .screen.active .fcard, .screen.active .jr-runners, .screen.active .fo');
   const busy = box('.screen.active button, .screen.active input, .screen.active select, .screen.active .turn-banner, .screen.active .who-row, .screen.active .jr, .screen.active [role="alert"]');
   const w = el.offsetWidth, h = el.offsetHeight, x = (innerWidth - w) / 2, first = Math.max(12, bar ? bar.bottom + 6 : 0);
   const free = (list, y) => !list.some(r => r.left < x + w && r.right > x && r.top < y + h + 2 && r.bottom > y - 2);
-  for (const list of [busy.concat(people), busy])           // best is a place that hides no player and no card either
+  const text = box('.screen.active .cd-last');
+  for (const list of [busy.concat(people, text), busy.concat(people), busy])           // best is a place that hides no player, no card and no text either
     for (let y = first; y + h < innerHeight - 12; y += 4) if (free(list, y)) return y;
   return first;
 }

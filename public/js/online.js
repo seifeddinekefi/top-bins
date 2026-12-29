@@ -1463,6 +1463,8 @@ function quizFinalHTML(){
 function cName(id){ return C.cardName(id, lang()); }
 const HOW_KEY = 'cd.how_', KIND_KEY = 'cd.kind_';
 function linkText(k){ return k ? t(HOW_KEY + k.how, { a: cName(k.a), b: cName(k.b), x: cName(k.x) }) : ''; }
+/* The sentence about a player, or its "You ..." form when it is about this phone's player. */
+function cdSay(key, id, vars){ return t(id === net.you ? key + 'You' : key, Object.assign({ name: cdName(id) }, vars)); }
 function cdName(id){ const p = net.cd.players.find(x => x.id === id); return p ? (id === net.you ? t('g.you') : p.name) : ''; }
 
 function handleCardsState(m){
@@ -1478,7 +1480,10 @@ function handleCardsState(m){
   else if (ev.kind && ev.kind !== 'last' && ev.kind !== 'caught' && !(ev.kind === 'draw' && !ev.passed)) cd.prev = { by: ev.by, did: ev.kind === 'play' ? 'played' : ev.drawn ? 'drew' : 'passed' };
   if (m.phase === 'turn') ensureTick(); else stopTick();
   if (cd.turnId !== net.you && wasTurn === net.you) TB.hideToast();         // "You can play now" is over
-  if (ev.kind === 'draw' && ev.by === net.you && ev.drawn) toast(t(ev.passed ? 'cd.youDrewPass' : 'cd.youDrew', { card: cName(cd.hand[cd.hand.length - 1].id) }));
+  if (ev.kind === 'draw' && ev.by === net.you && ev.drawn){              // only my phone knows which card it was
+    ev.mine = cd.hand[cd.hand.length - 1].id;
+    if (ev.passed) toast(t('cd.youDrewPass', { card: cName(ev.mine) }));    // the next move soon replaces the line under the table
+  }
   const was = TB.screen() === 'screen-online-game' ? FX.before() : null;
   showGameScreen();
   FX.after(was, ev, { you: net.you, turnId: cd.turnId, wasTurn, owed: cd.owed, kind: ev.card && C.CARDS[ev.card].kind, over: m.phase === 'over', name: cdName });
@@ -1494,14 +1499,13 @@ function noteLastCards(before){
   Object.keys(cd.calls).forEach(id => {
     if (!open(id) || (before[id] === 'open' && cd.callAt[id])) return;
     cd.callAt[id] = Date.now();
-    if (id === net.you) toast(t('cd.lastCardYou'));
-    else setTimeout(() => { if (net.game === 'cards' && net.cd === cd && cd.phase === 'turn' && open(id)) renderGame(); }, C.RULES.catchAfterMs + 150);
+    if (id !== net.you) setTimeout(() => { if (net.game === 'cards' && net.cd === cd && cd.phase === 'turn' && open(id)) renderGame(); }, C.RULES.catchAfterMs + 150);
   });
   Object.keys(cd.callAt).forEach(id => { if (!open(id)) delete cd.callAt[id]; });
 }
 function lastCardHTML(){
   const cd = net.cd, me = cd.players.find(p => p.id === net.you) || {};
-  if (cd.calls[net.you] === 'open') return `<button type="button" class="btn btn-gold cd-call" data-act="clast">${esc(t('cd.sayLast'))}</button>`;
+  if (cd.calls[net.you] === 'open') return `<button type="button" class="btn btn-gold cd-call" data-act="clast">${esc(t('cd.sayLast'))}<small>${esc(t('cd.sayLastWhy'))}</small></button>`;
   if (me.out || net.watching) return '';
   return cd.players.filter(p => cd.calls[p.id] === 'open' && Date.now() - cd.callAt[p.id] >= C.RULES.catchAfterMs)
     .map(p => `<button type="button" class="btn cd-call cd-catch" data-act="ccatch" data-id="${p.id}">${esc(t('cd.catch', { name: p.name }))}</button>`).join('');
@@ -1523,21 +1527,23 @@ function cardHTML(id, extra){
 }
 function lastMoveText(){
   const e = net.cd.last; if (!e) return t('cd.firstCard');
-  const name = cdName(e.by);
   if (e.kind === 'play'){
-    const what = t('cd.played', { name, card: cName(e.card) });
+    const what = cdSay('cd.played', e.by, { card: cName(e.card) });
     const why = e.link.how === 'any' ? '' : ' ' + linkText(e.link);
-    const skip = e.skipped ? ' ' + t('cd.skipped', { name: cdName(e.skipped) }) : (C.CARDS[e.card].kind === 'sub' ? ' ' + t('cd.reversed') : '');
-    const more = e.took ? ' ' + t('cd.took', { name: cdName(e.took.id), n: e.took.n }) : e.target ? ' ' + t('cd.swapped', { name: cdName(e.target) }) : '';
+    const skip = e.skipped ? ' ' + cdSay('cd.skipped', e.skipped) : (C.CARDS[e.card].kind === 'sub' ? ' ' + t('cd.reversed') : '');
+    const more = e.took ? ' ' + cdSay('cd.took', e.took.id, { n: e.took.n })
+      : e.target ? ' ' + (e.target === net.you ? t('cd.swappedWithYou', { name: cdName(e.by) }) : cdSay('cd.swapped', e.by, { other: cdName(e.target) }))
+      : C.CARDS[e.card].kind === 'pen' && net.cd.owed && net.cd.turnId !== net.you ? ' ' + t('cd.owedOther', { name: cdName(net.cd.turnId), n: net.cd.owed }) : '';
     return what + why + skip + more;
   }
-  if (e.kind === 'wrong') return t('cd.wrong', { name, card: cName(e.card), top: cName(e.against) });
-  if (e.kind === 'draw') return t('cd.drew', { name });
-  if (e.kind === 'penalty') return t('cd.took', { name, n: e.drawn });
-  if (e.kind === 'last') return t('cd.saidLast', { name });
-  if (e.kind === 'caught') return t('cd.caught', { target: cdName(e.target), n: e.drawn });
-  if (e.missed > 1) return t('cd.missed', { name, n: e.missed, max: C.RULES.missedTurns });
-  return t(e.timeUp ? 'cd.timeUp' : 'cd.passed', { name });
+  if (e.kind === 'wrong') return cdSay('cd.wrong', e.by, { card: cName(e.card), top: cName(e.against) });
+  if (e.mine) return t(e.passed ? 'cd.youDrewPass' : net.cd.hints ? 'cd.youDrew' : 'cd.youDrewAny', { card: cName(e.mine) });
+  if (e.kind === 'draw') return cdSay(e.passed ? 'cd.drewPass' : 'cd.drew', e.by);
+  if (e.kind === 'penalty') return cdSay('cd.took', e.by, { n: e.drawn });
+  if (e.kind === 'last') return cdSay('cd.saidLast', e.by);
+  if (e.kind === 'caught') return e.by === net.you ? t('cd.caughtByYou', { name: cdName(e.target), n: e.drawn }) : cdSay('cd.caught', e.target, { by: cdName(e.by), n: e.drawn });
+  if (e.missed > 1) return cdSay(e.missed >= C.RULES.missedTurns ? 'cd.missedOut' : 'cd.missed', e.by, { n: e.missed, max: C.RULES.missedTurns });
+  return cdSay(!e.timeUp ? 'cd.passed' : e.drawn ? 'cd.timeUpDrew' : 'cd.timeUp', e.by);
 }
 /* Everyone sits around the table in playing order, with this phone's player at the bottom. */
 const WAY_SVG = '<svg viewBox="0 0 100 100" preserveAspectRatio="none"><rect x="1" y="1" width="98" height="98" rx="49" ry="49" pathLength="100"/></svg>';
@@ -1551,7 +1557,7 @@ function seatsHTML(){
   const cd = net.cd, next = FX.nextOf(cd.players, cd.turnId, cd.dir), was = cd.prev && cd.prev.by;
   return FX.around(cd.players, net.you).map(({ p, x, y }) => {
     const role = p.id === cd.turnId ? 'now' : p.id === next ? 'next' : p.id === was ? 'was' : '';
-    const tag = role === 'now' ? t('tb.now') : role === 'next' ? t('tb.next') : role ? t(DID[cd.prev.did]) : '';
+    const tag = role === 'now' ? cdSay('tb.now', p.id) : role === 'next' ? t('tb.next') : role ? cdSay(DID[cd.prev.did], p.id) : '';
     return `<div class="tb-seat ${role}${p.id === net.you ? ' you' : ''}${p.connected ? '' : ' gone'}" data-seat="${p.id}" style="--x:${x};--y:${y}">
       <span class="tb-face">${crestHTML(p)}<b class="tb-count${p.cards === 1 ? ' one' : ''}" aria-label="${esc(t('tb.cards', { n: p.cards }))}">${p.cards}</b></span>
       ${seatNameHTML(p, tag)}
@@ -1601,7 +1607,7 @@ function cardsViewHTML(){
 }
 function cardsOverHTML(){
   const cd = net.cd, w = cd.players.find(p => p.id === cd.winnerId) || { name: '?', color: 0 };
-  const reason = t({ empty: 'cd.overEmpty', left: 'cd.overLeft' }[cd.reason], { name: w.name });
+  const reason = cd.reason === 'empty' ? cdSay('cd.overEmpty', cd.winnerId) : t('cd.overLeft');
   return `<div class="final-hero">
       <p class="kicker">${esc(t('home.cdTitle'))}</p>
       ${cd.reason === 'empty' ? `<div class="win-card">${cardHTML(cd.top, { cls: ' big' })}</div>` : '<div class="trophy" aria-hidden="true">🏆</div>'}
