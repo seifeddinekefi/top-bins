@@ -552,6 +552,7 @@ html[lang="ar"] #screen-mind .topbar h2{font-size:1.35rem;white-space:nowrap}
 /* ---------- Room: the host's Start button is always in reach ---------- */
 .lobby-actions{display:contents}
 #btn-lobby-start{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));z-index:20}
+#btn-lobby-start:disabled{position:static}
 .lobby-share .btn{min-height:44px}
 
 /* ---------- Link-Up: the whole hand in view ---------- */
@@ -698,7 +699,11 @@ html[lang="ar"] .fx-moment b{font-style:normal;line-height:1.25}
 .set-text>b{font-family:var(--font-d);font-weight:900;font-size:1.2rem;line-height:1.1;text-transform:uppercase}
 .set-chips{display:flex;flex-wrap:wrap;gap:5px}
 .set-chips span{padding:3px 8px;border-radius:8px;font-size:.76rem;font-weight:600;line-height:1.3;color:var(--ink-dim);background:rgba(0,0,0,.3)}
-.set-edit{flex:0 0 auto;padding:8px 12px;border-radius:10px;font-size:.84rem;font-weight:700;color:var(--lime);background:rgba(198,255,58,.12)}
+.set-edit{flex:0 0 auto;padding:8px 12px;border-radius:10px;font-size:.95rem;font-weight:800;color:var(--gold);background:rgba(255,211,77,.14);border:1.5px solid var(--gold)}
+.set-edit i{font-style:normal}
+.lobby-set-panel{padding-block:12px}.lobby-set-panel .set-open{margin-top:0}
+#lobby-hints .set-row,.og-hints .set-row{min-height:56px;padding:8px 2px 0;border:0}
+.og-hints{flex:1 1 100%;padding:2px 14px 8px;border-radius:16px;background:rgba(255,255,255,.07);border:1px solid var(--line-strong)}
 /* The dialog is the dark layer over the whole screen and .sheet-card is the window in it. Its height comes
    from that layer, and .sheet-body has flex-basis auto: with "flex:1" iPhones squeeze it to nothing. */
 .sheet{display:none;position:fixed;top:0;right:0;bottom:0;left:0;z-index:150;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;color:var(--ink);background:rgba(0,0,0,.65);overflow:hidden}

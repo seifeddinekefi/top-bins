@@ -340,6 +340,7 @@ function handleServer(m){
     case 'mysteryOver': handleMysteryOver(m); break;
     case 'quizState': handleQuizState(m); break;
     case 'cardsState': handleCardsState(m); break;
+    case 'cardsHints': toast(t(m.on ? 'cd.hintsNowOn' : 'cd.hintsNowOff')); break;
     case 'impostorState': handleImpostorState(m); break;
     case 'careerState': handleCareerState(m); break;
     case 'mercatoState': handleMercatoState(m); break;
@@ -475,7 +476,7 @@ function rulesHTML(lb){
 function settingsChips(lb){
   const o = lb.options, crowd = lb.players.length > 2, level = t(`lv.${o.level}`);
   const now = {
-    cards: () => [t('cd.optSummary', { n: o.hand }), t(o.hints ? 'cd.hintsOn' : 'cd.hintsOff')],
+    cards: () => [t('cd.optSummary', { n: o.hand })],
     quiz: () => [t('on.optionsSummary', { rounds: o.rounds, clock: o.clock > 0 ? TB.secs(o.clock) : t('on.noClock') }), level],
     impostor: () => [t('im.optSummary', { n: o.clues }), level],
     career: () => [t('cp.optSummary', { n: o.rounds }), level],
@@ -484,6 +485,8 @@ function settingsChips(lb){
   };
   return now[lb.game]().concat(o.cup ? t('cu.n', { n: o.cup }) : []);
 }
+/* Link-Up hints have their own switch, in the room and in the menu during a match. */
+function hintsRow(on, host){ return setRow('💡 ' + t('cd.hints'), t(on ? 'cd.hintsOnSub' : 'cd.hintsOffSub'), switchHTML('lhints', t('cd.hints'), on, host)); }
 function openSettings(){
   const d = $('lobby-set'); if (d.hasAttribute('open')) return;
   Sound.pop(); renderSettings();
@@ -520,9 +523,14 @@ function showLobby(){
   $('lobby-code').textContent = lb.code;
   const crowd = (lb.players || []).length > 2;
   $('lobby-set-title').textContent = t(host ? 'set.edit' : 'set.see');
+  $('lobby-set-gear').textContent = host ? '⚙️' : '📖';
   $('lobby-set-ico').textContent = GAME_ICONS[lb.game];
   $('lobby-set-now').textContent = t(GAME_TITLES[lb.game]);
   $('lobby-set-chips').innerHTML = settingsChips(lb).map(c => `<span>${esc(c)}</span>`).join('');
+  const hintBox = $('lobby-hints'), hadFocus = hintBox.contains(document.activeElement);
+  hintBox.hidden = lb.game !== 'cards';
+  hintBox.innerHTML = lb.game === 'cards' ? hintsRow(lb.options.hints, host) : '';
+  if (hadFocus && hintBox.querySelector('button')) hintBox.querySelector('button').focus({ preventScroll: true });
   if ($('lobby-set').hasAttribute('open')) renderSettings();
   const qr = $('lobby-qr');
   if (host && net.qr){ if (qr.getAttribute('src') !== net.qr) qr.src = net.qr; qr.hidden = false; } else { qr.hidden = true; qr.removeAttribute('src'); }
@@ -613,6 +621,9 @@ function renderPeople(){
   if (!net.moreOpen) net.peopleOpen = false;
   $('btn-og-more').setAttribute('aria-expanded', String(!!net.moreOpen)); $('og-more').hidden = !net.moreOpen;
   if (btn.hidden) net.peopleOpen = false;
+  const hints = $('og-hints'), key = net.game === 'cards' && net.cd.phase === 'turn' && !net.watching ? net.cd.hints + '|' + host + document.documentElement.lang : '';
+  hints.hidden = !key;
+  if (hints.dataset.key !== key){ hints.dataset.key = key; hints.innerHTML = key ? hintsRow(net.cd.hints, host) : ''; }
   btn.setAttribute('aria-expanded', String(!!net.peopleOpen));
   box.hidden = !net.peopleOpen;
   box.innerHTML = net.peopleOpen ? `<h3 class="panel-title">${esc(t('on.manage'))}</h3><div class="lobby-players">${others.map(p =>
@@ -1989,6 +2000,8 @@ function bind(){
   $('lobby-options').addEventListener('click', onLobbyOptionsClick);
   $('lobby-games').addEventListener('click', onLobbyOptionsClick);
   $('btn-lobby-set').addEventListener('click', openSettings);
+  $('lobby-hints').addEventListener('click', onLobbyOptionsClick);
+  $('og-hints').addEventListener('click', e => { const b = e.target.closest('[data-lhints]'); if (b){ Sound.pop(); sendMsg({ type: 'setHints', on: b.dataset.lhints === '1' }); } });
   $('btn-set-x').addEventListener('click', closeSettings);
   $('btn-set-done').addEventListener('click', closeSettings);
   $('lobby-set').addEventListener('click', e => { if (e.target === e.currentTarget) closeSettings(); });   // a tap outside the sheet

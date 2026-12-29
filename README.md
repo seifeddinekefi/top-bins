@@ -158,7 +158,7 @@ Play a card that connects to the last one. No card fits? Take one from the deck:
 - **Look:** clubs get a shield and countries and footballers a shirt, drawn by `public/js/kit-art.js` in the colours of `CLUB_KITS` and `NATION_KITS` (`public/js/cards-data.js`). Shapes and letters are our own: no real badges, shirt designs or sponsors.
 - **Last card!** With one card left, press the button. Two seconds later the others can catch you if you haven't, and you draw 2.
 - **Time:** 45 seconds a turn; running out draws a card and passes. If the player whose turn it is loses connection, the turn is cut to 15 seconds.
-- **Room settings:** 5, 7 or 10 cards each. Hints on lights up the cards that fit; hints off means a wrong card costs one extra card and the turn.
+- **Room settings:** 5, 7 or 10 cards each. Hints are off by default: a wrong card costs one extra card and the turn. With hints on, the cards that fit light up. The host can switch them in the room or during a match (⚙️).
 
 To change the rules or the deck, edit `RULES` and the card tables at the top of `public/js/cards-data.js`; the extra footballers and the coaches are in `public/js/cards-people.js`. The rules engine is `lib/cards-game.js`.
 

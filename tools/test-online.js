@@ -774,12 +774,19 @@ async function testCards(){
   const by = { [jA.you]: A, [jB.you]: B };
   const st = (c, pred, from) => c.wait(m => m.type === 'cardsState' && (!pred || pred(m)), 4000, from);
   B.send({ type: 'setOptions', options: { hand: 10 } });
+  A.send({ type: 'setOptions', options: { hand: 7 } });
+  ok((await A.wait(m => m.type === 'lobby' && m.options.hand === 7)).options.hints === false, 'hints are off until the host turns them on');
   A.send({ type: 'setOptions', options: { hand: 5, hints: false } });
   const lb = await B.wait(m => m.type === 'lobby' && m.options.hand === 5);
   ok(lb.options.hints === false && !B.msgs.some(m => m.options && m.options.hand === 10), 'only the host sets hand size and hints');
   A.send({ type: 'start' });
   let a = await st(A), b = await st(B);
   ok(a.hand.length === 5 && b.hand.length === 5 && a.top === b.top, 'both get their cards and the same table');
+  { const f = B.mark(); B.send({ type: 'setHints', on: true }); A.send({ type: 'setHints', on: true });
+    ok((await st(B, m => m.hints, f)).hints && B.msgs.slice(f).filter(m => m.type === 'cardsHints').length === 1, 'the host can turn hints on during a match, and everyone is told');
+    const g = B.mark(); A.send({ type: 'setHints', on: false }); await st(B, m => !m.hints, g);
+    const h = B.mark(); B.send({ type: 'setHints', on: true }); await new Promise(r => setTimeout(r, 120));
+    ok(!B.msgs.slice(h).some(m => m.type === 'cardsHints'), 'the other players cannot change hints'); }
   const extra = Object.keys(a).filter(k => k !== 'hand');
   ok(!extra.some(k => b.hand.some(c => JSON.stringify(a[k]).includes('"uid":' + c.uid))) && a.players[1].cards === 5, 'only the number of cards in other hands is shared');
   let cur = by[a.turnId], other = cur === A ? B : A, from = other.mark();

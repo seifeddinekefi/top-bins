@@ -168,7 +168,7 @@ function sanitizeOptions(o, base){
   const rounds = [5, 7, 10].includes(Number(o && o.rounds)) ? Number(o.rounds) : (b.rounds || 7);
   const clock = [0, 20, 45].includes(Number(o && o.clock)) ? Number(o.clock) : (b.clock != null ? b.clock : 20);
   const hand = CARDS.RULES.handSizes.includes(Number(o && o.hand)) ? Number(o.hand) : (b.hand || CARDS.RULES.handSize);
-  const hints = o && typeof o.hints === 'boolean' ? o.hints : b.hints !== false;
+  const hints = o && typeof o.hints === 'boolean' ? o.hints : b.hints === true;       // off until the host turns them on
   const clues = Impostor.RULES.clueRounds.includes(Number(o && o.clues)) ? Number(o.clues) : (b.clues || Impostor.RULES.defaultClueRounds);
   const tip = o && typeof o.tip === 'boolean' ? o.tip : b.tip !== false;
   const level = LEVELS.includes(o && o.level) ? o.level : (b.level || 'normal');
@@ -492,6 +492,17 @@ function handleSetOptions(ws, msg){
   room.options = sanitizeOptions(msg.options, room.options);
   if (room.options.cup !== cup) room.cup = null;          // a different length starts a new tournament
   broadcastLobby(room);
+}
+
+/* Link-Up hints are the one setting the host can also change during a match: playing alone starts without a lobby. */
+function handleSetHints(ws, msg){
+  const room = requireRoom(ws); const player = requirePlayer(room, ws);
+  if (!room || !player || room.hostId !== player.id || typeof msg.on !== 'boolean') return;
+  const g = room.game === 'cards' && room.state === 'playing' && room.cards;
+  if (!g || g.winnerId || g.hints === msg.on) return;
+  room.options.hints = g.hints = msg.on;
+  broadcast(room, { type: 'cardsHints', on: msg.on });
+  broadcastCards(room);
 }
 
 /* The host can change game between matches; everyone stays in the room. */
@@ -1493,6 +1504,7 @@ wss.on('connection', (ws, req) => {
         case 'hb': send(ws, { type: 'hb' }); break;
         case 'leave': handleLeave(ws); break;
         case 'setOptions': handleSetOptions(ws, msg); break;
+        case 'setHints': handleSetHints(ws, msg); break;
         case 'setGame': handleSetGame(ws, msg); break;
         case 'start': handleStart(ws); break;
         case 'addBot': handleAddBot(ws); break;
