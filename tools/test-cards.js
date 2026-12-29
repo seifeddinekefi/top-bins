@@ -193,6 +193,13 @@ for (let k = 0; k < 300; k++){
   ok(/fx\.reverse/.test(say({ kind: 'play', by: 'a' }, { kind: 'sub' }).small), 'a change of direction');
   ok(say({ kind: 'play', by: 'b', target: 'a' }, { kind: 'swap' }).small === 'B ⇄ A', 'a swap names both players');
   ok(say({ kind: 'caught', by: 'b', target: 'a', drawn: 2 }).hit === 'a', 'being caught');
+  ok(say({ kind: 'caught', by: 'b', target: 'a', drawn: 2 }).strip && say({ kind: 'last', by: 'b' }).strip && !say({ kind: 'play', by: 'b', target: 'a' }, { kind: 'swap' }).strip,
+    'calls that can come during someone else\'s turn never cover the card in the middle');
+  /* ---- the line under the table speaks to me as "You", in both languages ---- */
+  const read = f => fs.readFileSync(path.join(__dirname, '../public/js', f), 'utf8'), words = read('i18n.js');
+  const calls = read('online.js').split('\n').filter(l => !l.startsWith('function cdSay')).join('\n').match(/cdSay\([^;]*?e\.by|cdSay\([^;]*?(?:skipped|took\.id|target|winnerId)/g) || [];
+  const said = [...new Set(calls.join(' ').match(/cd\.\w+/g))].filter(k => words.includes(`'${k}':`) && !/You$/.test(k));
+  ok(said.length >= 12 && said.every(k => words.includes(`'${k}You':`)), 'every sentence about a player has a "You" form');
   /* ---- the round table: me at the bottom, everyone else clockwise in playing order ---- */
   const { around, nextOf } = window.TB_CARDS_FX;
   const people = 'abcdefgh'.split('').map(id => ({ id, connected: true }));

@@ -70,18 +70,20 @@ let shown = null, timer = null;
 function clear(){ clearTimeout(timer); if (shown) shown.remove(); shown = null; }
 function moment(m, me, wait){
   clear();
-  const table = rectOf($('og-root').querySelector('.tb-mid'));
+  const table = rectOf($('og-root').querySelector(m.strip ? '.cd-last' : '.tb-mid'));
   if (!table) return;
   shown = document.createElement('div');
-  shown.className = `fx-moment fx-${m.tone}${me ? ' me' : ''}`;
-  shown.style.cssText = `left:${table.left}px;top:${table.top}px;width:${table.width}px;height:${table.height}px;--wait:${wait}ms`;
+  shown.className = `fx-moment fx-${m.tone}${m.strip ? ' fx-strip' : ''}${me ? ' me' : ''}`;
+  const tall = m.strip ? Math.max(34, table.height) : table.height;         // one line of text is too thin for a strip
+  shown.style.cssText = `left:${table.left}px;top:${table.top - (tall - table.height) / 2}px;width:${table.width}px;height:${tall}px;--wait:${wait}ms`;
   shown.innerHTML = `<b dir="auto">${esc(m.big)}</b><span dir="auto">${esc(m.small)}</span>`;
   $('fx-layer').appendChild(shown);
   timer = setTimeout(clear, wait + MOMENT_MS);
   if (!me || calm()) return;
   $('og-root').animate([0, -7, 6, -4, 3, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 330, delay: wait, easing: 'ease-out' });
 }
-/* Which events deserve one. `you` is this phone's player; `name` turns an id into a name ("You" for yourself). */
+/* Which events deserve one. strip: it can happen in the middle of someone's turn, so it goes on the line of text
+   under the table and never hides the card they have to connect to. `you` is this phone's player; `name` turns an id into a name ("You" for yourself). */
 function momentFor(ev, s){
   const takes = (id, n) => (id === s.you ? t('fx.takeYou', { n }) : t('fx.take', { name: s.name(id), n }));
   if (ev.kind === 'play'){
@@ -93,9 +95,9 @@ function momentFor(ev, s){
     return null;
   }
   if (ev.kind === 'penalty') return { tone: 'hit', big: '+' + ev.drawn, small: takes(ev.by, ev.drawn), hit: ev.by };
-  if (ev.kind === 'caught') return { tone: 'hit', big: t('fx.caught'), small: takes(ev.target, ev.drawn), hit: ev.target };
+  if (ev.kind === 'caught') return { tone: 'hit', strip: true, big: t('fx.caught'), small: takes(ev.target, ev.drawn), hit: ev.target };
   if (ev.kind === 'wrong') return { tone: 'skip', big: t('fx.wrong'), small: takes(ev.by, ev.drawn), hit: ev.by };
-  if (ev.kind === 'last') return { tone: 'last', big: t('cd.sayLast'), small: s.name(ev.by) };
+  if (ev.kind === 'last') return { tone: 'last', strip: true, big: t('cd.sayLast'), small: s.name(ev.by) };
   return null;
 }
 function sounds(ev, s, m){
