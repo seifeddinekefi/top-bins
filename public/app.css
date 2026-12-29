@@ -609,6 +609,7 @@ html[lang="ar"] #screen-mind .topbar h2{font-size:1.35rem;white-space:nowrap}
 .fx-moment.fx-strip{flex-direction:row;gap:10px;padding:0 12px;border-radius:14px;background:color-mix(in srgb,var(--fx) 16%,#05130d)}
 .fx-strip b,.fx-last.fx-strip b{font-size:1.3rem;white-space:nowrap}
 html[lang="ar"] .fx-moment b{font-style:normal;line-height:1.25}
+html[lang="ar"] .fx-moment.fx-skip b{font-size:clamp(1.6rem,7.6vw,3rem);white-space:nowrap}
 @keyframes fxMoment{0%{opacity:0}9%,78%{opacity:1}100%{opacity:0}}
 @keyframes fxBig{from{transform:scale(2.3) rotate(-8deg)}to{transform:none}}
 @media (prefers-reduced-motion:reduce){.fx-moment b{animation:none}}
