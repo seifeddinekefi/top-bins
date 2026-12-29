@@ -57,6 +57,7 @@
 <script defer src="js/mind-engine.js"></script>
 <script defer src="js/mind.js"></script>
 <script defer src="js/tile-art.js"></script>
+<script defer src="js/week.js"></script>
 </head>
 <body>
 <div class="bg-pitch" aria-hidden="true"></div>
@@ -82,10 +83,17 @@
       </div>
     </header>
 
+    <div class="home-lead">
     <div class="home-hero">
       <p class="tagline" data-i18n="home.tagline"></p>
       <p class="subtag" data-i18n="home.subtag"></p>
       <button class="code-link" id="btn-home-code" type="button"><span aria-hidden="true">🔑</span> <span data-i18n="home.haveCode"></span></button>
+    </div>
+    <button class="panel wk-home" id="btn-week" type="button" aria-haspopup="dialog" disabled>
+      <span class="wk-head"><b class="wk-title" data-i18n="wk.title"></b><small id="wk-left"></small></span>
+      <span class="wk-top" id="wk-top"></span>
+      <span class="wk-more" id="wk-more" data-i18n="wk.all" hidden></span>
+    </button>
     </div>
 
     <div class="home-stars">
@@ -656,6 +664,7 @@
       <span class="chip chip-main" id="og-room-chip">ROOM</span>
       <span class="chip chip-cat" id="og-game-chip"></span>
       <span class="og-spacer"></span>
+      <button class="pill-btn cup-btn" id="btn-og-cup" type="button" data-i18n-aria="cu.table" aria-haspopup="dialog" hidden></button>
       <button class="icon-btn" id="btn-og-react" type="button" data-i18n-aria="rx.aria" aria-controls="og-react" aria-expanded="false" hidden>😂</button>
       <button class="icon-btn" id="btn-og-more" type="button" data-i18n-aria="on.more" aria-controls="og-more" aria-expanded="false">⚙️</button>
       <button class="icon-btn" id="btn-og-leave" type="button" aria-label="Leave room">✕</button>
@@ -762,6 +771,20 @@
         </details>
         </div>
       </article>
+</dialog>
+
+<dialog class="sheet" id="week-sheet" aria-labelledby="wk-sheet-title">
+  <div class="sheet-card">
+    <div class="sheet-head"><h3 id="wk-sheet-title" data-i18n="wk.title"></h3><button class="icon-btn" type="button" data-sheet-close data-i18n-aria="set.close">✕</button></div>
+    <div class="sheet-body"><p class="wk-note" data-i18n="wk.note"></p><div class="lobby-players" id="wk-list"></div></div>
+  </div>
+</dialog>
+
+<dialog class="sheet" id="cup-sheet" aria-labelledby="cup-sheet-title">
+  <div class="sheet-card">
+    <div class="sheet-head"><h3 id="cup-sheet-title" data-i18n="cu.table"></h3><button class="icon-btn" type="button" data-sheet-close data-i18n-aria="set.close">✕</button></div>
+    <div class="sheet-body"><div id="cup-table"></div><p class="wk-note" data-i18n="cu.points"></p></div>
+  </div>
 </dialog>
 
 <dialog class="sheet" id="report-sheet" aria-labelledby="rp-title">

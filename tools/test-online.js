@@ -76,7 +76,7 @@ async function httpGet(p, headers){
 function startServer(){
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
-      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800', MYSTERY_TURN_MS: '2500', CARD_TURN_MS: '2500', BOT_THINK_MS: '25', AWAY_TURN_MS: '700', IMPOSTOR_PHASE_MS: '2500', CAREER_STEP_MS: '900', MERCATO_SPEED: '8', LIVE_DATA: 'off', RENDER_EXTERNAL_URL: 'https://play.test' }), stdio: ['ignore', 'pipe', 'pipe']
+      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800', MYSTERY_TURN_MS: '2500', CARD_TURN_MS: '2500', BOT_THINK_MS: '25', AWAY_TURN_MS: '700', IMPOSTOR_PHASE_MS: '2500', CAREER_STEP_MS: '900', MERCATO_SPEED: '8', WEEK_MIN_MS: '1', WEEK_KEY: 'test', LIVE_DATA: 'off', RENDER_EXTERNAL_URL: 'https://play.test' }), stdio: ['ignore', 'pipe', 'pipe']
     });
     let out = '';
     const to = setTimeout(() => reject(new Error('server did not start:\n' + out)), 8000);
@@ -882,7 +882,7 @@ async function testTournament(){
   console.log('\nTournament night');
   const A = new Client('A'), B = new Client('B'); await Promise.all([A.opened, B.opened]);
   const dev = 'b'.repeat(24);
-  A.send({ type: 'create', game: 'mystery', name: 'Ana' });
+  A.send({ type: 'create', game: 'mystery', name: 'Ana', device: 'c'.repeat(24) });
   const lb0 = await A.wait(m => m.type === 'lobby'), code = lb0.code;
   A.send({ type: 'setOptions', options: { cup: 4 } });
   A.send({ type: 'setOptions', options: { cup: 3 } });
@@ -909,7 +909,9 @@ async function testTournament(){
   };
   const pts = r => Object.fromEntries(r.cup.table.map(x => [x.name, x.points]));
   const r1 = await duel(B, A);
-  ok(r1.cup.played === 1 && pts(r1).Ben === 5 && pts(r1).Ana === 3 && !r1.cup.table.some(x => x.champion), 'first match: 5 points and 3 points');
+  const early = B.msgs.find(m => m.type === 'cup');
+  ok(early.cup.played === 0 && early.cup.table.map(x => x.points).join() === '0,0', 'the table is there from the start of the first match');
+  ok(r1.cup.played === 1 && pts(r1).Ben === 5 && pts(r1).Ana === 0 && !r1.cup.table.some(x => x.champion), 'first match: 5 points, and 0 for last place');
   ok(!JSON.stringify(r1).includes(dev), 'the phone\'s id is not sent to anyone');
   A.send({ type: 'rematch' });
   let from = A.mark();
@@ -917,16 +919,22 @@ async function testTournament(){
   const lb = await A.wait(m => m.type === 'lobby' && m.game === 'cards', 3000, from);
   ok(lb.cup.played === 1 && lb.cup.table.length === 2, 'changing the game keeps the points');
   const r2 = await play(B, A);
-  ok(r2.cup.played === 2 && pts(r2).Ana === 8 && pts(r2).Ben === 5, 'leaving a match scores nothing');
+  ok(r2.cup.played === 2 && pts(r2).Ana === 5 && pts(r2).Ben === 5, 'leaving a match scores nothing');
   B.send({ type: 'join', code, name: 'Ben', device: dev });
   await A.wait(m => m.type === 'waiting' && m.joined === 'Ben');
   A.send({ type: 'rematch' });
   A.send({ type: 'setGame', game: 'mystery' });
   const r3 = await duel(B, A);
-  ok(r3.cup.played === 3 && pts(r3).Ana === 11 && pts(r3).Ben === 10 && r3.cup.table.filter(x => x.champion).map(x => x.name).join() === 'Ana', 'coming back on the same phone keeps the points, and the last match names the champion');
+  ok(r3.cup.played === 3 && pts(r3).Ana === 5 && pts(r3).Ben === 10 && r3.cup.table.filter(x => x.champion).map(x => x.name).join() === 'Ben', 'coming back on the same phone keeps the points, and the last match names the champion');
   from = A.mark();
   A.send({ type: 'rematch' });
   ok((await A.wait(m => m.type === 'lobby', 3000, from)).cup === null, 'the next match starts a new tournament');
+  const week = JSON.parse((await httpGet('/week.json')).body), line = n => { const x = week.rows.find(r => r.name === n); return x && [x.wins, x.cups].join(); };
+  ok(line('Ben') === '2,1' && line('Ana') === '1,0' && week.lasting === true, 'the weekly leaderboard counts the wins and the tournament', week.rows);
+  ok(!JSON.stringify(week).includes(dev) && !Buffer.from(week.copy.split('.')[0], 'base64url').toString().includes(dev), 'the leaderboard never shows a phone\'s id');
+  const post = body => fetch(URL_HTTP + '/week.json', { method: 'POST', body }).then(r => r.json());
+  ok((await post(JSON.stringify({ copy: week.copy, device: dev }))).rows.find(r => r.me).name === 'Ben', 'a phone sees its own line');
+  ok((await post('{"copy":')).rows.length === week.rows.length && (await post('null')).rows.length === week.rows.length, 'a broken request changes nothing');
   A.close(); B.close();
 }
 /* One tap against the computer, then "Play again" from the result. */

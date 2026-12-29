@@ -14,3 +14,5 @@ services:
         value: "24"
       - key: PUBLIC_URL   # the address used in every invite link, QR code and link preview
         value: https://rakchakoura.tech
+      - key: WEEK_KEY     # signs the copies of the weekly leaderboard, see lib/weekly.js. Render makes it once
+        generateValue: true

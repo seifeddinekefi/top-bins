@@ -207,7 +207,7 @@ function resetRoomState(){
   stopTick();
   stopReconnect();
   net.watching = false; net.watch = null; net.waiting = []; net.cup = null; net.result = null; net.reactOpen = false;
-  net.errorAt = null; closeSettings();
+  net.errorAt = null; closeSettings(); TB.hideSheet($('cup-sheet'));
   net.dial = (net.dial || 0) + 1;          // stop any attempt still waiting to connect
   { const note = $('on-waking'); if (note) note.hidden = true; }
   net.resumed = false; net.resumedGuess = null; net.qr = null; net.peopleOpen = false; net.kickId = null;
@@ -333,6 +333,7 @@ function handleServer(m){
       if (net.result) renderGame();
       break;
     case 'result': handleResult(m); break;
+    case 'cup': net.cup = m.cup; renderCup(); break;
     case 'react': popReaction(m); break;
     case 'removed': toast(t(m.why === 'idle' ? 'on.kickedIdle' : 'on.kicked', { name: m.name })); break;
     case 'error': handleServerError(m); break;
@@ -370,6 +371,7 @@ function handleResult(m){
   net.result = m; net.cup = m.cup;
   $('toast').classList.remove('show');                   // a message about the last turn must not cover the winner
   if (!net.watching){ TB.stats.record(m, net.you); TB.count.finish(); }
+  if (m.people > 1) TB.week.sync();                      // save the newest leaderboard on this phone
   if (m.cup && m.cup.table.some(r => r.champion)) setTimeout(() => { if (net.result === m) Confetti.burst({ count: 150, x: 0.5, y: 0.3, power: 14, life: 2.8 }); }, 900);
 }
 
@@ -639,7 +641,8 @@ function showGameScreen(){
   TB.show('screen-online-game');
   if (!net.watching && !net.result) TB.count.start(net.game, !!net.lobby && net.lobby.players.filter(p => !p.bot).length === 1);
   $('og-room-chip').innerHTML = `<span>${esc(t('on.roomWord'))} </span>${esc(net.code || '----')}`;
-  $('og-game-chip').textContent = (net.cup ? `🏆 ${net.cup.played + (net.result ? 0 : 1)}/${net.cup.total} · ` : '') + t(GAME_TITLES[net.game]);
+  $('og-game-chip').textContent = t(GAME_TITLES[net.game]);
+  renderCup();
   const lv = $('btn-og-leave'); if (lv) lv.setAttribute('aria-label', t('on.leave'));
   renderGame();
 }
@@ -937,6 +940,14 @@ function watchHTML(){
     </div>
     ${scoreboardHTML(w.players)}`;
 }
+/* The tournament's button at the top of every match, and the table it opens. */
+function renderCup(){
+  const c = net.cup, btn = $('btn-og-cup');
+  btn.hidden = !c;
+  if (!c){ TB.hideSheet($('cup-sheet')); return; }
+  btn.textContent = `🏆 ${Math.min(c.played + (net.result ? 0 : 1), c.total)}/${c.total}`;
+  $('cup-table').innerHTML = cupHTML(c);
+}
 /* The tournament so far. After the last match it starts with the champion and the podium. */
 function cupHTML(c){
   const best = c.table.filter(r => r.champion), names = best.map(r => r.name).join(isAr() ? ' و' : ' & ');
@@ -944,7 +955,7 @@ function cupHTML(c){
   return `<div class="panel cup${best.length ? ' done' : ''}">
       <h3 class="panel-title">${esc(best.length ? t(best.length > 1 ? 'cu.champs' : 'cu.champ', { name: names }) : t('cu.after', { n: c.played, all: c.total }))}</h3>
       ${best.length ? podiumHTML(c.table.slice(0, 3).map(r => ({ name: r.name, color: r.color, place: place(r), note: t('cu.pts', { n: r.points }) }))) : ''}
-      <div class="lobby-players">${c.table.map(r => `<div class="lobby-player"><b class="cup-rank">${place(r)}</b>${crestHTML(r, 'crest-sm')}<span class="lp-name">${r.bot ? '🤖 ' : ''}${esc(r.name)}</span>${
+      <div class="lobby-players">${c.table.map(r => `<div class="lobby-player${r.id && r.id === net.you ? ' me' : ''}"><b class="cup-rank">${c.played ? place(r) : '–'}</b>${crestHTML(r, 'crest-sm')}<span class="lp-name">${r.bot ? '🤖 ' : ''}${esc(r.name)}</span>${
         r.last ? `<span class="cup-last" dir="ltr">+${r.last}</span>` : ''}<span class="lp-wins">${esc(t('cu.pts', { n: r.points }))}</span></div>`).join('')}</div>
     </div>`;
 }
@@ -2021,6 +2032,7 @@ function bind(){
   $('lobby-players').addEventListener('click', onKickClick);
   $('og-people').addEventListener('click', onKickClick);
   $('btn-og-more').addEventListener('click', () => { net.moreOpen = !net.moreOpen; Sound.pop(); renderPeople(); TB.placeToast(); });
+  $('btn-og-cup').addEventListener('click', () => { Sound.pop(); renderCup(); TB.showSheet($('cup-sheet')); });
   $('btn-og-people').addEventListener('click', () => { net.peopleOpen = !net.peopleOpen; Sound.pop(); renderPeople(); });
   $('og-root').addEventListener('click', onRootClick);
   $('og-root').addEventListener('input', onRootInput);
