@@ -56,6 +56,7 @@
 <script defer src="js/daily.js"></script>
 <script defer src="js/mind-engine.js"></script>
 <script defer src="js/mind.js"></script>
+<script defer src="js/tile-art.js"></script>
 </head>
 <body>
 <div class="bg-pitch" aria-hidden="true"></div>
@@ -158,11 +159,11 @@
     <div class="dy-head"><h2 class="section-title" data-i18n="dy.section"></h2><span class="dy-next" id="dy-next"></span></div>
     <div class="game-tiles two">
       <button class="game-tile gc-gold" type="button" id="btn-dy-star">
-        <span class="gc-ico" aria-hidden="true">🌟</span>
+        <span class="scene" data-scene="daily" aria-hidden="true"></span>
         <span class="gt-text"><b class="gc-title" data-i18n="dy.starTitle"></b><small class="gc-players" id="dy-state-star" data-i18n="dy.newDaily"></small><small class="gt-sub" data-i18n="dy.starSub"></small></span>
       </button>
       <button class="game-tile gc-green" type="button" id="btn-dy-career">
-        <span class="gc-ico" aria-hidden="true">🧭</span>
+        <span class="scene" data-scene="road" aria-hidden="true"></span>
         <span class="gt-text"><b class="gc-title" data-i18n="dy.careerTitle"></b><small class="gc-players" id="dy-state-career" data-i18n="dy.newDaily"></small><small class="gt-sub" data-i18n="dy.careerSub"></small></span>
       </button>
     </div>
@@ -170,23 +171,23 @@
     <h2 class="section-title" data-i18n="home.pickGame"></h2>
     <div class="game-tiles">
       <button class="game-tile gc-mind" type="button" id="btn-mr-play">
-        <span class="gc-ico" aria-hidden="true">🧠</span>
+        <span class="scene" data-scene="mind" aria-hidden="true"></span>
         <span class="gt-text"><b class="gc-title" data-i18n="mr.title"></b><small class="gc-players" data-i18n="mr.players"></small><small class="gt-sub" data-i18n="mr.sub"></small></span>
       </button>
       <button class="game-tile gc-gold" type="button" data-game="card-mystery" aria-haspopup="dialog">
-        <span class="gc-ico" aria-hidden="true">⭐</span>
+        <span class="scene" data-scene="hidden" aria-hidden="true"></span>
         <span class="gt-text"><b class="gc-title" data-i18n="home.msTitle"></b><small class="gc-players" data-i18n="home.p2to8"></small><small class="gt-sub" data-i18n="home.msSub"></small></span>
       </button>
       <button class="game-tile gc-red" type="button" data-game="card-impostor" aria-haspopup="dialog">
-        <span class="gc-ico" aria-hidden="true">🕵️</span>
+        <span class="scene" data-scene="impostor" aria-hidden="true"></span>
         <span class="gt-text"><b class="gc-title" data-i18n="home.imTitle"></b><small class="gc-players" data-i18n="home.p3to8"></small><small class="gt-sub" data-i18n="home.imSub"></small></span>
       </button>
       <button class="game-tile gc-green" type="button" data-game="card-career" aria-haspopup="dialog">
-        <span class="gc-ico" aria-hidden="true">🧭</span>
+        <span class="scene" data-scene="journey" aria-hidden="true"></span>
         <span class="gt-text"><b class="gc-title" data-i18n="home.cpTitle"></b><small class="gc-players" data-i18n="home.p1to8"></small><small class="gt-sub" data-i18n="home.cpSub"></small></span>
       </button>
       <button class="game-tile gc-blue" type="button" data-game="card-quiz" aria-haspopup="dialog">
-        <span class="gc-ico" aria-hidden="true">🎯</span>
+        <span class="scene" data-scene="quiz" aria-hidden="true"></span>
         <span class="gt-text"><b class="gc-title" data-i18n="home.tbTitle"></b><small class="gc-players" data-i18n="home.p1to8"></small><small class="gt-sub" data-i18n="home.tbSub"></small></span>
       </button>
     </div>
@@ -266,6 +267,7 @@
         <button class="btn btn-gold" id="btn-dy-guess" type="button" disabled></button>
       </div>
     </div>
+    <div class="dy-root" id="dy-past"></div>
   </section>
 
   <section class="screen" id="screen-quiz-setup">
@@ -643,8 +645,8 @@
       <div class="lobby-actions">
         <button class="btn btn-primary btn-xl" id="btn-lobby-start" type="button" hidden></button>
         <p class="lobby-wait" id="lobby-wait" hidden></p>
-        <button class="btn btn-ghost" id="btn-lobby-leave" type="button" data-i18n="on.leave"></button>
       </div>
+      <button class="btn btn-ghost" id="btn-lobby-leave" type="button" data-i18n="on.leave"></button>
     </div>
   </section>
 
@@ -673,7 +675,7 @@
 <dialog class="sheet" id="game-sheet" data-i18n-aria="home.pickGame">
       <article class="sheet-card game-info gc-gold" id="card-mystery" hidden>
         <div class="sheet-head gc-head">
-          <div class="gc-ico" aria-hidden="true">⭐</div>
+          <div class="scene" data-scene="hidden" aria-hidden="true"></div>
           <div class="gc-text">
             <h3 class="gc-title" data-i18n="home.msTitle"></h3>
             <span class="gc-players" data-i18n="home.p2to8"></span>
@@ -699,7 +701,7 @@
       </article>
       <article class="sheet-card game-info gc-red" id="card-impostor" hidden>
         <div class="sheet-head gc-head">
-          <div class="gc-ico" aria-hidden="true">🕵️</div>
+          <div class="scene" data-scene="impostor" aria-hidden="true"></div>
           <div class="gc-text">
             <h3 class="gc-title" data-i18n="home.imTitle"></h3>
             <span class="gc-players" data-i18n="home.p3to8"></span>
@@ -719,7 +721,7 @@
       </article>
       <article class="sheet-card game-info gc-green" id="card-career" hidden>
         <div class="sheet-head gc-head">
-          <div class="gc-ico" aria-hidden="true">🧭</div>
+          <div class="scene" data-scene="journey" aria-hidden="true"></div>
           <div class="gc-text">
             <h3 class="gc-title" data-i18n="home.cpTitle"></h3>
             <span class="gc-players" data-i18n="home.p1to8"></span>
@@ -740,7 +742,7 @@
       </article>
       <article class="sheet-card game-info gc-blue" id="card-quiz" hidden>
         <div class="sheet-head gc-head">
-          <div class="gc-ico" aria-hidden="true">🎯</div>
+          <div class="scene" data-scene="quiz" aria-hidden="true"></div>
           <div class="gc-text">
             <h3 class="gc-title" data-i18n="home.tbTitle"></h3>
             <span class="gc-players" data-i18n="home.p1to8"></span>

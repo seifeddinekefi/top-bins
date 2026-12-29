@@ -945,7 +945,7 @@ function cupHTML(c){
       <h3 class="panel-title">${esc(best.length ? t(best.length > 1 ? 'cu.champs' : 'cu.champ', { name: names }) : t('cu.after', { n: c.played, all: c.total }))}</h3>
       ${best.length ? podiumHTML(c.table.slice(0, 3).map(r => ({ name: r.name, color: r.color, place: place(r), note: t('cu.pts', { n: r.points }) }))) : ''}
       <div class="lobby-players">${c.table.map(r => `<div class="lobby-player"><b class="cup-rank">${place(r)}</b>${crestHTML(r, 'crest-sm')}<span class="lp-name">${r.bot ? '🤖 ' : ''}${esc(r.name)}</span>${
-        r.last ? `<span class="cup-last">+${r.last}</span>` : ''}<span class="lp-wins">${esc(t('cu.pts', { n: r.points }))}</span></div>`).join('')}</div>
+        r.last ? `<span class="cup-last" dir="ltr">+${r.last}</span>` : ''}<span class="lp-wins">${esc(t('cu.pts', { n: r.points }))}</span></div>`).join('')}</div>
     </div>`;
 }
 /* list: up to three of { name, color, place, note }, best first. */
@@ -980,7 +980,7 @@ function huntPlayersHTML(){
   const ms = net.ms;
   return `<div class="who-row">${ms.players.map(p => {
     const out = ms.out.indexOf(p.id) !== -1, asked = ms.order.filter(it => it.by === p.id).length;
-    return `<span class="who${p.id === ms.turnId ? ' now' : ''}${out || !p.connected ? ' gone' : ''}">${crestHTML(p)}<b dir="auto">${esc(p.id === net.you ? t('g.you') : p.name)}</b><small>${esc(out ? t('oh.whoOut') : t('oh.whoAsked', { n: asked }))}</small></span>`;
+    return `<span class="who${p.id === ms.turnId ? ' now' : ''}${out || !p.connected ? ' gone' : ''}">${crestHTML(p)}<b class="${p.id === net.you ? '' : TB.longName(p.name)}" dir="auto">${esc(p.id === net.you ? t('g.you') : p.name)}</b><small>${esc(out ? t('oh.whoOut') : t('oh.whoAsked', { n: asked }))}</small></span>`;
   }).join('')}</div>`;
 }
 function missesHTML(){
@@ -1343,7 +1343,7 @@ function quizRevealHTML(){
     if (e.captain) tags.push(`<span class="res-tag tag-cap">${e.win ? esc(t('quiz.captainTagWin')) : esc(t('quiz.captainTagUsed'))}</span>`);
     if (rv.double && e.win) tags.push(`<span class="res-tag tag-dbl">${esc(t('quiz.doubleTag'))}</span>`);
     const sub = e.value === null ? esc(t('quiz.noGuessShort')) : (e.top ? t('quiz.guessedExact', { v: e.value }) : t('quiz.guessedOff', { v: e.value, d: e.dist }));
-    const pts = e.win ? `+${e.pts}<small>${esc(goalWord(e.pts))}</small>` : '0';
+    const pts = e.win ? `<bdi dir="ltr">+${e.pts}</bdi><small>${esc(goalWord(e.pts))}</small>` : '0';
     return `<div class="res-row${e.win ? ' win' : ''}${e.top ? ' exact' : ''}" style="--d:${(0.1 + i * 0.07).toFixed(2)}s">
       ${crestHTML(e, 'crest-sm')}
       <div class="res-main">
@@ -1477,6 +1477,7 @@ function handleCardsState(m){
   if (ev.kind === 'start') cd.prev = null;
   else if (ev.kind && ev.kind !== 'last' && ev.kind !== 'caught' && !(ev.kind === 'draw' && !ev.passed)) cd.prev = { by: ev.by, did: ev.kind === 'play' ? 'played' : ev.drawn ? 'drew' : 'passed' };
   if (m.phase === 'turn') ensureTick(); else stopTick();
+  if (cd.turnId !== net.you && wasTurn === net.you) TB.hideToast();         // "You can play now" is over
   if (ev.kind === 'draw' && ev.by === net.you && ev.drawn) toast(t(ev.passed ? 'cd.youDrewPass' : 'cd.youDrew', { card: cName(cd.hand[cd.hand.length - 1].id) }));
   const was = TB.screen() === 'screen-online-game' ? FX.before() : null;
   showGameScreen();
@@ -1515,8 +1516,8 @@ function cardHTML(id, extra){
   const c = C.CARDS[id], o = extra || {};
   const kit = c.kind === 'club' ? ` style="--card:${c.c}"` : '';
   const art = c.kit ? (c.kind === 'club' ? window.TB_ART.club(c.kit, c.en) : window.TB_ART.shirt(c.kit, c.kind === 'player' ? initials(c.en) : ''))
-    : `<span class="fc-ico${c.icon && c.kind !== 'pen' ? '' : ' fc-init'}" aria-hidden="true">${c.icon || esc(initials(c.en))}</span>`;
-  const inner = `<span class="fc-kind">${esc(t(KIND_KEY + c.kind))}</span>${art}<span class="fc-name">${esc(cName(id))}</span>`;
+    : `<span class="fc-ico${c.icon && c.kind !== 'pen' ? '' : ' fc-init'}" aria-hidden="true">${c.icon ? `<bdi dir="ltr">${c.icon}</bdi>` : esc(initials(c.en))}</span>`;
+  const inner = `<span class="fc-kind">${esc(t(KIND_KEY + c.kind))}</span>${art}<span class="fc-name${TB.longWord(cName(id), 11)}">${esc(cName(id))}</span>`;
   return o.uid == null ? `<div class="fcard fc-${c.kind}${o.cls || ''}"${kit}>${inner}</div>`
     : `<button type="button" class="fcard fc-${c.kind}${o.cls || ''}" data-act="cpick" data-uid="${o.uid}" aria-pressed="${!!o.sel}"${kit}${o.off ? ' disabled' : ''}>${inner}</button>`;
 }
@@ -1544,7 +1545,7 @@ const DID = { played: 'tb.played', drew: 'tb.drew', passed: 'tb.passed' };
 /* Your own sign goes next to your name: above it would touch the cards. */
 function seatNameHTML(p, tag){
   const you = p.id === net.you;
-  return `<span class="tb-name" dir="auto">${esc(you ? t('g.you') + (tag ? ' · ' + tag : '') : p.bot ? '🤖 ' + p.bot : p.name)}</span>${tag && !you ? `<span class="tb-tag">${esc(tag)}</span>` : ''}`;
+  return `<span class="tb-name${you || p.bot ? '' : TB.longName(p.name)}" dir="auto">${esc(you ? t('g.you') + (tag ? ' · ' + tag : '') : p.bot ? '🤖 ' + p.bot : p.name)}</span>${tag && !you ? `<span class="tb-tag">${esc(tag)}</span>` : ''}`;
 }
 function seatsHTML(){
   const cd = net.cd, next = FX.nextOf(cd.players, cd.turnId, cd.dir), was = cd.prev && cd.prev.by;
@@ -1792,7 +1793,7 @@ function careerPointsHTML(){
   const cp = net.cp;
   return `<div class="jr-runners">${cp.players.slice().sort((a, b) => b.score - a.score).map(p => {
     const locked = cp.phase === 'play' && cp.locked.indexOf(p.id) !== -1, won = cp.phase === 'reveal' && cp.scorerId === p.id;
-    return `<span class="jr-run${p.id === net.you ? ' you' : ''}${p.out || !p.connected ? ' gone' : ''}${locked ? ' locked' : ''}${won ? ' won' : ''}">${crestHTML(p, 'crest-sm')}<b dir="auto">${esc(p.id === net.you ? t('g.you') : p.name)}</b><em>${locked ? '✕' : p.score}</em></span>`;
+    return `<span class="jr-run${p.id === net.you ? ' you' : ''}${p.out || !p.connected ? ' gone' : ''}${locked ? ' locked' : ''}${won ? ' won' : ''}">${crestHTML(p, 'crest-sm')}<b class="${p.id === net.you ? '' : TB.longName(p.name)}" dir="auto">${esc(p.id === net.you ? t('g.you') : p.name)}</b><em>${locked ? '✕' : p.score}</em></span>`;
   }).join('')}</div>`;
 }
 function careerViewHTML(){

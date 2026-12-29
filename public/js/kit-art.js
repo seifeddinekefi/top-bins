@@ -92,7 +92,7 @@ function shirt([kind, a, b, ink], text){
   const arms = kind === 'halves' ? [a, b] : kind === 'sides' ? [b, b] : [a, a];
   const cuffs = kind === 'halves' ? [b, a] : kind === 'sides' ? [a, a] : [b, b];
   const sleeve = i => `<g${i ? ' transform="translate(100) scale(-1 1)"' : ''}><g clip-path="url(#ka-sleeve)">${kind === 'checks' ? pattern(kind, a, b, true) : rect(0, 0, 30, 60, arms[i])}<path d="${CUFF}" fill="${cuffs[i]}"/></g><path d="${SLEEVE}" fill="url(#ka-arm)"/></g>`;
-  const busy = kind === 'stripes' || kind === 'checks';                 // lettering needs an edge to stay readable
+  const busy = kind === 'stripes' || kind === 'checks' || kind === 'halves';                 // lettering needs an edge to stay readable
   return draw('shirt', `${sleeve(0)}${sleeve(1)}<g clip-path="url(#ka-body)">${pattern(kind, a, b, true)}${FOLDS}${rect(22, 0, 56, 100, 'url(#ka-side)')}${rect(22, 0, 56, 100, 'url(#ka-down)')}</g>
 <path d="M39 7C45 9.5 55 9.5 61 7 57 14 43 14 39 7Z" fill="#000" fill-opacity=".62"/><path d="${COLLAR}" fill="${b}"/><path d="${COLLAR}" fill="url(#ka-side)"/>
 <path d="M23 14C25 23 26 31 26 41M77 14C75 23 74 31 74 41" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".9"/>${text ? letters(text, 63, 32, ink || '#fff', busy && (/^#[ef]/i.test(ink) ? '#111' : '#fff'), 5) : ''}`);

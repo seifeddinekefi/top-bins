@@ -1,6 +1,9 @@
 /* Fonts live on our own server: one connection, and Arabic is only downloaded for Arabic. Licences: fonts/LICENSES.txt */
 @font-face{font-family:'Barlow Condensed';font-weight:500 800;font-display:swap;src:url(fonts/barlow-condensed-800.woff2) format('woff2')}
 @font-face{font-family:'Barlow Condensed';font-weight:900;font-display:swap;src:url(fonts/barlow-condensed-900.woff2) format('woff2')}
+/* letters of names like Nedvěd, Modrić and Błaszczykowski: loaded only when one is on screen */
+@font-face{font-family:'Barlow Condensed';font-weight:500 800;font-display:swap;src:url(fonts/barlow-condensed-ext-800.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+1EF2-1EFF}
+@font-face{font-family:'Barlow Condensed';font-weight:900;font-display:swap;src:url(fonts/barlow-condensed-ext-900.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+1EF2-1EFF}
 @font-face{font-family:'Manrope';font-weight:200 800;font-display:swap;src:url(fonts/manrope.woff2) format('woff2')}
 @font-face{font-family:'Cairo';font-weight:200 1000;font-display:swap;src:url(fonts/cairo-arabic.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC}
 
@@ -1481,3 +1484,107 @@ html[lang="ar"] .im-show-who strong,html[lang="ar"] .im-show-tell b{line-height:
   .mk-purse b{font-size:1.7rem}.mk-wallet{padding:4px 12px}.mk-dock{gap:6px}
 }
 @media (max-width:480px){.mk-seat:nth-last-child(n+6)~.mk-seat .mk-cash,.mk-seat:nth-last-child(n+6) .mk-cash{padding:0 3px;font-size:.88rem}}
+
+/* ==================== December 2026: the whole site, tidied ==================== */
+/* ---------- A button that can't be used yet: quiet and solid, so nothing shows through it ---------- */
+.btn-gold[disabled],.btn-primary[disabled]{opacity:1;background:#1d3a2d;color:#a3bfb1;box-shadow:inset 0 0 0 1px var(--line-strong)}
+.ms-sticky .btn-ghost{background:#17332a}
+.ms-sticky .btn-ghost[disabled]{opacity:1;color:#7d998c}
+
+/* ---------- The bar at the bottom: the page slides under it ---------- */
+.ms-sticky,.lobby-actions{
+  position:sticky;bottom:0;z-index:20;margin:0 -14px;padding:16px 14px calc(10px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(transparent,#06170f 14px);
+}
+.lobby-actions{display:flex;flex-direction:column}
+.lobby-actions:has(#btn-lobby-start:disabled),.lobby-actions:has(#btn-lobby-start[hidden]){position:static;background:none}
+#btn-lobby-start{position:static}
+
+/* ---------- Messages ---------- */
+#toast{padding:8px 16px;line-height:1.4;border-color:rgba(198,255,58,.45);background:#12382a}
+
+/* ---------- Names and long words: a narrower font before anything is cut ---------- */
+.narrow{font-family:'Barlow Condensed','Arial Narrow','Cairo',sans-serif!important;font-weight:800!important;letter-spacing:.015em}
+.tb-name{max-width:92px}
+.tb-name.narrow{font-size:.84rem;line-height:1.25;letter-spacing:0}
+.tb-seat.you .tb-name{max-width:180px}
+.fc-name.narrow{font-size:1.02em;line-height:1.15}
+.cd-hand .fc-name.narrow{font-size:.92rem;hyphens:none}
+.jr-stop span.narrow{font-size:.84rem;line-height:1.15;padding:0}
+.jr-run b{max-width:118px}.jr-run b.narrow{font-size:1.02rem;line-height:1.3}
+.who{width:86px}.who b.narrow{font-size:.92rem;line-height:1.2}
+.mb-players:not(:has(>:nth-child(3))) .mb-player{flex:1 1 0;min-width:0}
+.mb-players:not(:has(>:nth-child(3))) .mb-pname{flex:1;min-width:0;max-width:none}
+.ft-name{white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+.ft-stats{white-space:normal;line-height:1.4}
+
+/* ---------- Very small words, a little bigger ---------- */
+.fc-kind,.lp-badge,.tb-tag,.ms-pick .mp-pos,.seg button small,.ft-goals small,.res-pts small{font-size:.74rem}
+.cd-hand .fc-kind{font-size:.7rem!important}
+.jr-stop small{font-size:.72rem}
+
+/* ---------- Home: a small scene for each game ---------- */
+.scene{
+  --s:92px;flex:0 0 auto;position:relative;display:flex;align-items:center;justify-content:center;gap:4px;width:112px;height:var(--s);overflow:hidden;border-radius:14px;
+  border:1px solid color-mix(in srgb,var(--a) 32%,transparent);
+  background:radial-gradient(75% 95% at 50% 0,color-mix(in srgb,var(--a) 34%,transparent),transparent 78%),rgba(0,0,0,.3);
+}
+.scene .art{--art:66px;filter:drop-shadow(0 6px 7px rgba(0,0,0,.45))}
+.scene .crest{font-style:normal;width:40px;height:40px;font-size:1rem;border-radius:12px;flex:0 0 auto}
+.sc-daily .art{--art:60px}
+.sc-marks{display:grid;grid-template-columns:repeat(2,17px);gap:3px}
+.sc-marks i{display:grid;place-items:center;height:17px;border-radius:5px;font:800 .66rem/1 var(--font-b);color:#06170f}
+.sc-marks .yes{background:#45d18b}.sc-marks .part{background:var(--gold)}.sc-marks .no{background:#ff7a6b}
+.sc-road{position:relative;display:flex;align-items:center;gap:3px}
+.sc-road::before{content:"";position:absolute;inset:calc(50% - 2px) 10px auto;height:4px;border-radius:4px;background:var(--a)}
+.sc-road .art{--art:33px;position:relative}
+.sc-ball{position:relative;font-size:.95rem;line-height:1}
+.sc-journey{flex-direction:column;gap:0}
+.sc-journey>.art{--art:50px;margin-bottom:-3px}.sc-journey .sc-road .art{--art:29px}.sc-journey .sc-road{gap:9px}
+.sc-mind{align-items:flex-end}
+.sc-mind .mr-prof{width:auto;height:88%;flex:0 0 auto}
+.sc-light{position:absolute;top:-6px;left:50%;width:96px;height:120%;translate:-50%;background:linear-gradient(rgba(255,240,180,.55),transparent 85%);clip-path:polygon(38% 0,62% 0,100% 100%,0 100%)}
+.sc-hidden .art{position:relative}
+.sc-hidden em{position:absolute;top:18%;inset-inline-start:11%;font:900 1.3rem/1 var(--font-d);color:var(--gold);rotate:-14deg}
+.sc-hidden em:last-child{top:42%;inset-inline:auto 10%;rotate:12deg;font-size:1.7rem}
+.sc-impostor{gap:0}
+.scene .sc-spy{position:relative;z-index:1;width:52px;height:52px;margin:0 -6px;font-size:1.5rem;outline:3px solid rgba(255,95,95,.55);outline-offset:2px;box-shadow:0 0 22px 4px rgba(255,95,95,.55)}
+.sc-line{position:relative;display:flex;align-items:flex-end;justify-content:space-between;width:92px;height:62px;padding:0 2px 22px}
+.sc-line::before{content:"";position:absolute;inset:auto 0 17px;height:5px;border-radius:5px;background:linear-gradient(90deg,rgba(255,255,255,.2),rgba(255,255,255,.55),rgba(255,255,255,.2))}
+.sc-line .crest{width:27px;height:27px;font-size:.72rem;border-radius:8px;border-width:1.5px;margin-bottom:4px}
+.sc-line .sc-ball{font-size:1.25rem;margin-bottom:-13px}
+.sc-line em{position:absolute;bottom:-9px;left:50%;translate:-50%;padding:1px 7px;border-radius:7px;background:var(--lime);color:var(--lime-ink);font:900 .95rem/1.25 var(--font-d)}
+@media (max-width:600px){
+  .game-tile:not(.gc-mind){align-items:stretch;padding:9px 9px 13px}
+  .game-tile:not(.gc-mind) .scene{width:100%;--s:88px}
+  .game-tile:not(.gc-mind) .gt-text{padding-inline:4px}
+  .gc-mind .scene{width:92px;--s:96px}
+  .home-foot{gap:2px 22px;justify-content:flex-start}.home-foot .foot-note{flex:1 0 100%}.home-foot .foot-link{padding-inline:0}
+}
+/* ---------- The window of one game ---------- */
+.game-info .sheet-head{align-items:center}
+.game-info .gc-actions{grid-auto-flow:row;grid-template-columns:1fr 1fr}
+.game-info .gc-actions .gc-now,.game-info .gc-actions .btn:only-child,.game-info .gc-now+.btn:last-child{grid-column:1/-1}
+
+/* ---------- Room ---------- */
+.lobby-scan{font-family:var(--font-b);font-weight:700;font-size:.92rem;letter-spacing:0;text-transform:none;line-height:1.45;color:var(--ink)}
+#lobby-qr[hidden] + .lobby-share{flex:0 1 380px;align-items:center;text-align:center;max-width:none}
+html[lang="ar"] .set-text>b{font-size:.94rem;line-height:1.35}
+.field select,html[dir="rtl"] .field select{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23a6c6b6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.500l5 5 5-5'/%3E%3C/svg%3E");
+  background-size:12px 8px;background-position:right 16px center;
+}
+html[dir="rtl"] .field select{background-position:left 16px center}
+
+/* ---------- Games ---------- */
+.jr-stop.turn span:not(:empty){background:#0c2a1d;border-radius:6px}       /* the road goes down behind this name, not through it */
+.mr-score>span:not(.mr-dash){display:inline-flex;align-items:center;gap:8px}.mr-score b{margin:0}
+.mk-podium .mk-rate{top:-10px;inset-inline-end:-11px;width:38px;height:38px;font-size:1.3rem;border-radius:12px}
+.mk-star{gap:22px}
+html[lang="ar"] .mk-ring b{font-size:1.45rem;line-height:1.3}
+.mk-scorers small{white-space:nowrap}
+@media (max-width:380px){.og-top .chip-cat{font:800 .88rem/1.15 var(--font-d);white-space:nowrap}html[lang="ar"] .og-top .chip-cat{font:800 .74rem/1.3 var(--font-b)}}
+@media (max-width:600px){.game-info .gc-actions .btn:not(.gc-now){padding-inline:8px;font-size:1rem;letter-spacing:.02em;white-space:nowrap}html[lang="ar"] .game-info .gc-actions .btn:not(.gc-now){font-size:.9rem;letter-spacing:0}}
+.mb-players:not(:has(>:nth-child(3))) .mb-pname{white-space:normal;font-size:.78rem;line-height:1.1;max-height:2.2em}
+.mb-players:not(:has(>:nth-child(3))) .mb-pname.narrow{font-size:.9rem}
+@media (max-width:420px){.mb-inner{gap:6px;padding-inline:8px}.mb-players:not(:has(>:nth-child(3))) .mb-player{gap:4px;padding-inline:3px 7px}.mb-players:not(:has(>:nth-child(3))) .crest{width:22px;height:22px;font-size:.62rem}.mb-players:not(:has(>:nth-child(3))) .mb-pname.narrow{font-size:.76rem;letter-spacing:0}.mk-scorers{font-size:.8rem;gap:6px}}

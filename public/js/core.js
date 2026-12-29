@@ -136,11 +136,12 @@ const secs = n => window.TB_I18N.t('g.secs', { n });
 function toastSpot(el){
   const box = s => Array.from(document.querySelectorAll(s)).map(x => x.getBoundingClientRect()).filter(r => r.height && r.bottom > 0 && r.top < innerHeight);
   const bar = box('.screen.active > .topbar, .screen.active > .og-top, .screen.active > .home-top')[0];
+  const people = box('.screen.active .tb-seat, .screen.active .fcard, .screen.active .jr-runners, .screen.active .fo');
   const busy = box('.screen.active button, .screen.active input, .screen.active select, .screen.active .turn-banner, .screen.active .who-row, .screen.active .jr, .screen.active [role="alert"]');
   const w = el.offsetWidth, h = el.offsetHeight, x = (innerWidth - w) / 2, first = Math.max(12, bar ? bar.bottom + 6 : 0);
-  for (let y = first; y + h < innerHeight - 12; y += 6){
-    if (!busy.some(r => r.left < x + w && r.right > x && r.top < y + h + 4 && r.bottom > y - 4)) return y;
-  }
+  const free = (list, y) => !list.some(r => r.left < x + w && r.right > x && r.top < y + h + 2 && r.bottom > y - 2);
+  for (const list of [busy.concat(people), busy])           // best is a place that hides no player and no card either
+    for (let y = first; y + h < innerHeight - 12; y += 4) if (free(list, y)) return y;
   return first;
 }
 function placeToast(){ const el = $('toast'); el.style.top = toastSpot(el) + 'px'; }
@@ -153,6 +154,11 @@ function toast(msg){
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
 }
+
+function hideToast(){ clearTimeout(toastTimer); $('toast').classList.remove('show'); }
+/* A class for names with a word (or, in all, more letters) too long for a small space: they get the narrow font. */
+const longWord = (name, most) => (/[A-Za-z]/.test(name) && String(name).split(/[\s-]/).some(w => w.length >= most) ? ' narrow' : '');
+const longName = name => (/[A-Za-z]/.test(name) && String(name).length > 9 ? ' narrow' : '');
 
 /* ---------------- Sound (Web Audio, no files) ---------------- */
 const Sound = (() => {
@@ -390,7 +396,7 @@ function renderGoalLine(container, ans, entries, play){
   (function count(){                                        // the number under the ball follows it
     if (!label.isConnected) return;
     const at = parseFloat(getComputedStyle(ball).left) / (container.clientWidth || 1), stopped = !ball.getAnimations || ball.getAnimations().every(a => a.playState === 'finished');
-    label.textContent = stopped ? ans : Math.round(lo + at * range);
+    label.textContent = stopped ? ans : Math.max(Math.min(0, ans), Math.round(lo + at * range));      // the line starts a little before 0
     if (!stopped) requestAnimationFrame(count);
   })();
 }
@@ -428,7 +434,7 @@ function recordMatchResult(players, winnerIds){
 
 window.TB = Object.assign(window.TB || {}, {
   KITS, questionsHTML, secs, placeToast, $, $$, esc, shuffle, pick, randInt, kitOf, kitName, initials, crestHTML,
-  loadJSON, saveJSON, seen, night, suggestHTML, toast, Sound, Confetti, renderGoalLine, LINE_SECONDS, renderHallOfFame, recordMatchResult,
+  loadJSON, saveJSON, seen, night, suggestHTML, toast, hideToast, longWord, longName, Sound, Confetti, renderGoalLine, LINE_SECONDS, renderHallOfFame, recordMatchResult,
   STORE_HOF
 });
 })();

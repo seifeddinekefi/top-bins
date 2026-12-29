@@ -68,7 +68,7 @@ function onSkip(m){ s.skips = m.n; const b = el('mk-skip'); if (b && b.disabled)
 function clockHTML(){ return '<div class="mk-clock" aria-hidden="true"><i id="mk-clock"></i></div>'; }
 function rateHTML(c){ return `<span class="mk-rate lv-${c.level || 'hid'}">${c.r == null ? '?' : c.r}</span>`; }
 function clubsHTML(c, most){
-  return c.clubs.slice(0, most).map(x => `<span>${esc(x[getLang() === 'ar' ? 1 : 0])}</span>`).join('') + (c.clubs.length > most ? `<span>+${c.clubs.length - most}</span>` : '');
+  return c.clubs.slice(0, most).map(x => `<span>${esc(x[getLang() === 'ar' ? 1 : 0])}</span>`).join('') + (c.clubs.length > most ? `<span dir="ltr">+${c.clubs.length - most}</span>` : '');
 }
 /* One of the three to choose from for a last empty place. */
 function footballerHTML(id){
@@ -178,7 +178,7 @@ function drawBid(pop){
     acts.querySelectorAll('[data-step]').forEach(b => {
       const step = Number(b.dataset.step), n = nextPrice(step);
       b.children[0].textContent = money(n);
-      b.children[1].textContent = s.lot.by || step > 1 ? '+' + step : t('mk.open');
+      b.children[1].textContent = s.lot.by || step > 1 ? '\u2066+' + step + '\u2069' : t('mk.open');
       b.disabled = !live || !!why || !!s.sent || n > p.max;
     });
     acts.querySelector('.mk-out').disabled = !live || !p.left[s.lot.pos] || s.lot.by === net.you || s.lot.outs.includes(net.you) || !!s.sent;

@@ -128,9 +128,9 @@ function timeLeft(){
 }
 function render(){
   $('dy-title').textContent = t(mode === 'star' ? 'dy.starTitle' : 'dy.careerTitle');
-  const box = $('dy-root'), form = $('dy-form');
+  const box = $('dy-root'), form = $('dy-form'), past = $('dy-past');
   if (!today){
-    form.hidden = true;
+    form.hidden = true; past.innerHTML = '';
     box.innerHTML = `<div class="panel cp-panel"><p class="ms-note" role="status">${esc(t(loading ? 'dy.loading' : 'dy.offline'))}</p>${loading ? '' : `<button class="btn btn-gold" type="button" data-dy="retry">${esc(t('dy.retry'))}</button>`}</div>`;
     return;
   }
@@ -143,10 +143,10 @@ function render(){
       <button class="foot-link" type="button" data-report="daily ${mode}">${esc(t('rp.open'))}</button>
     </div>` : '';
   if (mode === 'star'){
-    box.innerHTML = head + stageHTML(g) + result + (g.tries.length
-      ? `<ol class="dy-guesses">${g.tries.map((id, i) => guessHTML(id, i + 1)).reverse().join('')}</ol>`
-      : `<p class="ms-note dy-how">${esc(t('dy.starHow'))}</p>`);
+    box.innerHTML = head + stageHTML(g) + result + (g.tries.length ? '' : `<p class="ms-note dy-how">${esc(t('dy.starHow'))}</p>`);
+    past.innerHTML = g.tries.length ? `<ol class="dy-guesses">${g.tries.map((id, i) => guessHTML(id, i + 1)).reverse().join('')}</ol>` : '';      // under the box, so the next guess is always in reach
   } else {
+    past.innerHTML = '';
     const wrong = g.tries.filter(id => id && id !== today.career);
     box.innerHTML = head + stageHTML(g) + result + (done || g.tries.length ? '' : `<p class="ms-note dy-how">${esc(t('dy.careerHow'))}</p>`)
       + (wrong.length ? `<p class="ms-note dy-how">✕ ${wrong.map(id => esc(nameOf(id))).join(' · ')}</p>` : '');

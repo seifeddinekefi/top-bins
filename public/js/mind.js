@@ -245,5 +245,5 @@ $('mr-body').addEventListener('click', e => {
 $('mr-body').addEventListener('input', e => { if (e.target.id === 'mr-search'){ query = e.target.value; $('mr-roster').innerHTML = rosterHTML(); } });
 $('btn-mr-play').addEventListener('click', () => { Sound.unlock(); Sound.pop(); open(); });
 $('btn-mr-back').addEventListener('click', () => { turn++; TB.show('screen-home'); });
-window.TB_MIND_SCREEN = { rerender(){ if (TB.screen() !== 'screen-mind') return; if (LINES[step]) line = pickLine(LINES[step]); else line = pickLine(LINES[now && now.left <= 25 ? 'hot' : 'cold']); if (step !== 'spin') render(); } };
+window.TB_MIND_SCREEN = { PROFESSOR, rerender(){ if (TB.screen() !== 'screen-mind') return; if (LINES[step]) line = pickLine(LINES[step]); else line = pickLine(LINES[now && now.left <= 25 ? 'hot' : 'cold']); if (step !== 'spin') render(); } };
 })();

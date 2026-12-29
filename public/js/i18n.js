@@ -923,6 +923,8 @@ const STR = {
   'oq.liveTable': ['Live table', 'الترتيب المباشر'],
   'oq.championLabel': ['Champion', 'البطل']
 };
+/* "+2" inside Arabic turns into "2+" without these invisible marks. */
+Object.values(STR).forEach(row => { if (typeof row[1] === 'string') row[1] = row[1].replace(/\+\d+/g, '\u2066$&\u2069'); });
 
 /* Dictionary of commentary lines & quips lives with the quiz module (LINES / QUIPS). */
 let lang = 'en';
@@ -951,13 +953,17 @@ function setLang(next, silent){
 }
 function onLangChange(fn){ listeners.push(fn); }
 
+/* An Arabic name in an English sentence, or the other way round, gets invisible marks around it.
+   Without them the phone reads both as one text and puts the words in the wrong order. */
+const OTHER_WAY = { en: /[\u0590-\u08FF]/, ar: /[A-Za-z\u00C0-\u024F]/ };
+function keepOrder(v){ return OTHER_WAY[lang].test(v) && !/^\u2068|:\/\//.test(v) ? '\u2068' + v + '\u2069' : v; }
 function t(key, vars){
   const row = STR[key];
   let s;
   if (!row){ console.warn('i18n missing key:', key); return key; }
   s = lang === 'ar' ? row[1] : row[0];
   if (vars){
-    s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] == null ? '' : String(vars[k])));
+    s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] == null ? '' : keepOrder(String(vars[k]))));
   }
   return s;
 }

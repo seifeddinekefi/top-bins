@@ -212,7 +212,7 @@ function renderMatchbar(){
     const k = kitOf(p);
     return `<div class="mb-player${p.id === turnId ? ' turn' : ''}${(maxScore > 0 && p.score === maxScore) ? ' lead' : ''}">
       <span class="crest" style="--c:${k.c};--ci:${k.ci}">${esc(initials(p.name))}</span>
-      <span class="mb-pname">${esc(p.name)}</span>
+      <span class="mb-pname${TB.longName(p.name)}" dir="auto">${esc(p.name)}</span>
       <span class="mb-pscore">${p.score}</span>
     </div>`;
   }).join('');
@@ -444,7 +444,7 @@ function renderResults(entries){
     const sub = e.value === null
       ? esc(t('quiz.noGuessShort'))
       : (e.top ? t('quiz.guessedExact', { v: e.value }) : t('quiz.guessedOff', { v: e.value, d: e.dist }));
-    const pts = e.win ? `+${e.pts}<small>${esc(goalWord(e.pts))}</small>` : '0';
+    const pts = e.win ? `<bdi dir="ltr">+${e.pts}</bdi><small>${esc(goalWord(e.pts))}</small>` : '0';
     return `<div class="res-row${e.win ? ' win' : ''}${e.top ? ' exact' : ''}" style="--d:${(0.1 + i * 0.07).toFixed(2)}s">
       ${crestHTML(e.p, 'crest-sm')}
       <div class="res-main">

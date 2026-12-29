@@ -22,9 +22,9 @@ function roadHTML(o){
   let out = '';
   for (let i = 0; i < o.count; i++){
     const c = o.clubs[i], at = place(i, cols), was = i ? place(i - 1, cols) : at, now = i === last && !o.reveal;
-    const from = was.row !== at.row ? 'up' : was.col < at.col ? 'start' : 'end';
-    out += `<li class="jr-stop${c ? '' : ' hid'}${now ? ' now' : ''}${i ? ' from-' + from : ''}${now && o.fresh ? ' new' : ''}" style="grid-area:${at.row}/${at.col};--i:${i}"${c ? '' : ' aria-hidden="true"'}>
-      ${K.shield(c ? c.en : '')}<span>${c ? esc(L(c)) + (c.loan ? ` <small>${esc(t('cp.loan'))}</small>` : '') : ''}</span>${now && o.fresh && i ? '<i class="jr-ball" aria-hidden="true">⚽</i>' : ''}</li>`;
+    const turn = i + 1 < o.count && place(i + 1, cols).row !== at.row, from = was.row !== at.row ? 'up' : was.col < at.col ? 'start' : 'end';
+    out += `<li class="jr-stop${c ? '' : ' hid'}${now ? ' now' : ''}${i ? ' from-' + from : ''}${now && o.fresh ? ' new' : ''}${turn ? ' turn' : ''}" style="grid-area:${at.row}/${at.col};--i:${i}"${c ? '' : ' aria-hidden="true"'}>
+      ${K.shield(c ? c.en : '')}<span class="${c ? TB.longWord(L(c), 11) : ''}">${c ? esc(L(c)) + (c.loan ? ` <small>${esc(t('cp.loan'))}</small>` : '') : ''}</span>${now && o.fresh && i ? '<i class="jr-ball" aria-hidden="true">⚽</i>' : ''}</li>`;
   }
   return `<ol class="jr-road" style="--cols:${cols}">${out}</ol>`;
 }
