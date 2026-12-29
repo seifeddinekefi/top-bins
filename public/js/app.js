@@ -80,7 +80,7 @@ function openGame(card){
 }
 function bindSheets(){
   $$('[data-game]').forEach(b => b.addEventListener('click', () => openGame(b.dataset.game)));
-  ['game-sheet', 'report-sheet'].forEach(id => {
+  ['game-sheet', 'report-sheet', 'week-sheet', 'cup-sheet'].forEach(id => {
     const d = $(id);
     d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-sheet-close]')) hideSheet(d); });
     d.addEventListener('close', syncHistory);                        // also closed by the Escape key
@@ -263,6 +263,7 @@ function init(){
 
 TB.show = showScreen;
 TB.showSheet = showSheet;
+TB.hideSheet = hideSheet;
 TB.screen = () => currentScreen;
 TB.onShow = onShow;
 TB.setMyTurn = setMyTurn;

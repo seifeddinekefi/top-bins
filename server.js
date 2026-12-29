@@ -38,6 +38,7 @@ const { createSite } = require('./lib/site.js');
 const Mercato = require('./lib/mercato-game.js');
 const MercatoBot = require('./lib/mercato-bot.js');
 const Cup = require('./lib/cup.js');
+const Weekly = require('./lib/weekly.js');
 
 const GAMES = ['cards', 'mystery', 'quiz', 'impostor', 'career', 'mercato'];
 const WITH_BOTS = ['cards', 'mercato', 'career', 'quiz'];                   // games computer players can join
@@ -61,6 +62,8 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 MYSTERY.addPlayers(require('./public/js/footballers.js'));      // anyone can be picked or guessed
 const KNOWN = { quiz: new Set(QUESTIONS.map(q => q.id)), star: new Set(Object.values(MYSTERY.STARS).flat()), career: new Set(Career.STARS), mercato: new Set(Object.keys(Mercato.PLAYERS)) };
 const nights = Night.create();
+const weekly = Weekly.create({ key: process.env.WEEK_KEY });
+const WEEK_MIN_MS = envMs('WEEK_MIN_MS', 30000);          // a match over sooner than this doesn't count for the week
 /* The daily games keep to the 64 checked by hand; changing their lists would change the order of the days. */
 const DAILY = MYSTERY.MYSTERY_PLAYERS.map(p => p.id);
 const daily = Daily.createDaily(DAILY, Career.STARS.filter(id => DAILY.includes(id)));
@@ -118,6 +121,7 @@ function serveStatic(req, res){
     res.end(JSON.stringify({ rooms: Array.from(rooms.values()).filter(roomInUse).length })); return;
   }
   if (pathname === '/daily.json'){ sendDaily(req, res); return; }
+  if (pathname === '/week.json'){ sendWeek(req, res); return; }
   if (serveFile(req, res, pathname, url.searchParams.get('v'))) return;
   serveFile.lost(req, res);
 }
@@ -134,7 +138,38 @@ function sendDaily(req, res){
   res.end(req.method === 'HEAD' ? undefined : body);
 }
 
+/* The weekly leaderboard. A phone posts { copy, device }: the copy it saved last time, in case the server
+   has restarted since, and its own id, to have its line marked. */
+function sendWeek(req, res){
+  const reply = msg => {
+    if (msg.copy) weekly.restore(msg.copy);
+    const body = Buffer.from(JSON.stringify(Object.assign(weekly.view(nights.cleanId(msg.device)), { lasting: !!process.env.WEEK_KEY })));
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': body.length });
+    res.end(req.method === 'HEAD' ? undefined : body);
+  };
+  if (req.method !== 'POST'){ reply({}); return; }
+  let text = '';
+  req.setEncoding('utf8');
+  req.on('data', part => {
+    text += part;
+    if (text.length > Weekly.MAX_COPY + 1000){ res.writeHead(413, { Connection: 'close' }); res.end(); req.destroy(); }
+  });
+  req.on('end', () => {
+    let msg = null;
+    try { msg = JSON.parse(text); } catch (e) { /* not ours */ }
+    reply(msg && typeof msg === 'object' ? msg : {});
+  });
+}
+/* An update starts the new server while the old one still answers at the public address: take the board over from it. */
+function takeOverWeek(){
+  if (!process.env.PUBLIC_URL || !process.env.WEEK_KEY) return;
+  fetch(process.env.PUBLIC_URL.replace(/\/+$/, '') + '/week.json', { signal: AbortSignal.timeout(20000) })
+    .then(r => r.json()).then(w => { log(`weekly leaderboard ${weekly.restore(w.copy) ? 'taken over' : 'starts fresh'}`); })
+    .catch(e => log('weekly leaderboard not taken over: ' + e.message));
+}
+
 const server = http.createServer((req, res) => {
+  if (req.method === 'POST' && req.url === '/week.json'){ sendWeek(req, res); return; }
   if (req.method !== 'GET' && req.method !== 'HEAD'){ res.writeHead(405, { Allow: 'GET, HEAD' }); res.end('Method not allowed'); return; }
   serveStatic(req, res);
 });
@@ -338,6 +373,7 @@ function joinWaiting(ws, room, name, msg){
   room.waiting.push(player);
   bindWs(ws, room, player);
   send(ws, { type: 'joined', you: player.id, code: room.code, game: room.game, hostId: room.hostId, token: player.token, watching: true });
+  if (room.cup) send(ws, { type: 'cup', cup: cupView(room) });
   tellWaitList(room, name);
   if (OPEN_TABLE.includes(room.game)) broadcastRoom(room); else sendWatch(room);
   log(`${name} is waiting for the next match in room ${room.code}`);
@@ -365,13 +401,26 @@ function finishMatch(room, place, winners, trophies){
   room.state = 'over';
   if (trophies !== 0) winners.forEach(id => awardWin(room, id, trophies));
   const here = presentPlayers(room).filter(p => place[p.id]);
-  if (room.cup) Cup.record(room.cup, here.map(p => ({ key: p.device || p.id, place: place[p.id], name: p.name, color: p.color, bot: p.bot })));
+  if (room.cup) Cup.record(room.cup, here.map(p => Object.assign(cupRow(p), { place: place[p.id] })), Math.max(...Object.values(place)));
+  countForWeek(room, place, winners);
   room.result = {
     type: 'result', id: crypto.randomBytes(6).toString('hex'), game: room.game, place, winners,
     people: humans(room.players.filter(p => place[p.id])).length, level: room.options.level, cup: cupView(room)
   };
   broadcast(room, room.result);
   room.waiting.forEach(p => send(p.ws, room.result));
+}
+const cupRow = p => ({ key: p.device || p.id, name: p.name, color: p.color, bot: p.bot });
+/* The weekly leaderboard: one win for each winner, and one tournament for its champion. Only matches between
+   at least two phones count, and not the ones that end at once because somebody left. */
+function countForWeek(room, place, winners){
+  const phones = humans(room.players).filter(p => place[p.id] && p.device);
+  if (phones.length < 2 || nowMs() - room.startedAt < WEEK_MIN_MS) return;
+  const champions = room.cup ? Cup.champions(room.cup) : [];
+  phones.forEach(p => {
+    const wins = winners.includes(p.id) ? 1 : 0, cups = champions.includes(p.device) ? 1 : 0;
+    if (wins || cups) weekly.add(p.device, p.name, p.color, { wins, cups });
+  });
 }
 /* No trophy for beating only computers. */
 function trophiesFor(room, ids){ return humans(room.players.filter(p => ids.includes(p.id))).length > 1 ? 1 : 0; }
@@ -380,7 +429,7 @@ function cupView(room){
   const champions = Cup.champions(room.cup), idOf = key => (room.players.concat(room.waiting).find(p => (p.device || p.id) === key) || {}).id || null;
   return {
     total: room.cup.total, played: room.cup.played,
-    table: Cup.table(room.cup).map(r => ({ id: idOf(r.key), name: r.name, color: r.color, bot: r.bot, points: r.points, last: r.last, champion: champions.includes(r.key) }))
+    table: Cup.table(room.cup).map(r => ({ id: idOf(r.key), name: r.name, color: r.color, bot: r.bot, points: r.points, wins: r.wins, last: r.last, champion: champions.includes(r.key) }))
   };
 }
 /* Between matches: people who left are gone, people who waited get a seat. */
@@ -459,6 +508,7 @@ function resumeSeat(ws, room, player){
   if (room.mercato) room.mercato.managers[player.id].asleep = false;
   const guess = room.quiz && room.quiz.round && room.quiz.round.guesses[player.id];
   send(ws, { type: 'joined', resumed: true, you: player.id, code: room.code, game: room.game, hostId: room.hostId, token: player.token, guess: guess || null });
+  if (room.cup) send(ws, { type: 'cup', cup: cupView(room) });          // the table can be opened at any time
   if (room.result) send(ws, room.result);
   if (room.waiting.length) send(ws, { type: 'waiting', names: room.waiting.map(p => p.name), joined: null });
   broadcastRoom(room);
@@ -528,7 +578,9 @@ function handleStart(ws){
   if (!room || !player || room.hostId !== player.id || room.state !== 'lobby') return;
   const players = connectedPlayers(room);
   if (!canStart(room)) return;
+  room.startedAt = nowMs();
   if (room.options.cup && !room.cup) room.cup = Cup.create(room.options.cup);
+  if (room.cup){ Cup.join(room.cup, presentPlayers(room).map(cupRow)); broadcast(room, { type: 'cup', cup: cupView(room) }); }
   if (room.game === 'impostor') startImpostor(room);
   else if (room.game === 'career') startCareer(room);
   else if (room.game === 'cards') startCards(room);
@@ -1564,6 +1616,7 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log('  Phones must be on the same Wi-Fi / LAN as this computer.');
   console.log('  Press Ctrl+C to stop.');
   console.log('');
+  takeOverWeek();
   if (process.env.LIVE_DATA !== 'off') LiveData.start(require('./lib/wiki.js'), log);
 });
 

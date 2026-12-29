@@ -78,6 +78,8 @@ const seen = {
    phone makes its own random id once. The server keeps the total; ours is the spare copy. */
 const STORE_PHONE = 'rakcha_phone_v1', STORE_NIGHT = 'rakcha_night_v1', NIGHT_MS = 12 * 60 * 60 * 1000;
 const night = {
+  /* Only if this phone has one already: looking at the home page doesn't make one. */
+  id(){ const id = loadJSON(STORE_PHONE, null); return typeof id === 'string' ? id : undefined; },
   hello(){
     let id = loadJSON(STORE_PHONE, null);
     if (typeof id !== 'string'){

@@ -73,7 +73,15 @@ Someone who joins while a match is running waits for the next one (`room.waiting
 
 ### Tournament night
 
-In the room settings the host picks a single match or a tournament of 3, 5 or 7. Each match gives 5 points for first place, 3 for second, 2 for third and 1 for everyone else who finished (`POINTS` in `lib/cup.js`). Equal places get equal points, and leaving a match scores nothing. The game can change between matches. The most points after the last match wins; more matches won breaks a tie.
+In the room settings the host picks a single match or a tournament of 3, 5 or 7. Each match gives 5 points for first place, 3 for second, 2 for third and 1 for everyone else who finished (`POINTS` in `lib/cup.js`). Last place gets 0, and so does everyone who shares it, so in games with one winner and no other places only the winner scores. Equal places get equal points, and leaving a match scores nothing. The 🏆 button at the top of every match opens the table at any time. The game can change between matches. The most points after the last match wins; more matches won breaks a tie.
+
+### This week's winners
+
+The home page lists who won the most online matches since Monday, midnight UTC (`lib/weekly.js`, `public/js/week.js`). Tournaments won break a tie. A match counts when at least two phones played it and it lasted 30 seconds or more, so leaving at once can't be used to collect wins.
+
+The free host wipes the server's memory at every restart, so each visitor's phone keeps a signed copy of the board and hands it back on its next visit. An update also copies the board from the server it replaces. `WEEK_KEY` signs the copies: Render makes it from `render.yaml`. Without it the board is lost at each restart (`"lasting": false` in `/week.json`). Wins can still be lost if the server restarts before any phone saved them.
+
+`lib/weekly-names.js` holds wins to add by hand, and names to hide.
 
 ### Reactions, sharing and stats
 
