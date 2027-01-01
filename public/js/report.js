@@ -10,12 +10,15 @@ let kind = 'bug', where = '', sending = false;
 
 function render(){
   $('rp-kinds').innerHTML = Object.keys(KINDS).map(k => `<button type="button" data-kind="${k}" class="${k === kind ? 'active' : ''}" aria-pressed="${k === kind}">${esc(t(KINDS[k]))}</button>`).join('');
+  $('rp-label').textContent = t(kind === 'idea' ? 'rp.ideaLabel' : 'rp.label');
+  $('rp-text').placeholder = t(kind === 'idea' ? 'rp.ideaPh' : 'rp.ph');
   $('rp-send').textContent = t(sending ? 'rp.sending' : 'rp.send');
   $('rp-send').disabled = sending;
 }
-function open(from){
+function open(from, about){
   Sound.pop();
   where = from;
+  if (about) kind = about;
   $('rp-ask').hidden = false; $('rp-send').hidden = false; $('rp-done').hidden = true; $('rp-err').hidden = true;
   render();
   TB.showSheet($('report-sheet'));
@@ -34,6 +37,7 @@ function send(e){
   }, () => fail('rp.failed')).then(() => { sending = false; render(); });
 }
 
+TB.openReport = open;
 document.addEventListener('click', e => { const b = e.target.closest('[data-report]'); if (b) open(b.dataset.report); });
 $('rp-kinds').addEventListener('click', e => {
   const b = e.target.closest('[data-kind]'); if (!b) return;

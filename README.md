@@ -89,6 +89,11 @@ The free host wipes the server's memory at every restart, so each visitor's phon
 - **Share the result:** `public/js/share.js` draws the podium as a picture and opens the phone's share menu, or saves the picture.
 - **My stats:** wins, streaks and badges (`public/js/stats.js`), saved only on the phone. Matches against only computers are counted separately.
 
+### What's new
+
+A note tells players about the latest updates. It opens by itself once on each phone after an update, and from "What's new" on the home page. It also asks for ideas, which arrive like problem reports.
+**With every update players can notice, add it at the top of `public/js/news-data.js`**, in English and Arabic. A new `id` opens the note once more for everyone; adding to the newest entry without changing its `id` doesn't.
+
 ### Visitor counter
 
 `public/js/counter.js` sends visits, games opened and matches started or finished to [GoatCounter](https://goatcounter.com/). Set `CODE` there to the account's code; while it is empty, nothing is sent. `lib/pages/privacy-*.html` describe what is sent, so change them together. "Report a problem" (`public/js/report.js`) uses the same counter: each message appears on the owner's page as an event that starts with `report`.
@@ -305,6 +310,8 @@ rakcha-kouraa/
 │     ├─ daily.js            Daily Star and Daily Career
 │     ├─ journey.js          The footballer's journey and reveal (Career Path, daily games)
 │     ├─ face-off.js         The hidden stars of Mystery Star, face to face
+│     ├─ news-data.js        The updates players are told about (add each new one here)
+│     ├─ news.js             The "What's new" note
 │     └─ app.js              Screen router, home screen, language toggle, deep link ?code=
 └─ tools/
    ├─ test-data.js           Data validation (bilingual coverage, balances, duplicates)

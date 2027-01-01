@@ -1642,3 +1642,15 @@ html[lang="ar"] .wk-title{font:800 1.05rem/1.4 var(--font-b)}
 .naming .ms-sticky{position:static;background:none}
 .naming .jr-runners{display:none}
 .ms-sticky:not(:has(.btn:not([hidden]))){display:none}
+
+/* ---------- What's new (news.js) ---------- */
+.hero-links{display:flex;flex-wrap:wrap;gap:0 8px}
+.nw-open.fresh{border-color:var(--gold);color:var(--gold)}
+.nw-update + .nw-update{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.nw-update h4{margin:0 0 10px;color:var(--gold);font-size:.95rem;font-weight:800}
+.nw-update ul{display:flex;flex-direction:column;gap:14px;margin:0;padding:0;list-style:none}
+.nw-update li{display:flex;gap:12px;align-items:flex-start}
+.nw-ico{flex:0 0 42px;height:42px;display:grid;place-items:center;border-radius:12px;background:rgba(255,255,255,.07);font-size:1.35rem}
+.nw-update li b{font-size:1.05rem;line-height:1.35}
+.nw-update li p{margin:2px 0 0;color:var(--ink-dim);font-size:.95rem;line-height:1.5}
+.nw-ask{margin:0 0 10px;font-size:.92rem;line-height:1.45}
