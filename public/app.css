@@ -1629,3 +1629,14 @@ html[lang="ar"] .wk-title{font:800 1.05rem/1.4 var(--font-b)}
   .og-top:has(.cup-btn:not([hidden])) .chip-cat,html[lang="ar"] .og-top:has(.cup-btn:not([hidden])) .chip-cat{flex:1 1 0;white-space:normal;font-size:.76rem;line-height:1.1;text-align:center}
   .og-top:has(.cup-btn:not([hidden])) .og-spacer{display:none}
 }
+
+/* ---------- Typing a name: one footballer per row, and the keyboard never covers the list ---------- */
+.ms-roster{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));max-height:none;overflow:visible;gap:7px}
+.ms-pick{min-height:50px;padding:7px 14px}
+.ms-pick .mp-name{font-size:.98rem}
+.ms-pick .mp-pos{font-size:.8rem;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:520px){.ms-roster{grid-template-columns:minmax(0,1fr)}}
+.naming .screen.active{padding-bottom:70vh}
+.naming .ms-sticky{position:static;background:none}
+.naming .jr-runners{display:none}
+.ms-sticky:not(:has(.btn:not([hidden]))){display:none}

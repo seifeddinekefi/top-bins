@@ -155,8 +155,9 @@ function render(){
   if (!done){ $('btn-dy-skip').hidden = mode === 'star' || left === 1; renderRoster(); }
 }
 function renderRoster(){
-  $('dy-roster').innerHTML = TB.suggestHTML(query, picked, { skip: gameOf(mode).tries });
+  $('dy-roster').innerHTML = TB.suggestHTML(query, picked, { skip: gameOf(mode).tries, hint: mode === 'career' ? 'pk.hintSend' : '' });
   const btn = $('btn-dy-guess');
+  btn.hidden = mode === 'career';                            // there, the tap on a name is the guess
   btn.disabled = !picked;
   btn.textContent = picked ? t('dy.guess', { name: nameOf(picked) }) : t('dy.pick');
 }
@@ -202,6 +203,7 @@ function init(){
   $('dy-search').addEventListener('input', e => { query = e.target.value; picked = null; renderRoster(); });
   $('dy-roster').addEventListener('click', e => {
     const b = e.target.closest('[data-pid]');
+    if (b && mode === 'career'){ $('dy-search').blur(); attempt(b.dataset.pid); return; }
     if (b){ picked = b.dataset.pid; query = $('dy-search').value = nameOf(picked); Sound.pop(); renderRoster(); }
   });
   $('dy-root').addEventListener('click', e => {

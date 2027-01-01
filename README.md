@@ -235,7 +235,7 @@ The daily games are the same for everyone and keep to the 64 footballers checked
 
 ## Any footballer
 
-In Daily Star, Daily Career, Mystery Star, Career Path and the impostor's last guess, you type any footballer's name and tap the right spelling. No list is shown before you type.
+In Daily Star, Daily Career, Mystery Star, Career Path and the impostor's last guess, you type any footballer's name and tap the right spelling. In Career Path and Daily Career that tap is the answer; the other games ask you to confirm. No list is shown before you type.
 
 - **Two lists.** The 64 footballers in `public/js/mystery-data.js` are checked by hand, and the daily games only use them. The file also holds 223 more that can be the secret star (`MORE_STARS` and `HARDER`), whose birth year, position and big clubs are the same in Wikipedia and Wikidata. `public/js/footballers.js` is the long list of about 17,000 that people can pick and guess from.
 - **Where it comes from.** The long list was made by a script from Wikipedia in December 2026: the big European leagues, World Cup squads since 1970 and the national teams of Algeria, Morocco, Tunisia and Egypt. Birth years, positions and big clubs of the 3,000 with the longest articles were compared with Wikidata. A club counts only after a league appearance for its first team. It is not updated automatically, and mistakes are possible. To correct someone, change their row (the format is at `addPlayers()` in `mystery-data.js`).
