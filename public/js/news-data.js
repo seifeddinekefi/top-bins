@@ -11,6 +11,8 @@ const UPDATES = [
       ar: ['لعبة جديدة: المايسترو', 'اعرف ذكاءك الكروي في مباراة تلعبها وحدك. مرّر الكرة القاتلة، واحكم على التسلل في غرفة الفيديو، وحلّ ألغاز الذكاء، وأجب عن أسئلة كرة القدم.'] },
     { ico: '🏆', en: ['El Maestro: the road to the final', 'Five matches from the neighbourhood derby to the Champions League final, and your rival Nero answers every challenge too.'],
       ar: ['المايسترو: الطريق إلى النهائي', 'خمس مباريات من ديربي الحي إلى نهائي دوري الأبطال، وخصمك نيرو يجيب عن كل تحدٍّ أيضًا.'] },
+    { ico: '⏱️', en: ['El Maestro: a new killer pass', 'Time slows down when a teammate starts his run. Find the one with a gap in front of him and play him through.'],
+      ar: ['المايسترو: تمريرة قاتلة جديدة', 'يتباطأ الوقت عندما ينطلق زميلك. ابحث عن زميل أمامه ثغرة ومرّر له الكرة خلف الدفاع.'] },
     { ico: '📈', en: ['El Maestro: an IQ that learns', 'Right and wrong answers from all players, without names, now teach the game how hard each challenge really is.'],
       ar: ['المايسترو: ذكاء يتعلّم', 'الإجابات الصحيحة والخاطئة من كل اللاعبين، بدون أسماء، تعلّم اللعبة الآن مدى صعوبة كل تحدٍّ.'] },
     { ico: '🧭', en: ['Career Path: 287 new footballers', 'Cruyff, Suárez, Roberto Carlos, Di María, Marmoush and many more. There are now 391 careers to guess.'],
