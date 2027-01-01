@@ -307,6 +307,7 @@ const STR = {
   'rp.failed': ['It wasn’t sent. Check your connection or ad blocker, then try again.', 'لم يتم الإرسال. تحقق من الاتصال أو من مانع الإعلانات ثم أعد المحاولة.'],
   'rp.done': ['Thank you! Your message was sent.', 'شكرًا لك! تم إرسال رسالتك.'],
   'nw.title': ['What’s new', 'الجديد'],
+  'nw.all': ['See them all', 'شاهدها كلها'],
   'nw.ask': ['Have an idea for the site? Send it in “Report a problem”. You’ll also find it at the bottom of the home page.', 'لديك فكرة للموقع؟ أرسلها عبر «أبلغ عن مشكلة». تجدها أيضًا أسفل الصفحة الرئيسية.'],
   'nw.idea': ['💡 Send us your idea', '💡 أرسل لنا فكرتك'],
   'home.footNote': ['No downloads · local play works offline', 'بدون تحميل · اللعب المحلي يعمل دون إنترنت'],

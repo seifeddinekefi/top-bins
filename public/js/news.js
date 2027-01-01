@@ -12,11 +12,12 @@ const isNew = () => loadJSON(STORE, '') !== UPDATES[0].id;
 function dateText(d){
   return new Date(d + 'T00:00:00Z').toLocaleDateString(getLang() === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 }
+const allHTML = groups => `<details class="set-how nw-all"><summary>${esc(t('nw.all'))}</summary>${groups.map(([head, names]) => `<p><b>${esc(head)}</b> ${esc(names)}</p>`).join('')}</details>`;
 function render(){
   $('btn-news').classList.toggle('fresh', isNew());
   $('nw-list').innerHTML = UPDATES.slice(0, SHOWN).map(u => `<section class="nw-update"><h4>${esc(dateText(u.date))}</h4><ul>${u.items.map(i => {
     const [title, text] = L(i);
-    return `<li><span class="nw-ico" aria-hidden="true">${i.ico}</span><div><b>${esc(title)}</b><p>${esc(text)}</p></div></li>`;
+    return `<li><span class="nw-ico" aria-hidden="true">${i.ico}</span><div><b>${esc(title)}</b><p>${esc(text)}</p>${i.all ? allHTML(L(i.all)) : ''}</div></li>`;
   }).join('')}</ul></section>`).join('');
 }
 function open(){
