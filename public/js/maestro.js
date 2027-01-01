@@ -1,14 +1,14 @@
-/* EL MAESTRO, the screen: one match of twelve challenges on one phone, no server.
-   The rules are in maestro-engine.js, the words in maestro-text.js, the famous moments in maestro-coach.js. */
+/* EL MAESTRO, the screen: one match of thirteen challenges on one phone, no server.
+   The rules are in maestro-engine.js, the live challenges in maestro-play.js, their picture in maestro-pitch.js, half-time in
+   maestro-logic.js, the words in maestro-text.js, the famous moments in maestro-coach.js. */
 (function(){
 'use strict';
 const { L, getLang, isRTL } = window.TB_I18N;
-const TB = window.TB, M = window.TB_MYSTERY, E = window.TB_MAESTRO, X = window.TB_MAESTRO_TEXT, D = window.TB_MAESTRO_DATA, MOMENTS = window.TB_MAESTRO_COACH;
+const TB = window.TB, M = window.TB_MYSTERY, E = window.TB_MAESTRO, P = window.TB_MAESTRO_PLAY, G = window.TB_MAESTRO_LOGIC, V = window.TB_MAESTRO_PITCH, SCENES = window.TB_MAESTRO_SCENES, X = window.TB_MAESTRO_TEXT, D = window.TB_MAESTRO_DATA, MOMENTS = window.TB_MAESTRO_COACH;
 const { $, esc, toast, loadJSON, saveJSON, pick, Sound, Confetti } = TB;
 
 const STORE = 'rakcha_maestro_v1';                             // { mates, best, played, won, known: { kind: 1 } }
-const RUN = 2.2;                                               // see the pass: seconds of running before play freezes
-const SHIRTS = [7, 9, 10, 11, 8, 6, 4, 5, 3];
+const SHIRTS = [9, 10, 11, 7], PLANNED = [6, 8, 10, 7, 11, 4, 5];            // shirt numbers: runners, and the build-up
 const rnd = Math.random;
 const calm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const root = $('em-root');
@@ -49,16 +49,20 @@ const later = (seconds, f) => run(seconds, () => {}, f);
 
 /* ---------------- Making the next challenge ---------------- */
 const order = (kind, items) => TB.seen.order(kind, items);
+const level3 = (list, d) => { const near = list.filter(x => x.d === d); return near.length > 1 ? near : list; };
 function make(kind, d){
   const people = d < 2 ? D.famous : Object.keys(D.people), seen = new Set(TB.seen.all().emstar || []);
-  if (kind === 'pass') return E.makePass(rnd, d);
-  if (kind === 'offside') return E.makeOffside(rnd, d);
-  if (kind === 'memory') return E.makeMemory(rnd, d);
-  if (kind === 'quick'){
-    const level = ['easy', 'normal', 'hard'][d], q = order('quiz', window.QUESTIONS.filter(x => x.level === level))[0];
-    TB.seen.add('quiz', q.id);
-    return E.makeQuick(rnd, d, q);
-  }
+  if (kind === 'killer' || kind === 'plan') return P.scene(kind, d, pick(SCENES[kind][d]), rnd() < 0.5);
+  if (kind === 'track') return P.makeTrack(rnd, d);
+  if (kind === 'var') return P.makeVar(rnd, d);
+  if (kind === 'blind') return P.makeBlind(rnd, d);
+  if (kind === 'shirts') return G.makeShirts(rnd, d);
+  if (kind === 'order') return G.makeOrder(rnd, d);
+  if (kind === 'table') return G.makeTable(rnd, d);
+  if (kind === 'liars') return G.makeLiars(rnd, d);
+  if (kind === 'eleven'){ const t = order('emeleven', G.ELEVENS)[0]; TB.seen.add('emeleven', t.id); return G.makeEleven(rnd, d, t); }
+  if (kind === 'law'){ const q = order('emlaw', level3(G.LAWS, d))[0]; TB.seen.add('emlaw', q.id); return G.makeLaw(rnd, d, q); }
+  if (kind === 'both'){ const x = G.makeBoth(rnd, d, D.people, people, seen); TB.seen.add('emstar', x.right); return x; }
   if (kind === 'coach'){
     const all = order('emcoach', MOMENTS), seenOnes = TB.seen.all().emcoach || [], fresh = all.filter(x => !seenOnes.includes(x.id));
     const q = fresh.find(x => x.d === d) || fresh.sort((a, b) => Math.abs(a.d - d) - Math.abs(b.d - d))[0] || all[0];
@@ -71,17 +75,17 @@ function make(kind, d){
 }
 function nextChallenge(kind){
   c = make(kind || m.plan[m.at], E.difficulty(m));
-  said = E.shout(rnd, m, c, saved.mates);
-  given = undefined; outcome = null; asking = false; speech = null; clues = 1;
+  said = c.options && E.shout(rnd, m, c, saved.mates);
+  given = undefined; outcome = null; asking = false; speech = null; clues = 1; live = null;
   if (!onPitch() || saved.known[c.kind]) start(); else go('brief');      // the questions explain themselves
 }
 /* After every answer: what comes next in the match. */
 function forward(){
   if (m.over) return finish();
   if (m.pens) return go('pens');
-  if (m.at === 5) return go('half');
-  if (m.at === 8) return go('second');
-  if (m.at === 11) return go('last');
+  if (m.at === E.HALF) return go('half');
+  if (m.at === E.SECOND) return go('second');
+  if (m.at === E.LAST) return go('last');
   nextChallenge();
 }
 
@@ -96,20 +100,21 @@ function go(to){
 function start(){
   turn++; step = 'play'; asking = false;
   saved.known[c.kind] = 1; save();
-  total = E.seconds(m, c); left = total;
-  sayLine = line(['quick', 'odd', 'name', 'coach'].includes(c.kind) ? X.COACH.ask : X.COACH.watch);
+  total = c.kind === 'killer' ? c.T : E.seconds(m, c); left = total;
+  sayLine = line(onPitch() ? X.COACH.watch : E.SKILL[c.kind] === 'logic' ? X.COACH.think : X.COACH.ask);
   mood = 'idle';
   render(); settleIn();
-  ({ pass: playPass, offside: playOffside, memory: playMemory }[c.kind] || ask)();
+  ({ killer: playKiller, track: playTrack, var: playVar, plan: playPlan, blind: playBlind }[c.kind] || ask)();
 }
 /* The clock starts here. */
-function ask(){
+function ask(frame){
   asking = true;
   paintAsk();
   let lastTick = Math.ceil(left);
   shoutAt = !said ? 0 : c.kind === 'name' ? 5 : 0.9;
   run(total, t => {
     left = total - t;
+    if (frame) frame(t);
     const bar = $('em-time');
     if (bar){ bar.style.transform = `scaleX(${left / total})`; bar.parentNode.classList.toggle('low', left < 3); }
     if (left < 3 && Math.ceil(left) !== lastTick){ lastTick = Math.ceil(left); if (lastTick) Sound.tick(); }
@@ -121,17 +126,17 @@ function ask(){
   }, () => settle(null));
 }
 function shoutText(){
-  const s = said.says, bank = c.kind === 'pass' ? X.SHOUTS.pass : c.kind === 'offside' ? X.SHOUTS[s] : X.SHOUTS[c.kind === 'coach' ? 'call' : 'say'];
-  return { who: said.who, text: fill(w(pick(bank)), { x: c.kind === 'pass' ? SHIRTS[s] : optionText(s) }) };
+  const s = said.says, call = c.kind === 'coach' || c.kind === 'law', bank = c.kind === 'var' ? X.SHOUTS[s < 0 ? 'on' : 'off'] : X.SHOUTS[call ? 'call' : 'say'];
+  return { who: said.who, text: fill(w(pick(bank)), { x: c.kind === 'var' ? SHIRTS[s] : optionText(s) }) };
 }
 function settle(answer){
   if (step !== 'play' || !asking) return;
   turn++; asking = false; shoutAt = 0;
   given = answer;
-  ok = answer !== null && E.isRight(c, answer);
+  ok = answer !== null && isRight(answer);
   const heard = said && speech ? Object.assign(said, { followed: answer === said.says }) : null, was = E.part(m);
   played = E.minute(m);
-  outcome = E.answer(m, c, ok, left / total, heard, saved.mates);
+  outcome = E.answer(m, c, ok, c.kind === 'killer' ? 1 : left / total, heard, saved.mates);
   outcome.part = was;
   save();
   mood = ok ? 'good' : 'bad';
@@ -140,11 +145,12 @@ function settle(answer){
   sayLine = fooled ? line(X.COACH.trusted, { who: mateName(said.who) }) : line(answer === null ? X.COACH.late : ok ? X.COACH.good : X.COACH.bad);
   step = 'shown';
   if (answer === null) Sound.timeUp(); else if (ok) Sound.lock(); else Sound.ooh();
+  if (!ok && !calm()){ const el = $('em-board'); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
   if (!ok && navigator.vibrate) try { navigator.vibrate(60); } catch (e) { /* not allowed */ }
-  const board = { pass: showPass, offside: showOffside, memory: showMemory }[c.kind];
+  const board = { killer: showKiller, track: showTrack, var: showVar, plan: showPlan, blind: showBlind }[c.kind];
   render(!!board);
-  const wait = board ? board() : 0.5;
-  later(wait, () => { paintFoot(); if (outcome.goal) goal(); });
+  const end = () => { paintFoot(); if (outcome.goal) goal(); };
+  if (board) board(end); else later(0.5, end);
 }
 /* The goal covers the board for a moment. */
 function goal(){
@@ -181,105 +187,172 @@ function finish(){
 
 /* ---------------- The pitch ---------------- */
 const BALL = '<svg viewBox="-10 -10 20 20"><circle r="9" fill="#fff" stroke="#10231f" stroke-width="1.4"/><path d="M0-4.200 4-1.300 2.500 3.400H-2.500L-4-1.300Z" fill="#10231f"/><path d="M0-4.200V-8.600M4-1.300 8-2.600M2.500 3.400 5 7M-2.500 3.400-5 7M-4-1.300-8-2.600" stroke="#10231f" stroke-width="1.300"/></svg>';
-const at = p => `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)})`;
-const token = (id, kind, label, p, extra) => `<g id="${id}" class="em-p ${kind}" transform="${at(p)}" ${extra || ''}>${kind.startsWith('foe') || kind === 'keeper'
-  ? `<rect x="-4.300" y="-4.300" width="8.600" height="8.600" rx="2"/>` : '<circle r="4.900"/>'}${label ? `<text y="1.900">${label}</text>` : ''}</g>`;
-const pitchHTML = inside => `<svg class="em-pitch" id="em-pitch" viewBox="0 0 100 120" role="group" aria-label="${esc(T('pitch'))}" direction="ltr">
-  <defs><pattern id="em-grass" width="100" height="24" patternUnits="userSpaceOnUse"><rect width="100" height="24" fill="#16804a"/><rect width="100" height="12" fill="#1a8d53"/></pattern></defs>
-  <rect width="100" height="120" fill="url(#em-grass)"/>
-  <g class="em-lines"><path d="M3 0V120M97 0V120M3 2H97M22 2V23H78V2M37 2V10H63V2M41 23A10 10 0 0 0 59 23M3 117H97M38 117A12 12 0 0 1 62 117"/></g>
-  <g id="em-under"></g>${inside}<g id="em-ball" class="em-ball"><circle r="2.300"/></g></svg>`;
-const move = (id, p) => { const el = $(id); if (el) el.setAttribute('transform', at(p)); };
+const cv = document.createElement('canvas'), pitch = V.create(cv);          // one canvas for every match
+cv.className = 'em-pitch'; cv.id = 'em-pitch'; cv.setAttribute('role', 'img');
+let live = null;                                               // what the challenge on the pitch remembers: taps, and how to draw itself
+const LIME = '#c6ff3a', RED = '#ff5f5f', BLUE = '#59c8ff', INK = '#231a00';
 const mid = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
-const ease = k => 1 - Math.pow(1 - k, 2.2);
-const feet = p => ({ x: p.x, y: p.y - 6.6 });
-const under = html => { const el = $('em-under'); if (el) el.innerHTML = html; };
-const lineHTML = (a, b, cls) => `<path class="em-way ${cls}" d="M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}"/>`;
+const ease = k => 1 - Math.pow(1 - k, 2.2), part01 = k => Math.max(0, Math.min(1, k));
+/* metres run until t, for the legs */
+function ran(path, t){
+  let d = 0;
+  for (let i = 1; i < path.p.length; i++){ const a = path.p[i - 1], b = path.p[i], k = part01((t - a[0]) / (b[0] - a[0])); d += Math.hypot(b[1] - a[1], b[2] - a[2]) * k; if (k < 1) break; }
+  return d;
+}
+function man(path, t, kit, id, more){
+  const p = P.at(path, t), v = P.speed(path, t), s = Math.hypot(v.x, v.y);
+  return Object.assign({ x: p.x, y: p.y, kit, id, face: s > 0.6 ? [v.x / s, v.y / s] : [0, kit === 'us' ? -1 : 1], run: Math.min(1, s / 5.5), step: ran(path, t) + id }, more);
+}
+const still = (p, kit, id, more) => Object.assign({ x: p.x, y: p.y, kit, id, face: [0, kit === 'us' ? -1 : 1], run: 0, step: 0 }, more);
+const feet = p => ({ x: p.x + 0.5, y: p.y - 1 });
+const isRight = a => (c.kind === 'killer' ? a.ok : c.kind === 'track' ? c.mine.every(i => a.includes(i)) : c.kind === 'plan' ? a[a.length - 1] === c.goal && !live.cut : c.kind === 'blind' ? P.gap(a, P.at(c.mates[c.ask], c.T)) <= c.near : a === c.right);
+const show = s => pitch.draw(s);
+/* plays parts one after the other: [seconds, k => ...] */
+function film(list, done){ const next = i => (i === list.length ? done() : run(list[i][0], t => list[i][1](part01(t / list[i][0]), t), () => next(i + 1))); next(0); }
 
-/* See the pass */
-function passHTML(){
-  return pitchHTML(c.foes.map((f, i) => token('em-f' + i, i === c.foes.length - 1 ? 'keeper' : 'foe', '', f)).join('') + token('em-me', 'me', '', c.me)
-    + c.mates.map((p, i) => token('em-m' + i, 'mate', SHIRTS[i], p, `data-i="${i}" role="button" aria-label="${esc(T('matePlayer', { n: SHIRTS[i] }))}"`)).join(''));
+/* The killer pass */
+function killerAt(t, more){
+  const me = man(c.me, t, 'us', 1, { no: 8 });
+  show(Object.assign({ cam: V.CAMS.behind, still: 'behind', ball: feet(me),
+    men: [me].concat(c.mates.map((p, i) => man(p, t, 'us', i + 2, { no: SHIRTS[i] })), c.foes.map((p, i) => man(p, t, i === c.foes.length - 1 ? 'keeper' : 'them', i + 6))) }, more));
 }
-function placePass(k){
-  const s = c.start, e = ease(k), me = mid(s.me, c.me, e);
-  move('em-me', me); move('em-ball', feet(me));
-  c.mates.forEach((p, i) => move('em-m' + i, mid(s.mates[i], p, e)));
-  c.foes.forEach((p, i) => move('em-f' + i, mid(s.foes[i], p, e)));
+function playKiller(){ Sound.whistle(); killerAt(0); ask(t => { live = { t }; killerAt(t); }); }
+/* The pass r on its way, t seconds after the kick. */
+function passAt(r, t, more){
+  const k = part01(t / r.end), T = r.t0 + t, b = r.ball.where(Math.min(t, r.end)), winner = m => r.who && m.i === r.i && m.kind === r.who;
+  const go = (m, id) => {
+    const extra = m.kind === 'mate' ? { no: SHIRTS[m.i] } : null, kit = m.kind === 'mate' ? 'us' : m.kind === 'keeper' ? 'keeper' : 'them';
+    if (!winner(m)) return man(m.path, T, kit, id, extra);
+    const p = mid(m.start, r.spot, k), d = P.gap(m.start, r.spot), run1 = d > 0.5 ? 1 : 0;
+    return Object.assign({ x: p.x, y: p.y, kit, id, face: d > 0.5 ? [(r.spot.x - m.start.x) / d, (r.spot.y - m.start.y) / d] : [0, kit === 'us' ? -1 : 1], run: run1, step: ran(m.path, r.t0) + id + d * k }, extra);
+  };
+  const men = [man(c.me, T, 'us', 1, { no: 8 })].concat(r.men.map(m => go(m, m.kind === 'mate' ? m.i + 2 : m.i + 6)));
+  show(Object.assign({ cam: V.CAMS.behind, still: 'behind', men, ball: { x: b.x, y: b.y, spin: T * 9 }, under: a => {
+    a.way(r.from, { x: b.x, y: b.y }, 'rgba(255,255,255,.55)', 3, [2, 7]);
+    if (r.why === 'offside'){ a.way({ x: 0, y: r.line }, { x: 68, y: r.line }, BLUE, 2.5); a.ring(r.men.find(winner).start, 1.3, RED, 2.5); }
+  } }, more));
+  return men;
 }
-function playPass(){
-  placePass(0);
-  run(RUN, t => placePass(t / RUN), () => {
-    Sound.whistle(); $('em-pitch').classList.add('frozen');
-    c.mates.forEach((p, i) => $('em-m' + i).setAttribute('tabindex', '0'));
-    ask();
-  });
+/* One on one with the goalkeeper: a goal when the score says so, otherwise he saves it. */
+function shotAt(r, k){
+  const keeper = r.men[r.men.length - 1], start = P.at(keeper.path, r.t0 + r.end), side = r.spot.x < 34 ? 1 : -1, scored = outcome.goal === 'us';
+  const aim = { x: 34 + side * 4.6, y: -0.4 }, hands = { x: 34 + side * (scored ? 1.4 : 3.4), y: 2.2 }, e = ease(k), b = scored ? mid(r.spot, aim, e) : k < 0.6 ? mid(r.spot, hands, ease(k / 0.6)) : mid(hands, { x: 34 + side * 13, y: 5 }, (k - 0.6) / 0.4);
+  const men = r.men.map(m => { const end = m === keeper ? mid(start, hands, e) : m.kind === r.who && m.i === r.i ? r.spot : P.at(m.path, r.t0 + r.end); return still(end, m.kind === 'mate' ? 'us' : m === keeper ? 'keeper' : 'them', m.kind === 'mate' ? m.i + 2 : m.i + 6, m.kind === 'mate' ? { no: SHIRTS[m.i] } : null); });
+  show({ cam: V.CAMS.behind, still: 'behind', men: [man(c.me, c.T, 'us', 1, { no: 8 })].concat(men), ball: { x: b.x, y: b.y, z: Math.sin(Math.PI * Math.min(1, k)) * 1.6, spin: k * 20 } });
 }
-function showPass(){
-  placePass(1);
-  const to = given === null ? null : c.mates[given], cut = to ? E.cutter(c, given) : -1;
-  under(lineHTML(c.me, c.mates[c.right], 'good') + (to && !ok ? lineHTML(c.me, to, 'bad') : ''));
-  $('em-m' + c.right).classList.add('right');
-  const end = !to ? null : cut < 0 ? to : c.foes[cut];
-  if (end) run(0.6, t => { const k = t / 0.6; move('em-ball', mid(feet(c.me), end, k)); }, null);
-  return to ? 1.1 : 0.9;
+function showKiller(end){
+  const r = given, best = P.pass(c, c.best.t, c.best), all = [];
+  if (r){ Sound.hit(0); all.push([0.07, () => passAt(r, 0)], [r.end + 0.1, (k, t) => passAt(r, t)]); }
+  if (ok) all.push([0.55, k => shotAt(r, k)], [0.3, () => shotAt(r, 1)]);
+  else {
+    /* then the pass that was there */
+    const from = Math.max(0, c.best.t - 0.9), label = a => { a.ring(c.best, 2.2, LIME, 2.5, 'rgba(198,255,58,.22)'); };
+    all.push([r ? 0.7 : 0.2, () => (r ? passAt(r, r.end) : killerAt(c.T))], [0.01, () => { sayLine = T('replay'); mood = 'idle'; paintCoach(); $('em-board').classList.add('replay'); }],
+      [c.best.t - from, (k, t) => killerAt(from + t, { under: label })], [0.5, () => killerAt(c.best.t, { under: a => { label(a); a.way(best.from, c.best, LIME, 3.5, [], true); } })],
+      [best.end * 1.25, (k, t) => passAt(best, t / 1.25, { under: label })], [0.25, () => {}]);
+  }
+  film(all, () => { const b = $('em-board'); if (b) b.classList.remove('replay'); end(); });
 }
 
-/* Offside eye: everyone moves in straight lines and passes through the saved spots at the kick. */
-const KICK = E.RULES.KICK, FLIGHT = 0.95;
-function placeOffside(t){
-  const s = t - KICK, go2 = (p, v) => ({ x: p.x + v.x * s, y: p.y + v.y * s });
-  const passer = go2(c.passer, c.speed.passer);
-  move('em-me', passer);
-  move('em-r', go2(c.runner, c.speed.runner));
-  c.mates.forEach((p, i) => move('em-m' + i, go2(p, c.speed.mates[i])));
-  c.foes.forEach((p, i) => move('em-f' + i, go2(p, c.speed.foes[i])));
-  move('em-ball', s <= 0 ? feet(passer) : mid(feet(c.passer), { x: c.runner.x, y: c.runner.y - 16 }, s / FLIGHT));
+/* Man marking */
+function trackAt(t, rings, over){
+  show({ cam: V.CAMS.puzzle, still: 'puzzle', men: c.men.map((p, i) => man(p, t, 'them', i)), under: a => rings.forEach(([i, color]) => a.ring(P.at(c.men[i], t), 1.9, color, 3, color + '44')), over });
 }
-function offsideHTML(){
-  return pitchHTML(c.foes.map((f, i) => token('em-f' + i, i === c.foes.length - 1 ? 'keeper' : 'foe', '', f)).join('') + c.mates.map((p, i) => token('em-m' + i, 'mate', '', p)).join('')
-    + token('em-me', 'mate', '', c.passer) + `<g id="em-r" class="em-p mate runner" transform="${at(c.runner)}"><circle class="ring" r="7.600"/><circle r="4.900"/></g>`);
+function playTrack(){
+  const pulse = t => (Math.floor(t * 4) % 4 === 3 ? [] : c.mine.map(i => [i, LIME]));
+  paintHint(T('follow', { n: c.mine.length }));
+  let gone = false;
+  run(c.T, t => { if (t > c.show && !gone){ gone = true; Sound.whistle(); paintHint(T('following')); } trackAt(t, t < c.show ? pulse(t) : []); }, () => { Sound.whistle(); live = { taps: [] }; trackAt(c.T, []); ask(); });
 }
-function playOffside(){
+function tapTrack(x, y){
+  const i = nearest(c.men.map(p => P.at(p, c.T)), x, y);
+  if (i < 0) return;
+  const k = live.taps.indexOf(i);
+  if (k >= 0) live.taps.splice(k, 1); else live.taps.push(i);
+  Sound.pop();
+  trackAt(c.T, live.taps.map(j => [j, '#ffd34d'])); paintAsk();
+  if (live.taps.length === c.mine.length) settle(live.taps.slice());
+}
+function showTrack(end){
+  const taps = given || live.taps;
+  trackAt(c.T, c.mine.map(i => [i, LIME]).concat(taps.filter(i => !c.mine.includes(i)).map(i => [i, RED])), a => c.mine.forEach(i => a.tag(P.at(c.men[i], c.T), taps.includes(i) ? '✓' : '!', taps.includes(i) ? LIME : '#ffd34d', INK)));
+  later(0.9, end);
+}
+
+/* The VAR room */
+const LINE_CAM = () => ({ eye: [-34, c.line + 3, 20], to: [32, c.line, 0], wide: 40 });
+function varAt(t, more){
+  const passer = P.at(c.passer, Math.min(t, c.kick)), s = part01((t - c.kick) / 1.1), to = { x: 34, y: c.line - 13 };
+  show(Object.assign({ cam: V.CAMS.tv, still: 'tv', men: c.mates.map((p, i) => man(p, t, 'us', i, { no: SHIRTS[i] })).concat(man(c.passer, t, 'us', 4, { no: 8 }), c.foes.map((p, i) => man(p, t, i === c.foes.length - 1 ? 'keeper' : 'them', i + 5))),
+    ball: t <= c.kick ? feet(passer) : Object.assign(mid(feet(passer), to, s), { z: Math.sin(Math.PI * s) * 3, spin: t * 10 }),
+    over: step === 'play' && asking ? a => c.mates.forEach((p, i) => a.tag(P.at(p, t), String(SHIRTS[i]), '#ffd34d', INK)) : null }, more));
+}
+function playVar(){
   let kicked = false;
-  placeOffside(0);
-  run(KICK + c.after, t => {
-    placeOffside(t);
-    if (!kicked && t >= KICK){ kicked = true; Sound.hit(0); $('em-pitch').classList.add('kicked'); }
-  }, () => { $('em-pitch').classList.add('frozen'); ask(); });
+  paintHint(T('watchKick'));
+  run(c.T, t => { varAt(t); if (!kicked && t >= c.kick){ kicked = true; Sound.hit(0); } }, () => { Sound.whistle(); $('em-board').classList.add('var'); ask(t => { if (t < 0.1) varAt(c.T); }); varAt(c.T); });
 }
-function showOffside(){
-  const from = KICK + c.after;
-  placeOffside(from);
-  run(0.5, t => placeOffside(from - c.after * (t / 0.5)), () => {
-    under(`<rect class="em-zone" x="3" y="2" width="94" height="${(c.line - 2).toFixed(1)}"/><path class="em-offline" d="M3 ${c.line.toFixed(1)}H97"/>`);
-    $('em-r').classList.add(c.right === 'off' ? 'isoff' : 'right');
-  });
-  return 1.1;
+function showVar(end){
+  const A = V.CAMS.tv, B = LINE_CAM(), tags = a => c.mates.forEach((p, i) => { const q = P.at(p, c.kick), bad = q.y < c.line; a.tag(q, String(SHIRTS[i]), bad ? RED : LIME, bad ? '#fff' : INK); });
+  Sound.riser();
+  film([[0.7, k => varAt(c.T - (c.T - c.kick) * k)], [0.9, k => varAt(c.kick, { cam: V.between(A, B, ease(k)), still: '' })],
+    [0.6, k => varAt(c.kick, { cam: B, still: '', under: a => a.curtain(c.line, ease(k)) })], [0.02, () => varAt(c.kick, { cam: B, still: '', under: a => a.curtain(c.line, 1), over: tags })]], end);
 }
 
-/* Memory */
-function memoryHTML(){ return pitchHTML(c.team.map((p, i) => token('em-m' + i, 'mate', SHIRTS[i], p)).join('')); }
-function playMemory(){
-  const board = $('em-board'), ball = $('em-ball');
-  ball.style.display = 'none';
-  board.insertAdjacentHTML('beforeend', `<div class="em-look" id="em-look">${esc(T('look'))} <b></b></div>`);
-  const n = document.querySelector('#em-look b');
-  run(c.look, t => { n.textContent = Math.ceil(c.look - t); }, () => {
-    $('em-look').remove();
-    board.insertAdjacentHTML('beforeend', '<div class="em-dark" id="em-dark"></div>');
-    Sound.swoosh(0);
-    $('em-m' + c.missing).style.display = 'none';
-    later(0.8, () => { $('em-dark').remove(); $('em-pitch').classList.add('frozen', 'free'); ask(); });
-  });
+/* The build-up */
+function planAt(way, ball, more){
+  show(Object.assign({ cam: V.CAMS.puzzle, still: 'puzzle', ball,
+    men: c.nodes.map((p, i) => still(p, 'us', i, { no: i === c.goal ? 9 : PLANNED[i] })).concat(c.foes.map((p, i) => still(p, 'them', i + 3))),
+    under: a => { c.foes.forEach(f => a.ring(f, P.PLAN.cut, 'rgba(255,110,110,.9)', 1.5, 'rgba(255,60,60,.28)')); a.ring(c.nodes[c.goal], 2.3, LIME, 2.5, 'rgba(198,255,58,.2)'); way.slice(1).forEach((n, i) => a.way(c.nodes[way[i]], c.nodes[n], 'rgba(255,255,255,.85)', 3)); } }, more));
 }
-function showMemory(){
-  const p = c.team[c.missing], el = $('em-m' + c.missing);
-  $('em-ball').style.display = 'none';
-  el.style.display = ''; el.classList.add('right');
-  under(`<circle class="em-near" cx="${p.x}" cy="${p.y}" r="${c.near}"/>` + (given ? `<path class="em-x ${ok ? 'good' : 'bad'}" d="M${given.x - 3} ${given.y - 3}l6 6m0-6l-6 6"/>` : ''));
-  return 0.8;
+function playPlan(){ live = { way: [0], cut: false, moving: false }; planAt([0], feet(c.nodes[0])); ask(); }
+function tapPlan(x, y){
+  const from = live.way[live.way.length - 1], i = nearest(c.nodes, x, y);
+  if (live.moving || i < 0 || i === from) return;
+  const foe = P.cutBy(c, from, i), before = live.way.slice(), stop = foe < 0 ? c.nodes[i] : c.foes[foe], mine = turn, t0 = performance.now(), long = Math.max(0.18, P.gap(c.nodes[from], stop) / 55);
+  live.moving = true; live.way.push(i); live.cut = foe >= 0;
+  Sound.hit(0); paintAsk();
+  const fly = now => {
+    if (mine !== turn) return;
+    const k = part01((now - t0) / 1000 / long), b = mid(feet(c.nodes[from]), feet(stop), k);
+    planAt(before, Object.assign(b, { spin: k * 12 }), { over: null });
+    if (k < 1) return requestAnimationFrame(fly);
+    live.moving = false;
+    if (foe < 0) planAt(live.way, feet(stop));
+    if (foe >= 0 || i === c.goal || live.way.length > c.steps) settle(live.way.slice());
+  };
+  requestAnimationFrame(fly);
 }
+function showPlan(end){
+  const way = given || live.way, last = way[way.length - 1], foe = live.cut ? P.cutBy(c, way[way.length - 2], last) : -1, ball = foe >= 0 ? feet(c.foes[foe]) : feet(c.nodes[last]);
+  if (ok){ planAt(way, ball); return later(0.5, end); }
+  const good = n => a => { for (let i = 1; i <= n; i++) a.way(c.nodes[c.way[i - 1]], c.nodes[c.way[i]], LIME, 4, [], true); };
+  const at1 = n => planAt([0], ball, { over: good(n) });
+  planAt(way.slice(0, foe >= 0 ? -1 : undefined), ball);
+  film([[0.9, () => {}]].concat(c.way.slice(1).map((x, i) => [0.35, () => at1(i + 1)])), end);
+}
+
+/* The blind pass */
+function blindAt(t, dark, over, under){
+  show({ cam: V.CAMS.blind, still: 'blind', under, men: dark ? [still(c.me, 'us', 1, { no: 8 })] : [still(c.me, 'us', 1, { no: 8 })].concat(c.mates.map((p, i) => man(p, t, 'us', i + 2, { no: SHIRTS[i] })), c.foes.map((p, i) => man(p, t, 'them', i + 6))), ball: feet(c.me), over });
+}
+function playBlind(){
+  let out = false;
+  paintHint(T('scan'));
+  run(c.T, t => {
+    if (t >= c.look && !out){ out = true; Sound.swoosh(0); $('em-board').classList.add('blind'); paintHint(T('stillRunning')); }
+    blindAt(t, out);
+  }, () => { Sound.whistle(); ask(); });
+}
+function showBlind(end){
+  const p = P.at(c.mates[c.ask], c.T), spot = a => { a.ring(p, c.near, LIME, 2.5, 'rgba(198,255,58,.18)'); if (given) a.ring(given, 0.9, ok ? LIME : RED, 3, ok ? LIME : RED); };
+  $('em-board').classList.remove('blind');
+  blindAt(c.T, false, a => a.tag(p, String(SHIRTS[c.ask]), LIME, INK), spot);
+  later(1, end);
+}
+function nearest(list, x, y){ const n = list.map((p, i) => [pitch.near(p, x, y), i]).sort((a, b) => a[0] - b[0])[0]; return n[0] < 0.95 ? n[1] : -1; }
+/* A line of text under the pitch while the play goes on. */
+function paintHint(text){ const el = $('em-foot'); if (el) el.innerHTML = `<p class="em-ask">${esc(text)}</p>`; }
 
 /* ---------------- The coach ---------------- */
 const COACH = `<svg class="em-coach-art" viewBox="0 0 120 120" aria-hidden="true">
@@ -315,16 +388,25 @@ function scoreHTML(){
 }
 function paintScore(){ shownScore = { us: m.us, them: m.them }; const el = $('em-score'); if (el) el.innerHTML = scoreHTML(); }
 function paintCoach(){ const el = $('em-say'); if (el) el.innerHTML = coachHTML(); }
+const team = i => w(G.NAMES[c.teams[i]]);
+const surname = n => (getLang() === 'ar' ? G.ARABIC[n] : n);
+/* the number has to stand out: on the band it lies on the second colour, everywhere else on the first */
+const shirtHTML = x => { const [a, b] = G.COLOURS[x[1]], light = x[0] === 'band' ? b === '#ffffff' : a === '#f2c21a' || a === '#f07a1a'; return window.TB_ART.shirt([x[0], a, b, light ? '#16233a' : '#ffffff'], String(x[2])); };
 function optionText(o){
-  if (c.kind === 'quick') return Number(o).toLocaleString('en-US', { useGrouping: o > 9999 });
   if (c.kind === 'coach') return L(c.moment).o[o];
-  if (c.kind === 'offside') return T(o);
+  if (c.kind === 'law') return L(c.law).o[o];
+  if (c.kind === 'var') return o < 0 ? T('allOn') : T('numberOff', { n: SHIRTS[o] });
+  if (c.kind === 'shirts') return '';
+  if (c.kind === 'order') return team(o);
+  if (c.kind === 'table') return `${c.scores[o][0]} – ${c.scores[o][1]}`;
+  if (c.kind === 'liars') return w(c.men[o]);
+  if (c.kind === 'eleven') return surname(o);
   return nameOf(o);
 }
 function choicesHTML(){
   return `<div class="em-choices ${c.kind}">${c.options.map((o, i) => {
     const state = step !== 'shown' ? '' : o === c.right ? 'right' : o === given ? 'wrong' : 'dim';
-    return `<button type="button" class="em-choice ${state}" data-o="${i}" ${step === 'shown' ? 'disabled' : ''}>${esc(optionText(o))}</button>`;
+    return `<button type="button" class="em-choice ${state}" data-o="${i}" ${step === 'shown' ? 'disabled' : ''}>${c.kind === 'shirts' ? shirtHTML(c.shirts[o]) : esc(optionText(o))}</button>`;
   }).join('')}</div>`;
 }
 function cluesHTML(n){
@@ -336,13 +418,19 @@ function cluesHTML(n){
   return out + (n === c.clues ? `<li class="on wide">${esc(T('country', { c: L(M.NATIONS[c.nat]) }))}</li>` : `<li class="wide">${esc(T('nextClue'))}</li>`);
 }
 function boardHTML(){
-  if (c.kind === 'pass') return passHTML();
-  if (c.kind === 'offside') return offsideHTML();
-  if (c.kind === 'memory') return memoryHTML();
-  if (c.kind === 'quick'){
-    const q = getLang() === 'ar' && c.q.ar ? c.q.ar : c.q;
-    return `<div class="em-card"><p class="em-text">${esc(q.q)}</p>${choicesHTML()}${step === 'shown' ? `<p class="em-fact">${esc(q.fact)}</p>` : ''}</div>`;
+  const done = step === 'shown', card = (top, fact) => `<div class="em-card k-${c.kind}">${top}${choicesHTML()}${done && fact ? `<p class="em-fact">${esc(fact)}</p>` : ''}</div>`;
+  if (onPitch()) return '<div id="em-slot"></div>';
+  if (c.kind === 'shirts'){
+    const why = [T(c.rules[1] === 'row' ? 'whyLook' : 'whyBoth'), T(c.rules[2] === 'sum' ? 'whySum' : 'whyStep')].join(' ');
+    return card(`<p class="em-text">${esc(T('aShirts'))}</p><div class="em-grid" dir="ltr">${c.cells.map(x => `<span>${shirtHTML(x)}</span>`).join('')}<span class="gap">${done ? shirtHTML(c.shirts[c.right]) : '?'}</span></div>`, why);
   }
+  if (c.kind === 'order') return card(`<ul class="em-facts">${c.clues.map(q => `<li>${esc(T('c_' + q.say, { a: team(q.a), b: q.b === null ? '' : team(q.b) }))}</li>`).join('')}</ul><p class="em-text">${esc(T('place' + (c.ask + 1)))}</p>`, null);
+  if (c.kind === 'table') return card(`<table class="em-table"><tr><th></th>${['tW', 'tD', 'tL', 'tF', 'tA'].map(k => `<th>${esc(T(k))}</th>`).join('')}</tr>${c.table.map((t, i) => `<tr><th>${esc(team(i))}</th>${['w', 'd', 'l', 'f', 'a'].map(k => `<td>${t[k]}</td>`).join('')}</tr>`).join('')}</table>
+    <p class="em-story">${esc(T('tableText'))}</p><p class="em-text">${esc(T('aTable', { a: team(0), b: team(1) }))}</p>`, null);
+  if (c.kind === 'liars') return card(`<ul class="em-says">${c.says.map((q, i) => { const yes = G.TELLS[q.say](c.right, i, q.x); return `<li class="${done ? (yes ? 'yes' : 'no') : ''}"><b>${esc(w(c.men[i]))}</b><span>“${esc(T('s_' + q.say, { x: q.x === null ? '' : w(c.men[q.x]) }))}”</span>${done ? `<i>${yes ? '✓' : '✗'}</i>` : ''}</li>`; }).join('')}</ul><p class="em-text">${esc(T('aLiars' + c.truths))}</p>`, null);
+  if (c.kind === 'eleven') return card(`<p class="em-match">${esc(w(c.team.title))}</p><div class="em-xi" dir="ltr">${c.team.lines.map(l => `<div>${l.map(n => (n === c.right && !done ? '<span class="gap"><i>?</i></span>' : `<span class="${n === c.right ? 'was' : ''}"><i></i>${esc(surname(n))}</span>`)).join('')}</div>`).join('')}</div><p class="em-text">${esc(T('aEleven'))}</p>`, null);
+  if (c.kind === 'both') return card(`<p class="em-text">${esc(T('aBoth'))}</p><div class="em-vs">${c.clubs.map(k => `<span>${window.TB_CLUBS.shield(D.clubs[k][0])}<b>${esc(clubOf(k))}</b></span>`).join('<i>+</i>')}</div>`, null);
+  if (c.kind === 'law') return card(`<p class="em-story">${esc(L(c.law).s)}</p><p class="em-text">${esc(T('aLaw'))}</p>`, L(c.law).f);
   if (c.kind === 'coach'){
     const q = L(c.moment);
     return `<div class="em-card"><p class="em-match">${esc(q.m)}</p><p class="em-story">${esc(q.s)}</p><p class="em-text">${esc(q.q)}</p>${choicesHTML()}${step === 'shown' ? `<p class="em-fact">${esc(q.f)}</p>` : ''}</div>`;
@@ -350,22 +438,25 @@ function boardHTML(){
   if (c.kind === 'odd') return `<div class="em-card"><p class="em-text">${esc(T('aOdd'))}</p>${choicesHTML()}${step === 'shown' ? `<p class="em-fact em-club">${window.TB_CLUBS.shield(D.clubs[c.club][0])} ${esc(T('oddWas', { club: clubOf(c.club) }))}</p>` : ''}</div>`;
   return `<div class="em-card"><p class="em-text">${esc(T('aName'))}</p><ol class="em-clues" id="em-clues">${cluesHTML(step === 'shown' ? c.clues : clues)}</ol>${choicesHTML()}</div>`;
 }
-const KEY = { pass: 'Pass', offside: 'Offside', memory: 'Memory', quick: 'Quick', odd: 'Odd', name: 'Name', coach: 'Coach' };
-const onPitch = () => ['pass', 'offside', 'memory'].includes(c.kind);
+const KEY = { killer: 'Killer', track: 'Track', var: 'Var', plan: 'Plan', blind: 'Blind', shirts: 'Shirts', order: 'Order', table: 'Table', liars: 'Liars', eleven: 'Eleven', both: 'Both', law: 'Law', odd: 'Odd', name: 'Name', coach: 'Coach' };
+const onPitch = () => ['killer', 'track', 'var', 'plan', 'blind'].includes(c.kind);
 /* Under the board: what to do, then what happened. */
 function paintAsk(){
   const el = $('em-foot');
   if (!el || !onPitch()) return;
-  el.innerHTML = `<p class="em-ask">${esc(c.kind === 'memory' ? T('aMemory', { n: SHIRTS[c.missing] }) : T('a' + KEY[c.kind]))}</p>${c.kind === 'offside' ? choicesHTML() : ''}`;
+  const k = c.kind, text = k === 'track' ? T('aTrack', { n: c.mine.length - live.taps.length }) : k === 'plan' ? T('aPlan', { n: Math.max(0, c.steps + 1 - live.way.length) }) : k === 'blind' ? T('aBlind', { n: SHIRTS[c.ask] }) : T('a' + KEY[k]);
+  el.innerHTML = `<p class="em-ask">${esc(text)}</p>${k === 'var' ? choicesHTML() : ''}`;
 }
 function paintFoot(){
   const el = $('em-foot');
   if (!el) return;
-  const truth = c.kind === 'pass' ? T('passWas', { n: SHIRTS[c.right] }) : c.kind === 'memory' ? '' : optionText(c.right);
-  const near = outcome.goal || outcome.part === 'half' || m.at >= 11 ? '' : m.good === 1 ? T('one') : m.bad === 1 ? T('danger') : '';
+  const truth = onPitch() && c.kind !== 'var' ? '' : optionText(c.right), why = c.kind === 'killer' ? T(given ? 'why_' + given.why : 'why_late') : c.kind === 'plan' && live.cut ? T('whyCut') : c.kind === 'plan' && !ok && given ? T('whyLong') : '';
+  const near = outcome.goal || outcome.part === 'half' || m.at >= E.LAST ? '' : m.good === 1 ? T('one') : m.bad === 1 ? T('danger') : '';
   const log = m.log[m.log.length - 1];
-  el.innerHTML = `<div class="em-verdict ${ok ? 'ok' : 'no'}" role="status"><b>${esc(given === null ? T('time') : T(ok ? 'right' : 'wrong'))}</b>${!ok && truth ? ` <span>${esc(c.kind === 'pass' ? truth : T('was', { x: truth }))}</span>` : ''}
+  el.innerHTML = `<div class="em-verdict ${ok ? 'ok' : 'no'}" role="status"><b>${esc(given === null ? T('time') : T(ok ? 'right' : 'wrong'))}</b>${why ? ` <span>${esc(why)}</span>` : !ok && truth ? ` <span>${esc(T('was', { x: truth }))}</span>` : ''}
     ${log.who ? `<small>${esc(T(log.truth ? 'mateRight' : 'mateWrong', { who: mateName(log.who) }))}</small>` : near ? `<small>${esc(near)}</small>` : ''}</div>${btn('next', T('next'), 'btn-gold em-next')}`;
+  const low = el.getBoundingClientRect().bottom + 10 - window.innerHeight;             // a small phone: bring the button into view
+  if (low > 0) try { window.scrollBy({ top: low, behavior: calm() ? 'auto' : 'smooth' }); } catch (e) { /* not allowed */ }
 }
 function playHTML(){
   return `<div class="em-play ${onPitch() ? 'on-pitch' : ''}"><div class="em-score" id="em-score">${scoreHTML()}</div>
@@ -392,7 +483,7 @@ function overHTML(){
   return `<div class="em-over ${step === 'over' && m.seen ? 'done' : ''}"><div class="em-score" id="em-score">${scoreHTML()}</div>
     <h2 class="em-result ${r.won ? 'won' : ''}">${esc(T(r.won ? (saved.won === 1 ? 'won' : 'wonAgain') : 'lost'))}</h2>
     <div class="panel em-iqbox"><p class="kicker">${esc(T('iq'))}</p><div class="em-iq" id="em-iq">${r.iq}</div><p class="em-level">${esc(w(X.LEVELS[level]))}</p>${newBest ? `<p class="em-newbest">${esc(T('newBest'))}</p>` : ''}
-      <div class="em-bars">${bar('eyes')}${bar('knowledge')}${bar('decisions')}</div></div>
+      <div class="em-bars">${E.SKILLS.map(bar).join('')}</div></div>
     <div class="em-say" id="em-say">${coachHTML()}</div>
     <div class="em-note"><h3>${esc(T('scout'))}</h3><ul>${E.scout(m).map(n => `<li>${esc(fill(w(X.SCOUT[n.key]), { who: n.who ? mateName(n.who) : '' }))}</li>`).join('')}</ul></div>
     <div class="panel em-trust"><h3 class="panel-title">${esc(T('mates'))}</h3>${saved.mates.map(x => `<div class="em-mate">${faceHTML(x.id)}<b>${esc(mateName(x.id))}</b><span>${esc(recordOf(x.id) || T('silent'))}</span></div>`).join('')}<p class="lead">${esc(T('matesText'))}</p></div>
@@ -411,6 +502,8 @@ function render(keepBoard){
     : step === 'last' ? banner(T('last'), T('lastText'), `<div class="em-two">${btn('risk', T('risk'), 'btn-gold')}${btn('keep', T(m.us > m.them ? 'keepWin' : m.us === m.them ? 'keepDraw' : 'keepLoss'), 'btn-ghost')}</div>`)
     : step === 'pens' ? banner(T('pens'), T('pensText'), btn('pens', T('shoot')))
     : playHTML();
+  const slot = $('em-slot');
+  if (slot && step !== 'brief') slot.appendChild(cv);
 }
 
 /* On a low screen the scoreboard goes to the top, so that the pitch and the buttons fit under it. */
@@ -438,9 +531,9 @@ const ACTS = {
   next(){ if (step !== 'shown') return; Sound.pop(); turn++; paintScore(); forward(); },
   half(){ Sound.pop(); nextChallenge(); },
   second(){ Sound.whistle(); nextChallenge(); },
-  risk(){ Sound.riser(); nextChallenge(pick(['pass', 'offside', 'odd', 'coach'])); },
+  risk(){ Sound.riser(); nextChallenge(pick(['killer', 'var', 'plan'])); },
   keep(){ Sound.pop(); E.keep(m); forward(); },
-  pens(){ Sound.whistle(); nextChallenge(pick(['pass', 'offside', 'quick'])); }
+  pens(){ Sound.whistle(); nextChallenge(pick(['killer', 'track', 'var'])); }
 };
 root.addEventListener('click', e => {
   const b = e.target.closest('[data-em]'), o = e.target.closest('[data-o]');
@@ -449,17 +542,15 @@ root.addEventListener('click', e => {
 });
 /* On the pitch the finger counts when it goes down: nobody waits for a tap to end when the clock runs. */
 root.addEventListener('pointerdown', e => {
-  const svg = e.target.closest('#em-pitch');
-  if (!svg || !asking || !onPitch() || c.kind === 'offside') return;
+  if (e.target !== cv || !asking || c.kind === 'var') return;
   e.preventDefault();
-  const r = svg.getBoundingClientRect(), p = { x: (e.clientX - r.left) / r.width * 100, y: (e.clientY - r.top) / r.height * 120 };
-  if (c.kind === 'memory') return settle(p);
-  const near = c.mates.map((q, i) => [E.gap(p, q), i]).sort((a, b) => a[0] - b[0])[0];
-  if (near[0] < 11) settle(near[1]);
-});
-root.addEventListener('keydown', e => {
-  const g = (e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.em-p[data-i]');
-  if (g && asking && c.kind === 'pass'){ e.preventDefault(); settle(+g.dataset.i); }
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  if (c.kind === 'track') return tapTrack(x, y);
+  if (c.kind === 'plan') return tapPlan(x, y);
+  const p = pitch.ground(x, y);
+  if (!p || p.x < 0 || p.x > 68 || p.y < 0) return;
+  if (c.kind === 'blind') return settle(p);
+  if (live && p.y < P.at(c.me, live.t).y - 3) settle(P.pass(c, Math.max(0.05, live.t), p));       // the killer pass goes forward
 });
 function open(){ turn++; step = 'intro'; m = null; TB.show('screen-maestro'); render(); }
 function leave(){

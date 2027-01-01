@@ -3,7 +3,7 @@
    It uses the site's own files; only the small script below stands in for app.js. */
 const fs = require('fs'), path = require('path');
 const pub = path.join(__dirname, '..', 'public'), read = f => fs.readFileSync(path.join(pub, f), 'utf8');
-const SCRIPTS = ['questions', 'questions-ar', 'questions-more', 'mystery-data', 'player-search', 'i18n', 'core', 'kit-art', 'club-kits', 'maestro-data', 'maestro-coach', 'maestro-text', 'maestro-engine', 'shell', 'maestro'];
+const SCRIPTS = ['mystery-data', 'player-search', 'i18n', 'core', 'kit-art', 'club-kits', 'maestro-data', 'maestro-coach', 'maestro-text', 'maestro-engine', 'maestro-play', 'maestro-scenes', 'maestro-logic', 'maestro-pitch', 'shell', 'maestro'];
 const css = ['style.css', 'app.css', 'maestro.css'].map(f => `<style>${read(f)}</style>`).join('\n')          // one each, as on the site
   .replace(/url\((fonts\/[^)]+)\)/g, (m, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(pub, f)).toString('base64')})`);
 const shell = `(function(){
@@ -19,7 +19,7 @@ window.addEventListener('load', () => { I.setLang(I.getLang(), true); paint(); w
 const code = SCRIPTS.map(n => `<script>${(n === 'shell' ? shell : read(`js/${n}.js`)).replace(/<\/script/g, '<\\/script')}</script>`).join('\n');
 const page = `<!DOCTYPE html>
 <html lang="en" dir="ltr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>El Maestro</title>
-<meta name="claude:search" content="A football IQ quiz game played as a match, in English and Arabic. Tap the free teammate, judge offsides, remember positions and answer football questions to score goals and get a football IQ. Dark green stadium look with a grumpy cartoon coach.">
+<meta name="claude:search" content="A football IQ quiz game played as a match, in English and Arabic. Play the killer pass, mark runners, judge offsides in the VAR room, solve IQ puzzles and answer football questions to score goals and get a football IQ. Dark green stadium look with a grumpy cartoon coach.">
 ${css}</head><body>
 <div class="bg-pitch" aria-hidden="true"></div><div class="bg-glow" aria-hidden="true"></div>
 <div id="app"><section class="screen active" id="screen-maestro"><header class="topbar"><button class="icon-btn" id="btn-em-back" type="button" aria-label="Back">←</button><h2 id="em-title" style="white-space:nowrap;font-size:1.6rem"></h2><span style="flex:1"></span>
