@@ -13,6 +13,16 @@ function ok(cond, msg, extra){
 }
 function section(s){ console.log('\n' + s); }
 
+/* ---------------- What's new ---------------- */
+section('What\u2019s new');
+const NEWS = require(path.join(ROOT, 'public/js/news-data.js'));
+ok(NEWS.length > 0 && new Set(NEWS.map(u => u.id)).size === NEWS.length, 'every update has its own id');
+NEWS.forEach((u, i) => {
+  ok(/^\d{4}-\d\d-\d\d$/.test(u.date) && !isNaN(Date.parse(u.date)) && u.id.startsWith(u.date), 'date and id of update ' + u.id);
+  ok(!i || u.date <= NEWS[i - 1].date, 'newest first: ' + u.id);
+  ok(u.items.length > 0 && u.items.every(n => n.ico && [n.en, n.ar].every(x => x.length === 2 && x.every(Boolean)) && /[\u0600-\u06FF]/.test(n.ar[0] + n.ar[1])), 'both languages: ' + u.id);
+});
+
 /* ---------------- Quiz bank ---------------- */
 section('Quiz question bank');
 const QZ = require(path.join(ROOT, 'public/js/questions.js'));
