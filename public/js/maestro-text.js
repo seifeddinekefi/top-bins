@@ -11,10 +11,30 @@ const UI = {
   rule1: ['Two right answers in a row and your team scores.', 'إجابتان صحيحتان متتاليتان وفريقك يسجل.'],
   rule2: ['Two wrong in a row and they score.', 'إجابتان خاطئتان متتاليتان ويسجل الخصم.'],
   rule3: ['Teammates will shout answers at you. Not all of them know football.', 'زملاؤك سيصرخون لك بالإجابات، وليس كلهم يفهمون في الكرة.'],
-  play: ['Play the match', 'ابدأ المباراة'],
+  road: ['The road to the final', 'الطريق إلى النهائي'],
+  roadSoFar: ['Matches played on this road: {n}. A champion needs at least 5.', 'المباريات التي لعبتها في هذا الطريق: {n}. البطل يحتاج إلى 5 على الأقل.'],
+  playRound: ['Play: {x}', 'العب: {x}'],
+  tryAgain: ['Play it again', 'أعد المباراة'],
+  cups: ['Cups: {n}, fastest in {m} matches', 'الكؤوس: {n}، وأسرعها في {m} مباريات'],
+  champion: ['Champions of Europe!', 'أبطال أوروبا!'],
+  championText: ['From the neighbourhood pitch to the cup, in {n} matches. Can you do it faster?', 'من ملعب الحي إلى الكأس، عدد المباريات: {n}. هل يمكنك أن تكون أسرع؟'],
+  foeToo: ['{who} got it too.', '{who} أصاب أيضاً.'],
+  foeMissed: ['{who} missed it!', '{who} أخطأ فيها!'],
+  foeGot: ['{who} got it.', '{who} أصاب.'],
+  foeMissedToo: ['{who} missed it too.', '{who} أخطأ أيضاً.'],
+  run: ['{n} in a row!', '{n} متتالية!'],
+  duel_win: ['You beat {who} {a}–{b}', 'تفوقت على {who}: {a} مقابل {b}'],
+  duel_loss: ['{who} was better: {b}–{a}', '{who} كان أفضل: {b} مقابل {a}'],
+  duel_level: ['You and {who} are level: {a}–{b}', 'تعادلت مع {who}: {a} مقابل {b}'],
+  against: ['Against Nero: {a} won, {b} lost', 'ضد نيرو: فزت {a} وخسرت {b}'],
+  solved: ['The coach has studied them: their trick doesn’t work any more.', 'المدرب درسهم جيداً: لم تعد حيلتهم تنفع.'],
+  solvedUp: ['The coach has studied them. You score in the first minute: you start a goal up!', 'المدرب درسهم جيداً. سجلتم في الدقيقة الأولى: تبدأ متقدماً بهدف!'],
+  newRoad: ['Start a new road', 'ابدأ طريقاً جديداً'],
+  share: ['Share', 'شارك'],
+  noCopy: ['Could not copy it on this phone.', 'تعذّر النسخ على هذا الهاتف.'],
+  shareText: ['My football IQ is {n}: “{level}”. Against {who}: {a}–{b}. This is El Maestro. What is yours?', 'ذكائي الكروي {n}: «{level}». ضد {who}: {a} مقابل {b}. هذه لعبة المايسترو. كم ذكاؤك؟'],
+  shareCup: ['Champions of Europe on El Maestro in {m} matches, with a football IQ of {n}. Can you do it faster?', 'بطل أوروبا في المايسترو، عدد المباريات: {m}، وذكائي الكروي {n}. هل تفعلها أسرع؟'],
   best: ['Best IQ: {n}', 'أفضل ذكاء: {n}'],
-  home: ['Houma FC', 'نادي الحومة'],
-  away: ['Port United', 'اتحاد الميناء'],
   you: ['You', 'أنت'],
   kick: ['Kick off', 'صافرة البداية'],
   min: ['{n}’', '{n}’'],
@@ -122,7 +142,6 @@ const UI = {
   pensText: ['It is level. One last challenge: right, and you win the match. Wrong, and you lose it.', 'النتيجة تعادل. تحدٍّ أخير: إن أصبت فزت بالمباراة، وإن أخطأت خسرتها.'],
   shoot: ['Take the penalty', 'أسدد الركلة'],
   full: ['Full time', 'نهاية المباراة'],
-  won: ['You won your debut!', 'فزت في مباراتك الأولى!'],
   lost: ['You lost this one', 'خسرت هذه المرة'],
   wonAgain: ['You won!', 'فزت!'],
   iq: ['Football IQ', 'الذكاء الكروي'],
@@ -141,16 +160,26 @@ const UI = {
   silent: ['nothing yet', 'لم يقل شيئاً بعد'],
   mateRight: ['{who} was right', '{who} كان على حق'],
   mateWrong: ['{who} was wrong', '{who} كان مخطئاً'],
-  again: ['Play again', 'مباراة أخرى'],
-  share: ['Share', 'شارك'],
   copied: ['Copied. Paste it to your friends.', 'تم النسخ. الصقه لأصدقائك.'],
-  noCopy: ['Could not copy it on this phone.', 'تعذّر النسخ على هذا الهاتف.'],
-  shareText: ['My football IQ is {n}: “{level}”. {us}-{them} on El Maestro. Can you beat me?', 'ذكائي الكروي {n}: «{level}». النتيجة {us}-{them} في المايسترو. هل تتفوق عليّ؟'],
   quit: ['Leave the match?', 'هل تترك المباراة؟'],
   back: ['Back', 'رجوع'],
   sound: ['Sound', 'الصوت'],
   pitch: ['The pitch', 'الملعب']
 };
+/* The five matches: [your team, theirs], what it is about, and the trick of the opponent (short, and in full). */
+const HOUMA = ['Houma FC', 'نادي الحومة'], MEDINA = ['Medina Stars', 'نجوم المدينة'];
+const ROUNDS = [
+  { name: ['The derby', 'الديربي'], teams: [HOUMA, ['Port United', 'اتحاد الميناء']], text: ['Your first match, and the whole neighbourhood is watching.', 'مباراتك الأولى، والحي كله يشاهد.'],
+    trick: ['no tricks', 'بلا حيل'], trickText: ['They play a simple game.', 'يلعبون ببساطة.'] },
+  { name: ['The cup night', 'ليلة الكأس'], teams: [HOUMA, ['Red Castle', 'القلعة الحمراء']], text: ['A full stadium, and scouts in the stands.', 'ملعب ممتلئ، وكشّافون في المدرجات.'],
+    trick: ['they press', 'يضغطون'], trickText: ['They press all over the pitch: you get less time to answer.', 'يضغطون في كل الملعب: وقتك للإجابة أقل.'] },
+  { name: ['The title match', 'مباراة اللقب'], teams: [MEDINA, ['Royal Capital', 'ملكي العاصمة']], text: ['A bigger club has signed you. Win this and you are champions of the league.', 'تعاقد معك نادٍ أكبر. فز بهذه وتصبحون أبطال الدوري.'],
+    trick: ['they punish', 'يعاقبون'], trickText: ['They punish everything: in the second half one mistake is a goal.', 'يعاقبون على كل شيء: في الشوط الثاني كل خطأ هدف.'] },
+  { name: ['The semi-final', 'نصف النهائي'], teams: [MEDINA, ['Northern Giants', 'عمالقة الشمال']], text: ['The Champions League. One match away from the final.', 'دوري الأبطال. مباراة واحدة تفصلك عن النهائي.'],
+    trick: ['a high line', 'دفاع متقدم'], trickText: ['They defend very high: expect killer passes and offsides.', 'دفاعهم متقدم جداً: استعد للتمريرات القاتلة والتسلل.'] },
+  { name: ['The final', 'النهائي'], teams: [MEDINA, ['Nero’s Empire', 'إمبراطورية نيرو']], text: ['The Champions League final. Nero is at his best, and he has waited for you.', 'نهائي دوري الأبطال. نيرو في أفضل حالاته، وكان ينتظرك.'],
+    trick: ['1-0 up already', 'متقدمون بهدف'], trickText: ['They score before you touch the ball. You start one goal down.', 'يسجلون قبل أن تلمس الكرة. تبدأ متأخراً بهدف.'] }
+];
 const MATES = { sami: ['Sami', 'سامي'], bako: ['Bako', 'باكو'], tito: ['Tito', 'تيتو'] };
 const RIVAL = ['Nero', 'نيرو'];
 const LEVELS = [['Watches only the highlights', 'يشاهد الملخصات فقط'], ['Sunday league legend', 'أسطورة دوري الحارة'], ['Starting eleven', 'لاعب أساسي'], ['Captain’s brain', 'عقل القائد'], ['Football professor', 'بروفيسور الكرة']];
@@ -182,6 +211,7 @@ const COACH = {
 };
 const NERO = {
   before: { en: ['First match? Don’t worry, I’ll sign your shirt after I win.', 'You’re the new one? I thought you were the ball boy.'], ar: ['مباراتك الأولى؟ لا تقلق، سأوقّع على قميصك بعد أن أفوز.', 'أنت الجديد؟ ظننتك جامع الكرات.'] },
+  again: { en: ['You again? I signed for them this morning. Just for you.', 'I answer everything you answer. Only faster.', 'Count with me: twelve challenges, twelve lessons.'], ar: ['أنت مجدداً؟ وقّعت لهم هذا الصباح، من أجلك فقط.', 'أجيب عن كل ما تجيب عنه، لكن أسرع.', 'عُدّ معي: اثنا عشر تحدياً، اثنا عشر درساً.'] },
   scored: { en: ['Too easy!', 'Did you see that? No, you didn’t!'], ar: ['سهلة جداً!', 'هل رأيتها؟ لا، لم ترها!'] },
   won: { en: ['Say hello to the bench for me.'], ar: ['سلّم لي على دكة البدلاء.'] },
   lost: { en: ['…The grass was too long. We’ll meet again.'], ar: ['…العشب كان طويلاً. سنلتقي مجدداً.'] }
@@ -208,5 +238,5 @@ const SCOUT = {
   keptWin: ['Knows when to stop. That is rare.', 'يعرف متى يتوقف، وهذا نادر.'],
   keptLoss: ['Gave up in the last minute. Why?', 'استسلم في الدقيقة الأخيرة. لماذا؟']
 };
-return { UI, MATES, RIVAL, LEVELS, SHOUTS, COACH, NERO, SCOUT };
+return { UI, ROUNDS, MATES, RIVAL, LEVELS, SHOUTS, COACH, NERO, SCOUT };
 });

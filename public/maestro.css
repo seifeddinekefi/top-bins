@@ -20,6 +20,30 @@
 [dir="rtl"] .em-time i{transform-origin:right}
 .em-time.low i{background:var(--red)}
 
+/* the duel: twelve boxes for you, twelve for the other one */
+.em-duel{display:flex;flex-direction:column;gap:3px;padding:0 4px}
+.em-row{display:grid;grid-template-columns:62px 1fr 22px;align-items:center;gap:8px;font-size:.8rem;line-height:1.15}
+.em-row b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.em-row em{font:900 1rem/1 var(--font-d);font-style:normal;text-align:end}
+.em-row span{display:grid;grid-template-columns:repeat(12,1fr);gap:3px}
+.em-row i{height:8px;border-radius:3px;background:rgba(255,255,255,.12)}
+.em-row i.no{background:rgba(255,95,95,.45)}.em-row.ok i.yes{background:var(--lime)}.em-row.foe i.yes{background:#ff8a3d}
+.em-row.foe b,.em-row.foe em{color:#ffb27d}
+.em-vsbox h3{font:900 1.5rem/1.2 var(--font-d);text-align:center;margin-bottom:12px}.em-vsbox.win h3{color:var(--lime)}.em-vsbox.loss h3{color:#ffb27d}
+.em-vsbox .em-row{font-size:.92rem}.em-vsbox .em-row i{height:14px}
+.em-verdict .em-foe{color:#ffb27d}.em-foe b{font:inherit!important;color:var(--gold)!important}
+/* the road to the final */
+.em-road{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.em-road li{position:relative;display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:14px;border:1.500px solid transparent;color:var(--ink-dim)}
+.em-road li>i{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.35);border:2px solid var(--line-strong);font:900 1.2rem/1 var(--font-d)}
+.em-road li:not(:last-child)::after{content:"";position:absolute;inset-inline-start:28px;top:calc(50% + 21px);height:calc(100% - 36px);width:3px;background:var(--line-strong)}
+.em-road span{display:flex;flex-direction:column;min-width:0}.em-road b{font:800 1.15rem/1.2 var(--font-d)}.em-road small{font-weight:600;line-height:1.3}
+.em-road .done>i{background:var(--lime);border-color:var(--lime);color:var(--lime-ink)}
+.em-road .now{background:rgba(255,211,77,.12);border-color:var(--gold);color:var(--ink)}.em-road .now>i{border-color:var(--gold);color:var(--gold)}
+.em-cup{width:24px;height:26px}
+.em-champion{text-align:center}.em-champion .em-cup{width:150px;height:165px;filter:drop-shadow(0 0 34px rgba(255,211,77,.55));animation:emBoom .7s cubic-bezier(.2,1.7,.4,1)}
+.em-champion h2{font:900 2.6rem/1.1 var(--font-d);color:var(--gold)}.em-champion p{font-weight:700}
+.em-trick{color:var(--gold);font-weight:800!important}
+
 /* who is talking */
 .em-talk{display:flex;align-items:center;gap:12px;min-height:64px}
 .em-coach{flex:none;width:62px;height:62px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 30%,#2c6b4f,#0e3324);border:2px solid var(--line-strong)}
@@ -43,7 +67,7 @@
 /* the board */
 .em-kind{text-align:center}
 .em-board{position:relative;border-radius:18px;overflow:hidden}
-.on-pitch .em-board{width:min(100%,calc((100dvh - 372px)*1),560px);min-width:min(100%,250px);margin:0 auto}
+.on-pitch .em-board{width:min(100%,calc((100dvh - 410px)*1),560px);min-width:min(100%,250px);margin:0 auto}
 .on-pitch .em-brief{min-height:min(300px,46dvh)}
 .em-pitch{display:block;width:100%;aspect-ratio:1;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair;background:#0a1a24}
 .em-board.shake{animation:emHit .32s ease-out}
@@ -152,6 +176,7 @@
 .em-mate .em-face{width:38px;height:38px;font-size:1.15rem;margin:0}
 .em-rivalsays{text-align:center;color:var(--ink-dim)}
 html[lang="ar"] .em-note ul,html[lang="ar"] .em-note li{line-height:30px}
-@media (min-width:700px){.on-pitch .em-board{width:min(100%,calc((100dvh - 372px)*1.5),760px)}.em-pitch{aspect-ratio:1.5}.k-shirts .em-choices{width:min(100%,460px);margin:0 auto}}
-@media (max-height:700px){.em-talk{min-height:52px}.em-coach{width:50px;height:50px}.em-play{gap:7px}.on-pitch .em-board{width:min(100%,calc((100dvh - 318px)*1))}.em-score{padding:5px 14px}.em-nums{font-size:1.7rem}.em-next{min-height:46px;padding:10px}}
+@media (min-width:700px){.on-pitch .em-board{width:min(100%,calc((100dvh - 410px)*1.5),760px)}.em-pitch{aspect-ratio:1.5}.k-shirts .em-choices{width:min(100%,460px);margin:0 auto}}
+@media (max-height:700px){.em-talk{min-height:52px}.em-coach{width:50px;height:50px}.em-play{gap:7px}.on-pitch .em-board{width:min(100%,calc((100dvh - 352px)*1))}.em-score{padding:5px 14px}.em-nums{font-size:1.7rem}.em-next{min-height:46px;padding:10px}}
 @media (prefers-reduced-motion:reduce){.em-head,.em-goal *,.em-goal,.em-board.shake,.shout .em-bubble,.em-clues li{animation:none!important}}
+[dir="rtl"] .em-road b,[dir="rtl"] .em-road small{line-height:1.6}

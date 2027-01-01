@@ -81,19 +81,21 @@ function newMates(r){
   return MATES.map((id, i) => ({ id, kind: kinds[i], right: 0, said: 0 }));
 }
 /* past: the answers of the matches before this one, so that the level fits the player from the first challenge */
-function newMatch(r, mates, past){
-  const live = shuffle(r, ['killer', 'track', 'var', 'plan', 'killer']);
+/* rules: what is special about the opponent (maestro-road.js). */
+function newMatch(r, mates, past, rules){
+  rules = rules || {};
+  const live = shuffle(r, rules.live || ['killer', 'track', 'var', 'plan', 'killer']);
   const half = shuffle(r, ['shirts', pick(r, ['order', 'table', 'liars'])]).concat(shuffle(r, ['eleven', pick(r, ['both', 'next']), 'law']).slice(0, 2));
-  const plan = live.concat(half, shuffle(r, ['blind', 'coach', pick(r, ['name', 'odd'])]), ['last']);
+  const plan = live.concat(half, shuffle(r, [rules.live ? 'track' : 'blind', 'coach', pick(r, ['name', 'odd'])]), ['last']);
   const can = plan.map((k, i) => (CAN_SHOUT.includes(k) ? i : -1)).filter(i => i >= 0);
   const who = shuffle(r, mates.map(m => m.id)), shouts = {};
   shuffle(r, can).slice(0, RULES.SHOUTS).forEach((i, n) => { shouts[i] = who[n]; });
-  return { plan, shouts, at: 0, us: 0, them: 0, good: 0, bad: 0, bonus: 0, log: [], answers: [], past: [].concat(...(past || []).slice(1 - IQ.KEEP)), over: false, pens: false };
+  return { plan, shouts, rules, at: 0, us: rules.ahead || 0, them: rules.behind || 0, good: 0, bad: 0, bonus: 0, log: [], answers: [], past: [].concat(...(past || []).slice(1 - IQ.KEEP)), over: false, pens: false };
 }
 const part = m => (m.pens ? 'pens' : m.at < HALF ? 'first' : m.at < SECOND ? 'half' : m.at < LAST ? 'second' : 'last');
 const minute = m => MINUTES[Math.min(m.at, LAST)];
 const difficulty = (m, kind) => (m.plan[m.at] === 'last' && !m.pens ? 2 : IQ.level(kind || m.plan[m.at], m.past.concat(m.answers)));
-const seconds = (m, c) => (RULES.SECONDS[c.kind] || [0, 0, 0])[c.d] + (m.at >= SECOND ? m.bonus : 0);
+const seconds = (m, c) => Math.round((RULES.SECONDS[c.kind] || [0, 0, 0])[c.d] * (m.rules.time || 1)) + (m.at >= SECOND ? m.bonus : 0);
 
 /* What a teammate shouts for this challenge: { who, says } or null. */
 function shout(r, m, c, mates){
@@ -107,7 +109,7 @@ function shout(r, m, c, mates){
 function answer(m, c, ok, said, mates, share, unseen){
   const where = part(m), entry = { kind: c.kind, d: c.d, ok, where };
   /* with a shout in the ear a right answer says less: it counts like a choice between two */
-  m.answers.push([c.kind, c.d, ok ? 1 : share || 0, said ? 2 : (c.options || []).length, unseen || 0]);
+  m.answers.push([c.kind, c.d, ok ? 1 : share || 0, said ? 2 : (c.options || []).length, (unseen || 0) + (m.rules.time && c.kind !== 'killer' ? 0.5 : 0)]);      // less time makes it harder
   if (said){
     const mate = mates.find(x => x.id === said.who), truth = said.says === c.right;
     mate.said++; if (truth) mate.right++;
@@ -118,7 +120,7 @@ function answer(m, c, ok, said, mates, share, unseen){
   if (where === 'half'){ if (ok) m.bonus += RULES.BONUS; }
   else if (where === 'last' || where === 'pens') goal = ok ? 'us' : 'them';
   else if (ok){ m.bad = 0; if (++m.good === RULES.ROW){ goal = 'us'; m.good = 0; } }
-  else { m.good = 0; if (++m.bad === RULES.ROW){ goal = 'them'; m.bad = 0; } }
+  else { m.good = 0; if (++m.bad >= (m.rules.punish && where === 'second' ? 1 : RULES.ROW)){ goal = 'them'; m.bad = 0; } }
   if (goal) m[goal]++;
   step(m);
   return { ok, goal };

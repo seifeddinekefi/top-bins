@@ -238,6 +238,7 @@ A football IQ test played as a match: five live challenges, four questions at ha
 - **Checked scenes** (`public/js/maestro-scenes.js`): killer passes and build-ups that are neither too easy nor impossible, made by `node tools/build-maestro-scenes.js 60` (about two minutes). Run it again after changing `KILLER`, `PLAN` or `MAN`.
 - **The picture** (`public/js/maestro-pitch.js`): the stadium, the cameras and the players, drawn on a canvas without a library.
 - **Half-time** (`public/js/maestro-logic.js`): puzzles made new each time, always with one answer and with answers that give nothing away by themselves, plus 26 line-ups of finals (checked against Wikipedia), moves between clubs from the career data and 24 cases for the referee (checked against the Laws on thefa.com, January 2027).
+- **The road** (`public/js/maestro-road.js`): five matches to the Champions League final, each opponent with a trick (less time, one mistake is a goal, more passes and offsides, one goal behind). A win goes one step up, a defeat means the same match again. Nero answers the first twelve challenges too, at a level that follows the player's own.
 - **Real moments** (`public/js/maestro-coach.js`): 35 decisions by coaches, checked against match pages in January 2027. The first option is what really happened.
 - **Careers** (`public/js/maestro-data.js`): made by `node tools/build-maestro-data.js`; run it after changing `lib/career-data.js`.
 - **Teammates:** one is right nine times in ten, one is wrong nine times in ten and one is guessing. The phone remembers who is who.

@@ -85,7 +85,7 @@ Object.entries(X.UI).concat(Object.entries(X.SCOUT)).forEach(([k, v]) => {
   assert(v.length === 2 && v[0] && v[1], k);
 });
 const screen = fs.readFileSync(require.resolve('../public/js/maestro.js'), 'utf8');
-[...screen.matchAll(/\bT\('(\w+)'/g)].forEach(x => { if (!/^([ahk]|[cs]_|why_|place|aLiars)$/.test(x[1])) assert(X.UI[x[1]], 'no words for ' + x[1]); });
+[...screen.matchAll(/\bT\('(\w+)'/g)].forEach(x => { if (!/^([ahk]|[cs]_|why_|place|aLiars|duel_)$/.test(x[1])) assert(X.UI[x[1]], 'no words for ' + x[1]); });
 
 /* shortcuts that need no thinking must not work: one try in four is luck */
 for (const d of [0, 1, 2]){
@@ -135,7 +135,30 @@ assert(won / N > 0.45 && won / N < 0.75, 'the average player wins about as often
 const fixed = (p, n) => { const past = []; let g; for (let i = 0; i < n; i++){ g = play(0, past, p); past.push(g.m.answers); } return g.r.iq; }, many = (p, n) => Math.round(mean(Array.from({ length: 200 }, () => fixed(p, n))));
 const first = [0, 0.25, 0.5, 0.75, 1].map(p => many(p, 1)), sixth = [0, 0.25, 0.5, 0.75, 1].map(p => many(p, 6));
 assert(first.every((x, i) => !i || x > first[i - 1]) && sixth[0] < first[0] && sixth[4] > 130);
+/* the road: invented players go all the way, and Nero is a fair rival */
+const W = require('../public/js/maestro-road.js'), table = W.ROUNDS.map(() => [0, 0, 0, 0]), trips = [];
+assert(X.ROUNDS.length === W.ROUNDS.length && X.ROUNDS.every(q => [q.name, q.text, q.trick, q.trickText].concat(q.teams).every(x => x.length === 2 && x[0] && x[1])));
+for (let i = 0; i < 300; i++){
+  const level = normal(), past = []; let road = { round: 0, matches: 0 }, champion = 0;
+  while (!champion && road.matches < 60){
+    const rules = W.rules(road), mates = E.newMates(r), m2 = E.newMatch(r, mates, past, rules), foe = IQ.ability([].concat(...past.slice(-6))).at + rules.nero; let you = 0, nero = 0;
+    assert(m2.plan.length === 13 && m2.them === (rules.behind || 0) && m2.us === (rules.ahead || 0));
+    while (!m2.over){
+      if (E.part(m2) === 'last' && m2.us > m2.them){ E.keep(m2); continue; }
+      const kind = m2.plan[m2.at] === 'last' || m2.pens ? 'killer' : m2.plan[m2.at], c2 = { kind, d: E.difficulty(m2, kind), options: [0, 1, 2, 3], right: 1 }, duel = m2.at < W.DUEL, item = [kind, c2.d, 0, 4, 0];
+      const ok = r() < IQ.chance(item.slice(0, 4).concat(rules.time && kind !== 'killer' ? 0.5 : 0), level); if (duel){ you += ok; nero += r() < IQ.chance(item, foe); }
+      E.answer(m2, c2, ok, null, mates);
+    }
+    const row = table[road.round]; row[0]++; if (m2.us > m2.them) row[1]++; if (you > nero) row[2]++; if (you < nero) row[3]++;
+    past.push(m2.answers); const next = W.walk(road, m2.us > m2.them); champion = next.champion; road = next.road;
+  }
+  trips.push(champion || 60);
+}
+const share100 = (row, i) => Math.round(100 * row[i] / row[0]);
+if (process.env.SHOW) console.log(table.map((x, i) => [1, 2, 3].map(k => share100(x, k)).join('/')).join(', '), trips.slice().sort((a, b) => a - b).filter((x, i) => i % 30 === 0).join());
+table.forEach((row, i) => assert(share100(row, 1) > 28 && share100(row, 1) < 75 && share100(row, 2) > 20 && share100(row, 3) > 20, 'round ' + (i + 1) + ': ' + row));
+trips.sort((a, b) => a - b); assert(trips[0] >= 5 && trips[270] < 25, 'nobody gets stuck');
 /* two right in a row is a goal, and the count starts again */
 const m = E.newMatch(r, E.newMates(r)), c = { kind: 'killer', d: 0 };
 assert.deepStrictEqual([1, 1, 1, 0, 0].map(ok => E.answer(m, c, !!ok, null, []).goal), [null, 'us', null, null, 'them']);
-console.log('El Maestro: all good.\n' + lines.join('\n') + `\nIQ with 0, 25, 50, 75, 100% right: first match ${first.join(', ')}; after six ${sixth.join(', ')}. Matches won: ${Math.round(100 * won / N)}%`);
+console.log('El Maestro: all good.\n' + lines.join('\n') + `\nIQ with 0, 25, 50, 75, 100% right: first match ${first.join(', ')}; after six ${sixth.join(', ')}. Matches won: ${Math.round(100 * won / N)}%\nThe road, won / Nero beaten / Nero better: ${table.map(x => [1, 2, 3].map(i => share100(x, i)).join('/')).join(', ')}. Matches to the cup: usually ${trips[150]}, fastest tenth ${trips[30]}, slowest tenth ${trips[270]}`);
