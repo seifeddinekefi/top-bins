@@ -647,6 +647,22 @@ function showGameScreen(){
   renderGame();
 }
 
+/* Career Path redraws at every new club, often while someone is typing. The name box itself stays where it
+   is, so the phone's keyboard stays open; only what is around it, and the list, are replaced. */
+function redrawAroundBox(root, html){
+  const next = document.createElement('div'); next.innerHTML = html;
+  const box = root.querySelector(':scope > .ms-pick-panel'), fresh = next.querySelector(':scope > .ms-pick-panel');
+  if (!box || !fresh) return false;
+  while (box.previousSibling) box.previousSibling.remove();
+  while (box.nextSibling) box.nextSibling.remove();
+  while (fresh.previousSibling) box.before(next.firstChild);
+  while (fresh.nextSibling) root.append(fresh.nextSibling);
+  const input = box.querySelector('input'), list = box.querySelector('.ms-roster'), names = fresh.querySelector('.ms-roster').innerHTML;
+  const value = fresh.querySelector('input').value;
+  if (input.value !== value) input.value = value;
+  if (list.drawn !== names){ list.innerHTML = names; list.drawn = names; }      // a list that hasn't changed keeps a tap in progress
+  return true;
+}
 function renderGame(){
   const root = $('og-root'); if (!root) return;
   const prevRoster = root.querySelector('.ms-roster');
@@ -663,11 +679,12 @@ function renderGame(){
   else if (net.game === 'impostor') html = impostorViewHTML();
   else if (net.game === 'career') html = careerViewHTML();
   else if (net.game === 'mercato') html = MK.html();
-  root.innerHTML = html;
+  if (net.game !== 'career' || !redrawAroundBox(root, html)) root.innerHTML = html;
   TB.setMyTurn(!!root.querySelector('.turn-banner:not(.opp)'));
   renderPeople(); renderReactions();
   const box = typing && $(typing);
-  if (box){ box.focus({ preventScroll: true }); box.setSelectionRange(box.value.length, box.value.length); }
+  if (box && box !== document.activeElement){ box.focus({ preventScroll: true }); box.setSelectionRange(box.value.length, box.value.length); }
+  TB.stopNaming();
   if (net.game === 'cards') huntTick();
   if (net.game === 'mercato') MK.drawn();
   const nextRoster = root.querySelector('.ms-roster');
@@ -766,7 +783,7 @@ function handleMysteryOver(m){
 /* The name search: guess = naming someone's star, otherwise choosing your own. */
 function mysteryRosterHTML(guess){
   const ms = net.ms;
-  return TB.suggestHTML(guess ? ms.guessQuery : ms.query, guess ? ms.guessSel : ms.sel, { act: 'mpick' });
+  return TB.suggestHTML(guess ? ms.guessQuery : ms.query, guess ? ms.guessSel : ms.sel, { act: 'mpick', hint: net.game === 'career' ? 'pk.hintSend' : '' });
 }
 function pickBoxHTML(guess){
   const ms = net.ms;
@@ -781,7 +798,7 @@ function updateMysteryList(){
   const ms = net.ms;
   const roster = $('om-roster'); if (!roster) return;
   const guess = ms.guessOpen && ms.phase !== 'pick';
-  roster.innerHTML = mysteryRosterHTML(guess);
+  roster.innerHTML = mysteryRosterHTML(guess); roster.drawn = null;
   const btn = $('btn-om-confirm'); if (!btn) return;
   if (guess){
     const sel = ms.guessSel ? M.findPlayer(ms.guessSel) : null;
@@ -1789,6 +1806,7 @@ function handleCareerState(m){
   }
   if (m.phase === 'over') stopTick(); else ensureTick();
   showGameScreen();
+  if (ev.kind === 'nobody' || ev.kind === 'right') window.scrollTo(0, 0);      // whoever was typing sees who it was
   if (m.phase === 'over' && !cp.overKey){
     cp.overKey = m.reason;
     if (m.winners.indexOf(net.you) !== -1){ Sound.win(); Confetti.burst({ count: 110, x: 0.5, y: 0.34, power: 13, life: 2.5 }); }
@@ -1819,14 +1837,14 @@ function careerViewHTML(){
   if (cp.phase === 'over') return careerOverHTML();
   const banner = (txt, on) => `<div class="turn-banner${on ? '' : ' opp'}"><span class="turn-dot" aria-hidden="true"></span><span>${esc(txt)}</span> <b id="om-clock"></b></div>`;
   if (cp.phase === 'reveal') return `${banner(t(cp.round < cp.total ? 'cp.nextSoon' : 'cp.resultSoon'), false)}${careerJourneyHTML()}${careerPointsHTML()}`;
-  const locked = cp.locked.indexOf(net.you) !== -1, sel = ms.guessSel ? M.findPlayer(ms.guessSel) : null;
+  const locked = cp.locked.indexOf(net.you) !== -1;
   const all = cp.clubs.length >= cp.count;
   const top = `${banner(t(all ? 'cp.lastCall' : 'cp.who'), !locked && !me.out)}${careerJourneyHTML()}${careerPointsHTML()}`;
   if (me.out) return `${top}<p class="away-note">${esc(t('im.watching'))}</p>`;
   if (locked) return `${top}<p class="away-note" role="status">${esc(t(all ? 'cp.lockedLast' : 'cp.locked'))}</p>`;
   return `${top}
     ${pickBoxHTML(true)}
-    <div class="ms-sticky"><button class="btn btn-gold" id="btn-om-confirm" data-act="mguess-confirm" ${(sel && !ms.guessSent) ? '' : 'disabled'}>${esc(ms.guessSent ? t('om.guessWait') : (sel ? t('om.guessConfirm', { name: pName(sel.id) }) : t('om.guessNeedPick')))}</button></div>`;
+    ${ms.guessSent ? `<p class="away-note" role="status">${esc(t('om.guessWait'))}</p>` : ''}`;
 }
 function careerOverHTML(){
   const cp = net.cp, names = cp.winners.map(cpName).join(isAr() ? ' و' : ' & ');
@@ -1860,6 +1878,14 @@ function handleMercatoState(m){
 /* ============================================================
    EVENT DELEGATION
    ============================================================ */
+function sendGuess(){
+  const ms = net.ms; if (ms.guessSent || !ms.guessSel) return;
+  ms.guessSent = true; Sound.lock();
+  const box = $('om-search');
+  if (net.game === 'career' && box) box.blur();             // the keyboard closes, so the answer is in view
+  sendMsg({ type: { impostor: 'impGuess', career: 'careerGuess' }[net.game] || 'mysteryGuess', pid: ms.guessSel });
+  renderGame();
+}
 function onRootClick(e){
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled) return;
@@ -1872,6 +1898,7 @@ function onRootClick(e){
     const guess = ms.guessOpen && ms.phase !== 'pick';
     if (guess){ if (ms.guessSent) return; ms.guessSel = pid; ms.guessQuery = pName(pid); }
     else { if (ms.pickSent) return; ms.sel = pid; ms.query = pName(pid); }
+    if (net.game === 'career'){ sendGuess(); return; }       // in a race, the tap on the name is the answer
     Sound.pop(); renderGame(); return;
   }
   if (act === 'mpick-confirm'){
@@ -1901,12 +1928,7 @@ function onRootClick(e){
     const ms = net.ms; if (ms.guessSent) return;
     ms.guessOpen = false; ms.guessSel = null; Sound.pop(); renderGame(); return;
   }
-  if (act === 'mguess-confirm'){
-    const ms = net.ms; if (ms.guessSent || !ms.guessSel) return;
-    ms.guessSent = true; Sound.lock();
-    sendMsg({ type: { impostor: 'impGuess', career: 'careerGuess' }[net.game] || 'mysteryGuess', pid: ms.guessSel });
-    renderGame(); return;
-  }
+  if (act === 'mguess-confirm'){ sendGuess(); return; }
   if (act === 'mend-turn'){ Sound.pop(); sendMsg({ type: 'mysteryEndTurn' }); return; }
 
   if (act === 'ipeek'){ net.im.peek = !net.im.peek; Sound.pop(); renderGame(); return; }

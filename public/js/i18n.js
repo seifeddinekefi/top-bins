@@ -431,6 +431,7 @@ const STR = {
   'ms.pickBegin': ['Start the duel', 'ابدأ المبارزة'],
   'pk.ph': ['Type any footballer’s name', 'اكتب اسم أي لاعب'],
   'pk.hint': ['Think of any footballer and type their name. The right spelling will appear here.', 'فكّر في أي لاعب واكتب اسمه، وسيظهر لك الاسم الصحيح هنا.'],
+  'pk.hintSend': ['Type a name, then tap the right one. That sends your answer.', 'اكتب اسمًا ثم اضغط على اللاعب الصحيح، وستُرسل إجابتك مباشرة.'],
   'pk.none': ['No footballer with that name on our list. Try the surname.', 'لا يوجد لاعب بهذا الاسم في قائمتنا. جرّب اسم العائلة.'],
   'pk.loading': ['Loading more footballers…', 'جارٍ تحميل المزيد من اللاعبين…'],
   'ms.searchPlayer': ['Search footballer…', 'ابحث عن لاعب…'],
