@@ -5,12 +5,14 @@
 const TB = window.TB;
 const { $, esc, crestHTML, loadJSON, saveJSON } = TB;
 const { t } = window.TB_I18N;
-const STORE = 'rakcha_week_v1', TOP = 3;
-let board = loadJSON(STORE, null), failed = false, asked = 0;
+const STORE = 'rakcha_week_v1', TOP = 3, EVERY_MS = 30000;
+let board = loadJSON(STORE, null), failed = false, asked = 0, askedAt = 0;
 if (board && !(board.until > Date.now() && Array.isArray(board.rows))) board = null;      // last week's
 
 function sync(){
   const mine = ++asked;
+  askedAt = Date.now();
+  if (board && board.until <= askedAt) board = null;                                       // the week ended with the page open
   return fetch('/week.json', { method: 'POST', body: JSON.stringify({ copy: board ? board.copy : undefined, device: TB.night.id() }) })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(w => {
@@ -19,6 +21,10 @@ function sync(){
       saveJSON(STORE, board);
     }, () => { failed = true; })
     .then(render);
+}
+/* A page left open, often on a computer, must show the same table as every other screen. */
+function keepFresh(wait){
+  if (!document.hidden && TB.screen() === 'screen-home' && Date.now() - askedAt >= wait) sync();
 }
 function leftText(){
   const h = Math.max(1, Math.ceil((board.until - Date.now()) / 3600000));
@@ -41,6 +47,10 @@ TB.week = { sync };
 function init(){
   $('btn-week').addEventListener('click', () => { TB.Sound.pop(); TB.showSheet($('week-sheet')); });
   TB.onShow(id => { if (id === 'screen-home') sync(); });
+  setInterval(() => keepFresh(EVERY_MS), 5000);
+  const back = () => keepFresh(1000);                     // coming back to the page, or the signal is back
+  document.addEventListener('visibilitychange', back);
+  ['focus', 'online', 'pageshow'].forEach(e => window.addEventListener(e, back));
   window.TB_I18N.onLangChange(render);
   render();
   sync();

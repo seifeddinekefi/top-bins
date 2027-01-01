@@ -77,7 +77,7 @@ In the room settings the host picks a single match or a tournament of 3, 5 or 7.
 
 ### This week's winners
 
-The home page lists who won the most online matches since Monday, midnight UTC (`lib/weekly.js`, `public/js/week.js`). Tournaments won break a tie. A match counts when at least two phones played it and it lasted 30 seconds or more, so leaving at once can't be used to collect wins.
+The home page lists who won the most online matches since Monday, midnight UTC (`lib/weekly.js`, `public/js/week.js`). Tournaments won break a tie. A match counts when at least two phones played it and it lasted 30 seconds or more, so leaving at once can't be used to collect wins. An open home page asks for the table again every 30 seconds and whenever someone comes back to it.
 
 The free host wipes the server's memory at every restart, so each visitor's phone keeps a signed copy of the board and hands it back on its next visit. An update also copies the board from the server it replaces. `WEEK_KEY` signs the copies: Render makes it from `render.yaml`. Without it the board is lost at each restart (`"lasting": false` in `/week.json`). Wins can still be lost if the server restarts before any phone saved them.
 
