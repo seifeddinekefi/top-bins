@@ -92,7 +92,7 @@ The free host wipes the server's memory at every restart, so each visitor's phon
 ### What's new
 
 A note tells players about the latest updates. It opens by itself once on each phone after an update, and from "What's new" on the home page. It also asks for ideas, which arrive like problem reports.
-**With every update players can notice, add it at the top of `public/js/news-data.js`**, in English and Arabic. A new `id` opens the note once more for everyone; adding to the newest entry without changing its `id` doesn't.
+**When something new is added or a game changes, add it at the top of `public/js/news-data.js`**, in English and Arabic, and say exactly what was added. Bug fixes don't go there. A new `id` opens the note once more for everyone; adding to the newest entry without changing its `id` doesn't.
 
 ### Visitor counter
 

@@ -1992,8 +1992,7 @@ function onOrLeave(){
     || (net.game === 'impostor' && net.im.phase && net.im.phase !== 'over')
     || (net.game === 'mercato' && MK.going())
     || (net.game === 'career' && net.cp.phase && net.cp.phase !== 'over'));
-  if (inProgress && !window.confirm(t('on.leaveConfirm'))) return;
-  leaveRoom();
+  if (inProgress) TB.ask('on.leaveConfirm', 'on.leave', leaveRoom); else leaveRoom();
 }
 
 async function copyLink(){
@@ -2061,7 +2060,7 @@ function bind(){
   $('og-root').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'im-clue'){ e.preventDefault(); sendClue(); } });
 
   document.addEventListener('keydown', (e) => {
-    if (TB.screen() !== 'screen-online-game' || net.game !== 'quiz') return;
+    if (TB.screen() !== 'screen-online-game' || net.game !== 'quiz' || TB.sheetOpen()) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const s = net.qz;
     if (s.phase !== 'question' || s.locked || s.timeUpLocal) return;

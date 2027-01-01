@@ -728,7 +728,7 @@ function bind(){
   $('btn-qz-newmatch').addEventListener('click', () => { setInMatch(false); state.active = false; renderSetup(); TB.show('screen-quiz-setup'); });
 
   document.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || TB.sheetOpen()) return;
     const cur = TB.screen ? TB.screen() : '';
     if (cur === 'screen-quiz-question'){
       if (/^[0-9]$/.test(e.key)){ e.preventDefault(); pressKey(e.key); flashKey(e.key); }
