@@ -339,7 +339,7 @@ html[lang="ar"] .msc-name{font-size:1.1rem;line-height:1.4}
 .qp-dot.gone{opacity:.45;text-decoration:line-through}
 #om-clock{margin-inline-start:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
 
-/* ---------------- Link-Up cards ---------------- */
+/* ---------------- El Último cards ---------------- */
 .cd-actions .btn{font-size:1.02rem;line-height:1.15;padding-inline:12px}
 .cd-top{display:flex;align-items:center;justify-content:center;gap:12px}
 .cd-last{font-weight:700;font-size:.92rem;line-height:1.5;color:var(--ink-dim);min-height:2.8em}
@@ -559,7 +559,7 @@ html[lang="ar"] #screen-mind .topbar h2{font-size:1.35rem;white-space:nowrap}
 #btn-lobby-start:disabled{position:static}
 .lobby-share .btn{min-height:44px}
 
-/* ---------- Link-Up: the whole hand in view ---------- */
+/* ---------- El Último: the whole hand in view ---------- */
 .cd-hand.rest .fcard:disabled{opacity:.78}
 @media (max-width:600px){
   .og-top .chip-main span{display:none}
@@ -585,7 +585,7 @@ html[lang="ar"] #screen-mind .topbar h2{font-size:1.35rem;white-space:nowrap}
   .cd-actions .btn{min-height:48px}
 }
 
-/* ---------- Link-Up: cards on the move and big moments ---------- */
+/* ---------- El Último: cards on the move and big moments ---------- */
 #fx-layer{position:fixed;inset:0;z-index:60;pointer-events:none;overflow:hidden}
 .cd-top{position:relative}
 .fx-under{position:absolute}
@@ -614,7 +614,7 @@ html[lang="ar"] .fx-moment.fx-skip b{font-size:clamp(1.6rem,7.6vw,3rem);white-sp
 @keyframes fxBig{from{transform:scale(2.3) rotate(-8deg)}to{transform:none}}
 @media (prefers-reduced-motion:reduce){.fx-moment b{animation:none}}
 
-/* ---------- Link-Up: the round table ---------- */
+/* ---------- El Último: the round table ---------- */
 .cd-table{--seat:56px;position:relative;height:352px;max-width:720px;width:100%;margin:6px auto 0}
 .tb-felt{
   position:absolute;inset:30px 26px 26px;border-radius:999px;border:9px solid #5b3a1e;
@@ -923,7 +923,7 @@ button.foot-link{background:none;border:0;font-weight:inherit;text-decoration:un
 .gl-one.top{--art:82px;opacity:1}
 .gl-one em{padding:1px 9px;border-radius:8px;background:rgba(0,0,0,.45);font:900 1.05rem/1.4 var(--font-d)}
 .gl-one.top em{background:var(--gold);color:var(--gold-ink);font-size:1.35rem}
-/* Link-Up on the home page: a hand of real cards, each one connects to the next */
+/* El Último on the home page: a hand of real cards, each one connects to the next */
 .gc-fan{align-items:flex-start;gap:0;height:160px;padding:30px 0 0;background:radial-gradient(60% 120% at 50% 0,rgba(180,140,255,.34),transparent 75%),linear-gradient(#1a1738,#0b1a1c)}
 .gc-fan .fcard{--art:42px;flex:0 0 80px;height:122px;min-height:0;margin:0 -4px;padding:12px 4px 9px;justify-content:space-around;transform-origin:50% 130%;box-shadow:0 10px 22px -4px rgba(0,0,0,.75);
   background:linear-gradient(165deg,color-mix(in srgb,var(--card) 26%,#12382a),#0b2419 70%)}
@@ -1692,7 +1692,7 @@ button,summary{-webkit-user-select:none;user-select:none}
   .gc-lots{min-height:112px}.gl-one{--art:42px}.gl-one.top{--art:62px}
 }
 
-/* ---------- Link-Up: the whole hand above the buttons, also on a laptop ---------- */
+/* ---------- El Último: the whole hand above the buttons, also on a laptop ---------- */
 @media (max-width:600px) and (max-height:700px){
   .cd-table:not(.im-table){height:212px}
   .cd-table:not(.im-table) .tb-mid{inset:42px 56px 62px}

@@ -78,7 +78,7 @@ const plus = (id, ...clubs) => box(listOf(id).concat(clubs));
   const h = M.findPlayer('haaland'), end = CAREERS.haaland[CAREERS.haaland.length - 1];
   ok(end.key === 'real' && end.ar === 'ريال مدريد' && !end.loan, 'a settled move is added to Career Path');
   ok(h.clubs.includes('real') && h.leagues.includes('laliga') && M.answerQuestion('club_real', 'haaland') && M.answerQuestion('league_laliga', 'haaland'), 'and to Mystery Star');
-  ok(CARDS.link('player:haaland', 'club:real'), 'and to Link-Up');
+  ok(CARDS.link('player:haaland', 'club:real'), 'and to El Último');
   ok(up.haaland.length === 1 && up.haaland[0].key === 'real', 'and phones are told');
   const len = CAREERS.haaland.length;
   await Live.check(fake({ haaland: moved }, { haaland: moved }, facts));

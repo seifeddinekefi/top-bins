@@ -279,7 +279,7 @@ const Sound = (() => {
     setEnabled(v){ enabled = !!v; },
     unlock(){ ac(); },
     pop(){ const c = ac(); if (c) tone(c, { f: 520, f2: 840, d: 0.08, v: 0.12, type: 'triangle' }); },
-    /* Link-Up: a card landing, cards leaving the deck, a penalty. t is how long to wait, in seconds. */
+    /* El Último: a card landing, cards leaving the deck, a penalty. t is how long to wait, in seconds. */
     card(t){ const c = ac(); if (!c) return;
       noise(c, { t, d: 0.07, v: 0.24, type: 'highpass', f: 1700, q: 0.6, attack: 0.003 });
       tone(c, { t, f: 210, f2: 90, d: 0.13, v: 0.22, type: 'triangle' });

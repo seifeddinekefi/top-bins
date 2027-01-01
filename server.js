@@ -4,7 +4,7 @@
    - Serves the static client from ./public
    - WebSocket rooms for phone multiplayer:
        * Mystery Star: 1 v 1 duel, or a group hunt for one hidden star with 3-8 players
-       * Link-Up: football card game for 2-8 players (rules in lib/cards-game.js)
+       * El Último: football card game for 2-8 players (rules in lib/cards-game.js)
        * Football Impostor: hidden-role game for 3-8 players (rules in lib/impostor-game.js)
        * Career Path: name the footballer from his clubs, 2-8 players (rules in lib/career-game.js)
        * Mercato: auction game, then a cup between the teams, 1-8 players (rules in lib/mercato-game.js)
@@ -304,7 +304,7 @@ function addPlayer(room, name, ws, msg){
   room.players.push(player);
   return player;
 }
-/* A computer player for Link-Up. bot is its number: phones show its name in their own language. */
+/* A computer player for El Último. bot is its number: phones show its name in their own language. */
 function addBot(room){
   const taken = new Set(room.players.map(p => p.bot)), used = new Set(room.players.map(p => p.color));
   let bot = 1, color = 0;
@@ -387,7 +387,7 @@ function handleJoin(ws, msg){
 }
 
 /* ---------------- Arriving during a match ----------------
-   They watch the Link-Up table, or see who is playing in the other games, and get a seat in the next match. */
+   They watch the El Último table, or see who is playing in the other games, and get a seat in the next match. */
 function joinWaiting(ws, room, name, msg){
   Fresh.learn(room.memory, msg.seen, KNOWN);
   const player = addPlayer(room, name, ws, msg);
@@ -566,7 +566,7 @@ function handleSetOptions(ws, msg){
   broadcastLobby(room);
 }
 
-/* Link-Up hints are the one setting the host can also change during a match: playing alone starts without a lobby. */
+/* El Último hints are the one setting the host can also change during a match: playing alone starts without a lobby. */
 function handleSetHints(ws, msg){
   const room = requireRoom(ws); const player = requirePlayer(room, ws);
   if (!room || !player || room.hostId !== player.id || typeof msg.on !== 'boolean') return;
@@ -937,7 +937,7 @@ function handleMysteryGuess(ws, msg){
 }
 
 /* ============================================================
-   LINK-UP, the card game (online)
+   EL ÚLTIMO, the card game (online)
    ============================================================ */
 const connectedIn = room => id => room.players.some(p => p.id === id && p.connected);
 
@@ -947,7 +947,7 @@ function startCards(room){
   if (!connectedIn(room)(room.cards.turnId)) room.cards.turnId = connectedPlayers(room)[0].id;
   armCardTurn(room);
   broadcastCards(room, { kind: 'start', first: room.cards.turnId });
-  log(`room ${room.code}: Link-Up started with ${room.players.length} players`);
+  log(`room ${room.code}: El Último started with ${room.players.length} players`);
 }
 function armCardTurn(room){
   const g = room.cards;
@@ -1025,7 +1025,7 @@ function afterCardMove(room, event, newTurn){
     clearTimer(room);
     const people = g.order.filter(id => !room.players.some(p => p.id === id && p.bot)).length;
     finishMatch(room, CARDS.places(g.order.map(id => ({ id, cards: g.hands[id].length, out: g.out[id] })), g.winnerId), [g.winnerId], people > 1 ? 1 : 0);   // no trophy for beating only computers
-    log(`room ${room.code}: Link-Up over, winner ${g.winnerId} (${g.reason})`);
+    log(`room ${room.code}: El Último over, winner ${g.winnerId} (${g.reason})`);
   } else if (!g.winnerId && newTurn) armCardTurn(room);
   broadcastCards(room, event);
 }

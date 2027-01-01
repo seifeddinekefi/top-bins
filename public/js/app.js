@@ -215,10 +215,10 @@ window.addEventListener('appinstalled', () => { installPrompt = null; $('install
 function linkGuides(){                       // each language has its own pages
   $$('[data-guide]').forEach(a => a.setAttribute('href', (getLang() === 'ar' ? '/ar/' : '/') + a.getAttribute('href').split('/').pop()));
 }
-/* Their Play button comes here as /?play=<page>, and opens that game. */
+/* Their Play button comes here as /?play=<page>, and opens that game. link-up: the old name of El Último, for links people already have. */
 const PLAY = {
   'el-maestro': 'btn-em-play',
-  'mercato': 'btn-mk-bots', 'link-up': 'btn-cd-bots', 'mind-reader': 'btn-mr-play', 'daily-football-games': 'btn-dy-star', 'mystery-star': 'btn-ms-online',
+  'mercato': 'btn-mk-bots', 'el-ultimo': 'btn-cd-bots', 'link-up': 'btn-cd-bots', 'mind-reader': 'btn-mr-play', 'daily-football-games': 'btn-dy-star', 'mystery-star': 'btn-ms-online',
   'football-impostor': 'btn-im-online', 'career-path': 'btn-cp-bots', 'football-quiz': 'btn-tb-bots'
 };
 function openFromGuide(){

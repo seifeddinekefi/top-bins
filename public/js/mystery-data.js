@@ -36,7 +36,7 @@ const NATIONS = {
   PL: { en: 'Poland',    ar: 'بولندا' },
   SE: { en: 'Sweden',    ar: 'السويد' },
   DZ: { en: 'Algeria',   ar: 'الجزائر' },
-  // only on Link-Up cards
+  // only on El Último cards
   CZ: { en: 'Czech Republic', ar: 'التشيك' },
   CR: { en: 'Costa Rica', ar: 'كوستاريكا' },
   MA: { en: 'Morocco',   ar: 'المغرب' },

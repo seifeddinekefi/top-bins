@@ -1,4 +1,4 @@
-/* Link-Up: clubs that have no card of their own but still connect two people, such as Tottenham for Kane and Conte.
+/* El Último: clubs that have no card of their own but still connect two people, such as Tottenham for Kane and Conte.
    Checked against Wikipedia career tables in December 2026 and January 2027. key: [English, Arabic, footballers and coaches].
    A footballer belongs to a club when they were in its first-team squad, also on loan or without a league match;
    reserve and youth teams don't count. Coaches are listed for clubs they were in charge of, not as an assistant.

@@ -1,5 +1,5 @@
 /* CLUB COLOURS for Career Path and Daily Career: a plain shield, never a real badge.
-   Name: pattern and two colours, drawn by kit-art.js like the Link-Up cards.
+   Name: pattern and two colours, drawn by kit-art.js like the El Último cards.
    A club that is not here gets a neutral green shield. */
 (function(){
 'use strict';
