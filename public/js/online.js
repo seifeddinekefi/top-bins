@@ -1549,7 +1549,7 @@ function cardHTML(id, extra){
   const kit = c.kind === 'club' ? ` style="--card:${c.c}"` : '';
   const art = c.kit ? (c.kind === 'club' ? window.TB_ART.club(c.kit, c.en) : window.TB_ART.shirt(c.kit, c.kind === 'player' ? initials(c.en) : ''))
     : `<span class="fc-ico${c.icon && c.kind !== 'pen' ? '' : ' fc-init'}" aria-hidden="true">${c.icon ? `<bdi dir="ltr">${c.icon}</bdi>` : esc(initials(c.en))}</span>`;
-  const inner = `<span class="fc-kind">${esc(t(KIND_KEY + c.kind))}</span>${art}<span class="fc-name${TB.longWord(cName(id), 11)}${TB.longWord(cName(id), 13) && ' longest'}">${esc(cName(id))}</span>`;
+  const inner = `<span class="fc-kind">${esc(t(KIND_KEY + c.kind))}</span>${art}<span class="fc-name${TB.longWord(cName(id), 10)}${TB.longWord(cName(id), 13) && ' longest'}">${esc(cName(id))}</span>`;
   return o.uid == null ? `<div class="fcard fc-${c.kind}${o.cls || ''}"${kit}>${inner}</div>`
     : `<button type="button" class="fcard fc-${c.kind}${o.cls || ''}" data-act="cpick" data-uid="${o.uid}" aria-pressed="${!!o.sel}"${kit}${o.off ? ' disabled' : ''}>${inner}</button>`;
 }

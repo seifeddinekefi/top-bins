@@ -1515,7 +1515,9 @@ html[lang="ar"] .im-show-who strong,html[lang="ar"] .im-show-tell b{line-height:
 .tb-seat.you .tb-name{max-width:180px}
 .fc-name.narrow{font-size:1.02em;line-height:1.15}
 .cd-hand .fc-name.narrow{font-size:.92rem;hyphens:none}
-@media (max-width:480px){.fcard:not(.big) .fc-name.longest{font-size:.77rem;letter-spacing:0}}      /* Schweinsteiger on a small phone */
+.cd-hand .fc-name.longest{font-size:.84rem;letter-spacing:0}      /* Schweinsteiger */
+@media (max-width:480px){.fcard:not(.big) .fc-name.longest{font-size:.77rem;letter-spacing:0}}
+@media (max-width:340px){.cd-hand .fc-name.narrow{font-size:.8rem;letter-spacing:0}.fcard:not(.big) .fc-name.longest{font-size:.68rem}}
 .jr-stop span.narrow{font-size:.84rem;line-height:1.15;padding:0}
 .jr-run b{max-width:118px}.jr-run b.narrow{font-size:1.02rem;line-height:1.3}
 .who{width:86px}.who b.narrow{font-size:.92rem;line-height:1.2}
