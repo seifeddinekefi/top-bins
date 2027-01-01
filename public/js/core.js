@@ -103,10 +103,39 @@ function suggestHTML(query, picked, opts){
   };
   if (picked && M.findPlayer(picked)) return row(picked);
   const wait = S.loading() ? `<p class="ms-empty">${esc(t('pk.loading'))}</p>` : '';
-  if (!S.ready(query)) return wait || `<p class="ms-empty">${esc(t('pk.hint'))}</p>`;
+  if (!S.ready(query)) return wait || `<p class="ms-empty">${esc(t(o.hint || 'pk.hint'))}</p>`;
   const found = S.find(query, o.skip);
   return found.map(row).join('') + (wait || (found.length ? '' : `<p class="ms-empty">${esc(t('pk.none'))}</p>`));
 }
+
+/* On a phone the keyboard covers half the page. While a name is typed, the box moves up so that the
+   suggestions under it stay in view (body.naming in app.css makes the room for it). */
+const LIST_ROOM = 215;                                       // the box's gap and about three and a half names
+function keepListInView(box){
+  const vv = window.visualViewport, height = vv ? vv.height : window.innerHeight, r = box.getBoundingClientRect();
+  const top = r.top - (vv ? vv.offsetTop : 0), want = Math.max(8, height - r.height - LIST_ROOM);
+  if (top > want + 4) window.scrollBy(0, top - want);
+}
+const stopNaming = (() => {
+  if (!window.matchMedia('(pointer: coarse)').matches) return () => {};
+  const isBox = el => !!(el && el.matches && el.matches('.ms-tools input[type="search"]'));
+  const fix = () => { if (isBox(document.activeElement)) keepListInView(document.activeElement); };
+  let leaving = 0;
+  document.addEventListener('focusin', e => {
+    if (!isBox(e.target)) return;
+    clearTimeout(leaving);
+    document.body.classList.add('naming');
+    setTimeout(fix, 350);                                    // the keyboard may already be open
+  });
+  /* a moment later, so that nothing moves under a finger that is tapping a name */
+  const stop = () => {
+    clearTimeout(leaving);
+    leaving = setTimeout(() => { if (!isBox(document.activeElement)) document.body.classList.remove('naming'); }, 300);
+  };
+  document.addEventListener('focusout', e => { if (isBox(e.target)) stop(); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', fix);
+  return stop;                                               // also called after a redraw: a box that is removed doesn't always say so
+})();
 
 /* The questions of Mystery Star: groups that open with a tap, or everything that matches a search.
    used: question id -> { yes }. The page handles taps on [data-cat] and [data-qid]. */
@@ -445,7 +474,7 @@ function recordMatchResult(players, winnerIds){
 
 window.TB = Object.assign(window.TB || {}, {
   KITS, questionsHTML, secs, placeToast, $, $$, esc, shuffle, pick, randInt, kitOf, kitName, initials, crestHTML,
-  loadJSON, saveJSON, seen, night, suggestHTML, toast, hideToast, longWord, longName, Sound, Confetti, renderGoalLine, LINE_SECONDS, renderHallOfFame, recordMatchResult,
+  loadJSON, saveJSON, seen, night, suggestHTML, stopNaming, toast, hideToast, longWord, longName, Sound, Confetti, renderGoalLine, LINE_SECONDS, renderHallOfFame, recordMatchResult,
   STORE_HOF
 });
 })();
