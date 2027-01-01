@@ -36,7 +36,7 @@ function onShow(fn){ hooks.push(fn); }
    Away from the home screen there is one extra step in the browser's history, so Back goes to the
    screen before (and asks first during a match) instead of closing the site. */
 const BACK_BUTTONS = {
-  'screen-mind': 'btn-mr-back', 'screen-stats': 'btn-st-back', 'screen-daily': 'btn-dy-back', 'screen-quiz-setup': 'btn-qs-back', 'screen-ms-setup': 'btn-mss-back',
+  'screen-mind': 'btn-mr-back', 'screen-maestro': 'btn-em-back', 'screen-stats': 'btn-st-back', 'screen-daily': 'btn-dy-back', 'screen-quiz-setup': 'btn-qs-back', 'screen-ms-setup': 'btn-mss-back',
   'screen-ms-guess': 'btn-ms-guess-back', 'screen-online': 'btn-online-back', 'screen-online-game': 'btn-og-leave'
 };
 const FINISHED = ['screen-quiz-final', 'screen-ms-over'];
@@ -160,6 +160,7 @@ function rerenderDynamic(){
   if (window.TB_ONLINE && TB_ONLINE.rerender) TB_ONLINE.rerender();
   if (window.TB_DAILY) TB_DAILY.rerender();
   if (window.TB_MIND_SCREEN) TB_MIND_SCREEN.rerender();
+  if (window.TB_MAESTRO_SCREEN) TB_MAESTRO_SCREEN.rerender();
   TB.renderHallOfFame();
   updateSoundUI();
   showTitle();
@@ -216,6 +217,7 @@ function linkGuides(){                       // each language has its own pages
 }
 /* Their Play button comes here as /?play=<page>, and opens that game. */
 const PLAY = {
+  'el-maestro': 'btn-em-play',
   'mercato': 'btn-mk-bots', 'link-up': 'btn-cd-bots', 'mind-reader': 'btn-mr-play', 'daily-football-games': 'btn-dy-star', 'mystery-star': 'btn-ms-online',
   'football-impostor': 'btn-im-online', 'career-path': 'btn-cp-bots', 'football-quiz': 'btn-tb-bots'
 };

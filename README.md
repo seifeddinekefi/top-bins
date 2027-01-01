@@ -228,6 +228,21 @@ Think of any footballer; the Professor asks yes or no questions and names him. H
 - **What he knows** (`public/js/mind-data.js`, one row per footballer in the order of `footballers.js`): clubs, leagues, trophies, World Cup and Euro squads, position, height, matches and goals for the country, famous teammates and more. Made by a script from Wikipedia in December 2026 and not updated automatically. `tools/test-mind.js` fails if the two files stop matching.
 - **The Professor** and the screens are in `public/js/mind.js`. The score between him and you stays on the phone.
 
+## El Maestro (one player)
+
+A football IQ test played as a match: five live challenges, four questions at half-time (two IQ puzzles, two about football), three in the second half, and a last minute to risk or keep. It runs on the phone alone. `node tools/build-maestro-preview.js out.html` packs it into a single page, for trying changes before they go live.
+
+- **Rules** (`public/js/maestro-engine.js`): the order of the match, the shouts and the score. Two right answers in a row score a goal, two wrong ones let one in.
+- **The IQ** (`public/js/maestro-iq.js`): worked out like computer IQ tests do it (item response theory). Each challenge has a difficulty and a chance of luck, the last six matches count, and the screen shows the range the real value is most likely in. 100 is the middle of the scale. Speed and the match result don't count. The difficulties are our estimates: `node tools/test-maestro.js` shows with invented players how exact the result is, but only answers from real players can turn the estimates into measurements.
+- **Live challenges** (`public/js/maestro-play.js`): killer pass, man marking, VAR room, build-up and blind pass, in metres and seconds. A pass is worked out from who can reach the ball first, offside included.
+- **Checked scenes** (`public/js/maestro-scenes.js`): killer passes and build-ups that are neither too easy nor impossible, made by `node tools/build-maestro-scenes.js 60` (about two minutes). Run it again after changing `KILLER`, `PLAN` or `MAN`.
+- **The picture** (`public/js/maestro-pitch.js`): the stadium, the cameras and the players, drawn on a canvas without a library.
+- **Half-time** (`public/js/maestro-logic.js`): puzzles made new each time, always with one answer and with answers that give nothing away by themselves, plus 26 line-ups of finals (checked against Wikipedia), moves between clubs from the career data and 24 cases for the referee (checked against the Laws on thefa.com, January 2027).
+- **The road** (`public/js/maestro-road.js`): five matches to the Champions League final, each opponent with a trick (less time, one mistake is a goal, more passes and offsides, one goal behind). A win goes one step up, a defeat means the same match again. Nero answers the first twelve challenges too, at a level that follows the player's own.
+- **Real moments** (`public/js/maestro-coach.js`): 35 decisions by coaches, checked against match pages in January 2027. The first option is what really happened.
+- **Careers** (`public/js/maestro-data.js`): made by `node tools/build-maestro-data.js`; run it after changing `lib/career-data.js`.
+- **Teammates:** one is right nine times in ten, one is wrong nine times in ten and one is guessing. The phone remembers who is who.
+
 ## Difficulty
 
 The host picks easy, normal or hard in the room (the quiz on one phone has it too).

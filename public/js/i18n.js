@@ -149,6 +149,10 @@ const STR = {
   'home.tbLocal': ['One phone', 'هاتف واحد'],
   'home.tbOnline': ['Play online', 'العب أونلاين'],
   /* ---------------- Mercato ---------------- */
+  'home.emTitle': ['El Maestro', 'المايسترو'],
+  'home.emPlayers': ['1 player', 'لاعب واحد'],
+  'home.emSub': ['How high is your football IQ? Play the match, beat Nero and climb to the Champions League final.', 'كم يبلغ ذكاؤك الكروي؟ العب المباراة، واهزم نيرو، واصعد إلى نهائي دوري الأبطال.'],
+  'home.emPlaySub': ['Your IQ in one match, no sign-up', 'اعرف ذكاءك في مباراة واحدة، بدون تسجيل'],
   'home.mkTitle': ['Mercato', 'ميركاتو'],
   'home.mkSub': ['Bid for footballers, build your team, then win the cup.', 'زايد على اللاعبين، وابنِ فريقك، ثم فز بالكأس.'],
   'on.gameMercato': ['Mercato — 1 to 8 players', 'ميركاتو — 1 إلى 8 لاعبين'],

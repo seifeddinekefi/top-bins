@@ -25,6 +25,7 @@
 <link id="mind-file" rel="footballers" href="js/mind-data.js">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="maestro.css">
 <script defer src="js/questions.js"></script>
 <script defer src="js/questions-ar.js"></script>
 <script defer src="js/questions-more.js"></script>
@@ -56,6 +57,17 @@
 <script defer src="js/daily.js"></script>
 <script defer src="js/mind-engine.js"></script>
 <script defer src="js/mind.js"></script>
+<script defer src="js/maestro-data.js"></script>
+<script defer src="js/maestro-coach.js"></script>
+<script defer src="js/maestro-text.js"></script>
+<script defer src="js/maestro-iq.js"></script>
+<script defer src="js/maestro-road.js"></script>
+<script defer src="js/maestro-engine.js"></script>
+<script defer src="js/maestro-play.js"></script>
+<script defer src="js/maestro-scenes.js"></script>
+<script defer src="js/maestro-logic.js"></script>
+<script defer src="js/maestro-pitch.js"></script>
+<script defer src="js/maestro.js"></script>
 <script defer src="js/tile-art.js"></script>
 <script defer src="js/week.js"></script>
 <script defer src="js/news-data.js"></script>
@@ -102,8 +114,23 @@
     </div>
 
     <div class="home-stars">
-    <article class="game-card gc-main gc-mercato" id="card-mercato">
+    <article class="game-card gc-main gc-maestro" id="card-maestro">
       <span class="gc-ribbon hot" data-i18n="home.new"></span>
+      <div class="gc-head">
+        <div class="gc-ico" id="em-home-coach" aria-hidden="true"></div>
+        <div class="gc-text">
+          <h3 class="gc-title" data-i18n="home.emTitle"></h3>
+          <span class="gc-players" data-i18n="home.emPlayers"></span>
+        </div>
+      </div>
+      <p class="gc-sub" data-i18n="home.emSub"></p>
+      <div class="em-steps" id="em-home-road" aria-hidden="true"></div>
+      <div class="gc-actions">
+        <button class="btn btn-gold btn-xl gc-now" id="btn-em-play" type="button"><span data-i18n="home.playNow"></span><small data-i18n="home.emPlaySub"></small></button>
+      </div>
+    </article>
+
+    <article class="game-card gc-main gc-mercato" id="card-mercato">
       <div class="gc-head">
         <div class="gc-ico" aria-hidden="true">🔨</div>
         <div class="gc-text">
@@ -218,6 +245,7 @@
 
     <details class="guides-fold"><summary data-i18n="home.guides"></summary>
     <nav class="home-guides" data-i18n-aria="home.guides">
+      <a href="/el-maestro" data-guide data-i18n="home.emTitle"></a>
       <a href="/mercato" data-guide data-i18n="home.mkTitle"></a>
       <a href="/link-up" data-guide data-i18n="home.cdTitle"></a>
       <a href="/mind-reader" data-guide data-i18n="mr.title"></a>
@@ -259,6 +287,17 @@
       <p class="mr-bubble" id="mr-line"></p>
     </div>
     <div class="mr-body" id="mr-body"></div>
+  </section>
+
+  <!-- ================= EL MAESTRO ================= -->
+  <section class="screen" id="screen-maestro">
+    <header class="topbar">
+      <button class="icon-btn" id="btn-em-back" type="button" data-i18n-aria="g.back">←</button>
+      <h2 id="em-title"></h2>
+      <button class="icon-btn snd-btn" type="button">🔊</button>
+      <button class="pill-btn lang-btn" type="button"><span aria-hidden="true">🌐</span> <span class="lang-label" data-i18n="lang.switch"></span></button>
+    </header>
+    <div id="em-root"></div>
   </section>
 
   <!-- ================= QUIZ SETUP (local Numbers Quiz) ================= -->
