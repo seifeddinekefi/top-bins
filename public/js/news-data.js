@@ -1,20 +1,30 @@
-/* WHAT'S NEW: the updates players are told about, newest first. Add one here with every update they can notice.
-   A new id opens the note once on every phone. To add to today's note without opening it again, keep its id.
-   id: unique, made of the date. items: an emoji, then [title, text] in English and in Arabic. */
+/* WHAT'S NEW: the updates players are told about, newest first.
+   Only new things and changes to a game belong here, never bug fixes, and each line says what was added.
+   A new id opens the note once on every phone. To change today's note without opening it again, keep its id.
+   id: unique, made of the date. items: an emoji, then [title, text] in English and in Arabic, and when there is
+   a list worth opening, all: { en: [[heading, names], …], ar: … }. */
 (function(){
 'use strict';
 const UPDATES = [
   { id: '2027-01-01-2', date: '2027-01-01', items: [
-    { ico: '🧭', en: ['Career Path: 287 new footballers', 'There are now 391 careers to guess, so the same ones stop coming back.'],
-      ar: ['مسيرة نجم: 287 لاعبًا جديدًا', 'أصبح هناك 391 مسيرة للتخمين، فلن تتكرر المسيرات نفسها.'] }
-  ] },
-  { id: '2027-01-01', date: '2027-01-01', items: [
-    { ico: '🃏', en: ['Link-Up: 83 new cards', '62 footballers, 11 coaches, 8 clubs such as Tottenham and Benfica, plus Morocco and Uruguay.'],
-      ar: ['لينك أب: 83 بطاقة جديدة', '62 لاعبًا و11 مدربًا و8 أندية مثل توتنهام وبنفيكا، مع المغرب والأوروغواي.'] },
-    { ico: '⚡', en: ['Career Path: answer faster', 'Tap a footballer’s name and your answer is sent. The list now stays above your keyboard.'],
-      ar: ['مسيرة نجم: أجب أسرع', 'اضغط على اسم اللاعب فتُرسل إجابتك فورًا. والقائمة تبقى الآن فوق لوحة المفاتيح.'] },
-    { ico: '🏆', en: ['This week’s winners, always up to date', 'The table on the home page now refreshes by itself.'],
-      ar: ['الفائزون هذا الأسبوع أولًا بأول', 'الجدول في الصفحة الرئيسية يتحدّث الآن وحده.'] }
+    { ico: '🧭', en: ['Career Path: 287 new footballers', 'Cruyff, Suárez, Roberto Carlos, Di María, Marmoush and many more. There are now 391 careers to guess.'],
+      ar: ['مسيرة نجم: 287 لاعبًا جديدًا', 'كرويف وسواريز وروبرتو كارلوس ودي ماريا ومرموش وغيرهم الكثير. أصبح هناك 391 مسيرة للتخمين.'] },
+    { ico: '🃏', en: ['Link-Up: 83 new cards', '62 footballers, 11 coaches, 8 clubs and 2 countries.'],
+      ar: ['لينك أب: 83 بطاقة جديدة', '62 لاعبًا و11 مدربًا و8 أندية ومنتخبان.'],
+      all: {
+        en: [
+          ['Clubs', 'Tottenham Hotspur, Bayer Leverkusen, Sevilla, Valencia, Fiorentina, Monaco, Benfica, Sporting CP'],
+          ['Countries', 'Morocco, Uruguay'],
+          ['Coaches', 'Mikel Arteta, Julian Nagelsmann, Mauricio Pochettino, Jupp Heynckes, Fabio Capello, Marcello Lippi, Louis van Gaal, Rafael Benítez, Unai Emery, Luis de la Fuente, Walid Regragui'],
+          ['Footballers', 'David de Gea, Hugo Lloris, Emiliano Martínez, Peter Schmeichel, Dani Carvajal, Pepe, Patrice Evra, Vincent Kompany, Marquinhos, Nuno Mendes, Diego Godín, Medhi Benatia, Florian Wirtz, Jamal Musiala, Cole Palmer, Declan Rice, Martin Ødegaard, Federico Valverde, Vitinha, Frenkie de Jong, Bruno Fernandes, Bernardo Silva, Xabi Alonso, Michael Ballack, Pavel Nedvěd, Ruud Gullit, Frank Rijkaard, Michel Platini, Claude Makélélé, Ivan Rakitić, Bastian Schweinsteiger, Deco, Eden Hazard, Hakim Ziyech, Brahim Díaz, Son Heung-min, Bukayo Saka, Raphinha, Romelu Lukaku, Edinson Cavani, Diego Forlán, Alessandro Del Piero, Marco van Basten, Dennis Bergkamp, Robin van Persie, Eusébio, Alfredo Di Stéfano, Ferenc Puskás, Roberto Baggio, Eric Cantona, Romário, Rivaldo, Michael Owen, Mario Mandžukić, Olivier Giroud, Khvicha Kvaratskhelia, Julián Alvarez, Pierre-Emerick Aubameyang, Rabah Madjer, Gerd Müller, Marcus Rashford, Michael Olise']
+        ],
+        ar: [
+          ['الأندية', 'توتنهام هوتسبير، باير ليفركوزن، إشبيلية، فالنسيا، فيورنتينا، موناكو، بنفيكا، سبورتينغ لشبونة'],
+          ['المنتخبات', 'المغرب، الأوروغواي'],
+          ['المدربون', 'ميكيل أرتيتا، يوليان ناغلسمان، ماوريسيو بوتشيتينو، يوب هاينكس، فابيو كابيلو، مارتشيلو ليبي، لويس فان خال، رافاييل بينيتيز، أوناي إيمري، لويس دي لا فوينتي، وليد الركراكي'],
+          ['اللاعبون', 'دافيد دي خيا، هيغو لوريس، إيميليانو مارتينيز، بيتر شمايكل، داني كارفاخال، بيبي، باتريس إيفرا، فنسنت كومباني، ماركينيوس، نونو مينديش، دييغو غودين، المهدي بنعطية، فلوريان فيرتز، جمال موسيالا، كول بالمر، ديكلان رايس، مارتين أوديغارد، فيديريكو فالفيردي، فيتينيا، فرينكي دي يونغ، برونو فيرنانديز، برناردو سيلفا، تشابي ألونسو، مايكل بالاك، بافل نيدفيد، رود خوليت، فرانك رايكارد، ميشيل بلاتيني، كلود ماكيليلي، إيفان راكيتيتش، باستيان شفاينشتايغر، ديكو، إدين هازارد، حكيم زياش، إبراهيم دياز، سون هيونغ مين، بوكايو ساكا، رافينيا، روميلو لوكاكو، إدينسون كافاني، دييغو فورلان، أليساندرو دل بييرو، ماركو فان باستن، دينيس بيركامب، روبين فان بيرسي، أوزيبيو، ألفريدو دي ستيفانو، فيرينتس بوشكاش، روبرتو باجو، إيريك كانتونا، روماريو، ريفالدو، مايكل أوين، ماريو ماندجوكيتش، أوليفييه جيرو، خفيتشا كفاراتسخيليا، خوليان ألفاريز، بيير إيميريك أوباميانغ، رابح ماجر، غيرد مولر، ماركوس راشفورد، مايكل أوليسه']
+        ]
+      } }
   ] },
   { id: '2026-12-29', date: '2026-12-29', items: [
     { ico: '📅', en: ['Weekly leaderboard', 'Win an online match against friends and your name goes on the home page.'],

@@ -20,6 +20,7 @@ ok(NEWS.length > 0 && new Set(NEWS.map(u => u.id)).size === NEWS.length, 'every 
 NEWS.forEach((u, i) => {
   ok(/^\d{4}-\d\d-\d\d$/.test(u.date) && !isNaN(Date.parse(u.date)) && u.id.startsWith(u.date), 'date and id of update ' + u.id);
   ok(!i || u.date <= NEWS[i - 1].date, 'newest first: ' + u.id);
+  u.items.filter(n => n.all).forEach(n => ok(n.all.en.length === n.all.ar.length && n.all.en.every(([, names], g) => names.split(', ').length === n.all.ar[g][1].split('، ').length), 'the same list in both languages: ' + n.en[0]));
   ok(u.items.length > 0 && u.items.every(n => n.ico && [n.en, n.ar].every(x => x.length === 2 && x.every(Boolean)) && /[\u0600-\u06FF]/.test(n.ar[0] + n.ar[1])), 'both languages: ' + u.id);
 });
 
