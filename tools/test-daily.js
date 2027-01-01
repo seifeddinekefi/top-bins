@@ -92,6 +92,10 @@ const plus = (id, ...clubs) => box(listOf(id).concat(clubs));
   await Live.check(fake({ messi: 'page was blanked', salah: box(['[[Joke FC]]']) }));
   ok(CAREERS.messi.length === checked && Live.state.unclear.includes('messi') && Live.state.unclear.includes('salah'), 'an article that no longer lines up is ignored');
   await Live.check(fake({ haaland: moved }, { haaland: moved }, facts));
+  const road = CAREERS.wthyyb.length, stays = plus('wthyyb', '[[FC Barcelona|Barcelona]]'), barca = { 'FC Barcelona': { ar: 'برشلونة', leagues: ['Q324867'] } };
+  ok(CAREERS.wthyyb[road - 1].key === 'barca' && CAREERS.wthyyb[road - 1].loan, 'Rashford is on loan at Barcelona');
+  await Live.check(fake({ haaland: moved, wthyyb: stays }, { haaland: moved, wthyyb: stays }, { ...facts, ...barca }));
+  ok(CAREERS.wthyyb.length === road && !Live.state.unclear.includes('wthyyb'), 'a loan that became a transfer is not shown twice');
   let threw = false;
   try { await Live.check({ openings: async () => { throw new Error('offline'); } }); } catch (e) { threw = true; }
   ok(threw && CAREERS.haaland[CAREERS.haaland.length - 1].key === 'real', 'Wikipedia unreachable: nothing is lost');

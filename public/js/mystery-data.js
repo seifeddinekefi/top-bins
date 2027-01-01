@@ -470,12 +470,175 @@ wmnk1r|Anthony Martial|أنتوني مارسيال|FR|FW|1995|27yf44
 w1ohnv|Carlos Vela|كارلوس فيلا|MX|FW|1989|3by78g
 ws9fbk|Richarlison|ريتشارليسون|BR|FW|1997|2cwmww
 w2wjnl|Daniel Sturridge|دانييل ستوريدج|EN|FW|1989|3chowo`;
+/* Only in Career Path (lib/career-data.js), never the secret footballer of the other games. Kept here so that every phone
+   knows them before the long list arrives. Same rows as in footballers.js. */
+const CAREER_ONLY = `wua68|Steve McManaman|ستيف ماكمانامان|EN|FW|1972|14l45l
+wtaqmm|Christian Pulisic|كريستيان بوليسيك|US|FW|1998|28kets
+w87vhx|Simon Kjær|سيمون كيير|DK|DF|1989|3bxszk
+w3gkz|James Milner|جيمس ميلنر|EN|DF|1986|3chow8
+wi4lvr|Mauro Icardi|ماورو إيكاردي|AR|FW|1993|27yjgg
+wlvsec|Fabinho|فابينيو تافاريس|BR|MF|1993|28qih5
+wd76g|Didier Deschamps|ديدييه ديشان|FR|MF|1968|17g0eo
+whi8m|Louis Saha|لويس ساها|FR|FW|1978|3cjg1w
+wurdc7|João Félix|جواو فيليكس|PT|MF|1999|28311u
+wktam4|Marquinhos|ماركينيوس|BR|DF|1994|2dksg0
+wujjq|Roberto Mancini|روبرتو مانشيني|IT|FW|1964|13ytc0
+wk03lg|Raúl Jiménez|راؤول خيمينيز|MX|FW|1991|27x0jk
+wuo9p|Mikel Arteta|ميكل أرتيتا|ES|MF|1982|3bwt28
+w1d74i|Dejan Stanković|ديان ستانكوفيتش|RS|MF|1978|3chz40
+wmiy74|Aymeric Laporte|إيميرك لابورت|ES|DF|1994|2bi8u8
+wd7rl|Luis Enrique|لويس إنريكي|ES|MF|1970|13yjur
+wrsfj|Gilberto Silva|جيلبرتو سيلفا|BR|MF|1976|3h690g
+wu2phq|Tammy Abraham|تامي أبراهام|EN|FW|1997|28jpjk
+wqdb8|Juan Román Riquelme|خوان رومان ريكيلمي|AR|MF|1978|3bvawy
+wo7pb|Laurent Blanc|لوران بلان|FR|DF|1965|16tjwm
+w2kdin|Hatem Ben Arfa|حاتم بن عرفة|FR|MF|1987|3bwt1c
+w111xcd|Joško Gvardiol|يوشكو غفارديول|HR|DF|2002|27xjk0
+ww8hds|Rafael Leão|رفائيل لياو|PT|FW|1999|27yjuo
+wq7p2g|Renato Sanches|ريناتو سانشيز|PT|MF|1997|2ah7k0
+wm3ugo|Serge Gnabry|سيرج غنابري|DE|FW|1995|28k0ps
+webjvi|David Alaba|دافيد ألابا|AT|DF|1992|3ciu0x
+wwrnt3|Mason Mount|ماسون ماونت|EN|MF|1999|28jbbo
+w2ves9|Marcelo Gallardo|مارسيلو غاياردو|AR|MF|1976|3bzcow
+wjz5q|Gianluca Vialli|جانلوكا فيالي|IT|FW|1964|mx3k
+w6s8ki|Marko Arnautović|ماركو أرناوتوفيتش|AT|FW|1989|3cirk0
+wfrhz|Antonio Cassano|أنطونيو كاسانو|IT|FW|1982|3bvpxd
+wqk7f8|Lucas Hernandez|لوكاس هيرنانديز|FR|DF|1996|28wrcw
+wcss|Javier Saviola|خافيير سافيولا|AR|FW|1981|3bx24j
+w5m4a2|Sami Khedira|سامي خضيرة|DE|MF|1987|3cu2o1
+wd74p|Patrick Kluivert|باتريك كلويفرت|NL|FW|1976|14mww2
+wcvmgx|Wahbi Khazri|وهبي خزري|TN|MF|1991|3bwmbk
+wqeljm|Sofyan Amrabat|سفيان أمرابط|MA|MF|1996|27xd6s
+wuls6r|Noussair Mazraoui|نصير مزراوي|MA|DF|1997|27xjlw
+wumcml|Youssef En-Nesyri|يوسف النصيري|MA|FW|1997|282jnk
+wyj6yg|Aurélien Tchouaméni|أوريلين تشواميني|FR|MF|2000|28kt1d
+wmyfo6|Kingsley Coman|كينغسلي كومان|FR|FW|1996|28rbls
+wt19uq|Christopher Nkunku|كريستوفر نكونكو|FR|FW|1997|27zcpc
+wrn4hd|Marcus Thuram|ماركوس تورام|FR|FW|1997|27z8cg
+wz9hu2|Randal Kolo Muani|راندال كولو مواني|FR|FW|1998|27zbb4
+wwbzjt|Ibrahima Konaté|إبراهيما كوناتي|FR|DF|1999|27xpu1
+wxi2pg|Jules Koundé|جول كوندي|FR|DF|1998|27ybya
+w495hw|Blaise Matuidi|بليز ماتويدي|FR|MF|1987|3cay2o
+wusta|William Gallas|وليم غالاس|FR|DF|1977|3bwmcw
+wd76p|Lilian Thuram|ليليان تورام|FR|DF|1972|16tg5e
+w8uv0|Marcel Desailly|مارسيل ديسايي|FR|DF|1968|17fvgw
+wv49y|Christophe Dugarry|كريستوف دوغاري|FR|FW|1972|16tkoy
+wgj99|Emmanuel Petit|إيمانويل بوتي|FR|MF|1970|1qsd9u
+wvanw|Sylvain Wiltord|سيلفان ويلتورد|FR|FW|1974|3eeiow
+wrfts|Mathieu Flamini|ماتيو فلاميني|FR|MF|1984|3bx6w0
+wujm9f|Matthijs de Ligt|ماتيس دي ليخت|NL|DF|1999|27xwg4
+wyv3y1|Ryan Gravenberch|ريان خرافنبيرخ|NL|MF|2002|27xjm0
+wth0tc|Dušan Vlahović|دوشان فلاهوفيتش|RS|FW|2000|27x3wg
+wulgzk|Federico Chiesa|فيديريكو كييزا|IT|FW|1997|2af3ew
+wrxsqa|Nicolò Barella|نيكولو باريلا|IT|MF|1997|2af0u8
+wsdq9j|Federico Valverde|فيديريكو فالفيردي|UY|MF|1998|28jegx
+wx7odi|Alexis Mac Allister|ألكسيس ماك أليستير|AR|MF|1998|2d7vgo
+wouu4t|Rodrigo De Paul|رودريغو دي بول|AR|MF|1994|2db4e8
+wmv594|Leandro Paredes|لياندرو باريديس|AR|MF|1994|2d9k3k
+wxpuyq|Bryan Mbeumo|بريان مبويمو|CM|FW|1999|27y8sk
+wsvjrx|Ademola Lookman|أديمولا لوكمان|NG|FW|1997|27y2gw
+w10us1q|Benjamin Šeško|بينجامين سيسكو|SI|FW|2003|27xjic
+wwir5t|Dominik Szoboszlai|دومينيك سوبوسلاي|HU|MF|2000|27xjig
+w1hlfe|Álvaro Arbeloa|ألفارو أربيلوا|ES|DF|1983|3fb021
+wohb06|Marco Asensio|ماركو أسينسيو|ES|FW|1996|28kwld
+wus8cc|Brahim Díaz|إبراهيم دياز|MA|MF|1999|28jvwh
+wpzbmt|Mikel Merino|ميكل ميرينو|ES|MF|1996|2aquqo
+w17cv7|Joaquín|خواكين سانشيز|ES|FW|1981|3bvnk0
+w419jp|Juanfran|خوانفران|ES|DF|1985|3ed79d
+wgwc9|Fernando Hierro|فرناندو هييرو|ES|DF|1968|14l43l
+wd76d|Brian Laudrup|بريان لاودروب|DK|FW|1969|173xqo
+wv0og|Darijo Srna|داريو سرنا|HR|DF|1982|3bvh8g
+wvh7f|Vincenzo Montella|فينتشينزو مونتيلا|IT|FW|1974|13ytc0
+wvcn1|Andreas Möller|أندرياس مولر|DE|MF|1967|17f1mo
+w164f4|Kevin Kurányi|كيفن كوراني|DE|FW|1982|3bvtvk
+wozu04|Julian Brandt|يوليان براندت|DE|MF|1996|27xgcg
+w461j|Ole Gunnar Solskjær|أوله غونار سولشار|NO|FW|1973|14kxs4
+w8uvh|Roy Keane|روي كين|IE|MF|1971|14kxs4
+w4rgl7|Juan Mata|خوان ماتا|ES|MF|1988|3fb02c
+w6z4g|Harry Kewell|هاري كيول|AU|FW|1978|3choug
+wte3r0|Denzel Dumfries|دنزل دومفريس|NL|DF|1996|27xatd
+w6nurl|Sebastian Giovinco|سيباستيان جيوفينكو|IT|FW|1987|3c3wu8
+wo4jmi|Jack Grealish|جاك غريليش|EN|FW|1995|28jbcw
+w15x7g|Lukas Podolski|لوكاس بودولسكي|DE|FW|1985|3c7j4w
+wd75u|Zico|زيكو|BR|MF|1953|cn4
+wlaqvs|Jorginho|جورجينيو|IT|MF|1991|2b1kc0
+w9pj|Gary Lineker|غاري لينيكر|EN|FW|1960|6bm
+woa96|Diego Simeone|دييغو سيميوني|AR|MF|1970|18ypz4
+wlle3|Clint Dempsey|كلينت ديمبسي|US|FW|1983|3by0w0
+wpfej|Javier Mascherano|خافيير ماسكيرانو|AR|DF|1984|3chv62
+w7dnu|Emile Heskey|إيميل هيسكي|EN|FW|1978|3bv7rc
+wly2po|Aleksandar Mitrović|ألكسندر ميتروفيتش|RS|FW|1994|282ghs
+wdu64|Marc Overmars|مارك أوفرمارس|NL|FW|1973|14l44i
+wq8ug7|Hirving Lozano|هيرفينغ لوزانو|MX|FW|1995|27zwu8
+wcm9in|Marco Reus|ماركو رويس|DE|MF|1989|3byn0g
+wqmdgi|Fabián Ruiz|فابيان رويز|ES|MF|1996|2beayo
+w4himl|Claudio Marchisio|كلاوديو ماركيزيو|IT|MF|1986|3bvhfk
+wqswjy|Kepa Arrizabalaga|كيبا أريزابالاغا|ES|GK|1994|28jho1
+w3oyh|Gerd Müller|غيرد مولر|DE|FW|1945|oogao
+w6cvg1|Georginio Wijnaldum|جورجينيو فينالدوم|NL|MF|1990|3cp2q0
+w3i1y5|Yoann Gourcuff|يوان غوركوف|FR|MF|1986|3cjegw
+wrknoe|David Raya|دافيد رايا|ES|GK|1995|2apz4w
+wd4mh|Rui Costa|روي كوستا|PT|MF|1972|14l8u8
+wpk3xt|Ederson|إيدرسون مورايس|BR|GK|1993|2dj41s
+w4tktt|Ezequiel Lavezzi|إزيكييل لافيتزي|AR|FW|1985|3bww74
+wh6tdz|Wilfried Zaha|ويلفريد زاها|CI|FW|1992|2811xg
+wo0li0|Thomas Partey|توماس بارتي|GH|MF|1993|282mu8
+wlrmp8|Sébastien Haller|سيباستيان هالير|CI|FW|1994|2hxb7k
+we8c9i|Yacine Brahimi|ياسين براهيمي|DZ|FW|1990|3lwav4
+w7qqii|Sofiane Feghouli|سفيان فيغولي|DZ|MF|1989|3lwe0w
+ws7fca|Ismaël Bennacer|إسماعيل بن ناصر|DZ|MF|1997|2hy58g
+wls8uj|Mohamed Elneny|محمد النني|EG|MF|1992|27wu8w
+wild6k|Youssef Msakni|يوسف المساكني|TN|FW|1990|3bv4lc
+w286im|Rabah Madjer|رابح ماجر|DZ|FW|1958|anncw
+waywx|Jay-Jay Okocha|جي-جي أوكوتشا|NG|MF|1973|1e06bk
+wayai|Nwankwo Kanu|نوانكو كانو|NG|FW|1976|3ci2ao
+wv2obs|Édouard Mendy|إدوارد ميندي|SN|GK|1992|2ipxjk
+wg7xec|Alexandre Lacazette|ألكسندر لاكازيت|FR|FW|1991|3c28m8
+wm1p1|Youri Djorkaeff|يوري دجوركاييف|FR|MF|1968|16wwe8
+wbvak|Robert Pires|روبير بيريز|FR|FW|1973|3epxk0
+wlyr5|Gaël Clichy|غايل كليشي|FR|DF|1985|3bv7ts
+w4lwhn|Bacary Sagna|باكاري سانيا|FR|DF|1983|3bzs68
+wzjgij|Darwin Núñez|داروين نونيز|UY|FW|1999|282gi0
+wr0cbv|Gabriel Jesus|غابرييل جيسوس|BR|FW|1997|2cwtb6
+wz49q7|Bruno Guimarães|برونو غيمارايش|BR|MF|1997|27y8tc
+w12snv1|Moisés Caicedo|مويسيس كايسيدو|EC|MF|2001|27wu8g
+wkpio9|Niclas Füllkrug|نيكلاس فولكروغ|DE|FW|1993|27xxq8
+w1239cb|Omar Marmoush|عمر مرموش|EG|FW|1999|27xjk0
+w132jsn|Hugo Ekitike|هيغو إيكيتيكي|FR|FW|2002|27yyh4
+wqiyqr|Serhou Guirassy|سيرهو جيراسي|GN|FW|1996|27yuww
+wdotpj|Juan Cuadrado|خوان كوادرادو|CO|FW|1988|3bvle8
+wwis6|Gaizka Mendieta|غازيكا مندييتا|ES|MF|1974|13yznm
+wfo42|Fernando Morientes|فرناندو مورينتس|ES|FW|1976|3cj9qh
+wd3fo|Davor Šuker|دافور شوكر|HR|FW|1968|14ltep
+wvcok|Predrag Mijatović|بريدراغ مياتوفيتش|RS|FW|1969|14ldkx
+w1dsbh|Thiago Motta|تياغو موتا|BR|MF|1982|3cjkea
+wvxsq|Gianluca Zambrotta|جانلوكا زامبروتا|IT|DF|1977|3c6xvm
+w147gp|Massimo Ambrosini|ماسيمو أمبروزيني|IT|MF|1977|3chzwg
+w4rzd|Hidetoshi Nakata|هيديتوشي ناكاتا|JP|MF|1977|13ytc0
+wngwb|Shunsuke Nakamura|شونسوكي ناكامورا|JP|MF|1978|3bvnk0
+w21hb0|Jürgen Kohler|يورغن كوهلر|DE|DF|1965|17f1q8
+w7l7o|Rudi Völler|رودي فولر|DE|FW|1960|kzcw0
+wo7o1|Oliver Bierhoff|أوليفر بيرهوف|DE|FW|1968|16iry8
+wi7v3e|Julian Draxler|يوليان دراكسلر|DE|MF|1993|28a3uo
+wgmjb5|André Schürrle|آندريه شورله|DE|FW|1990|3c75lc
+w9h0|Gheorghe Hagi|غورغي هاجي|RO|MF|1965|13ywhv
+w1fd6x|Pep Guardiola|بيب غوارديولا|ES|MF|1971|14ldky
+wutsof|Takehiro Tomiyasu|تاكيهيرو تومياسو|JP|DF|1998|27x6w0
+wlgjz|Peter Crouch|بيتر كراوتش|EN|FW|1981|3bv7rc
+wcc4w|Craig Bellamy|كريغ بيلامي|WA|FW|1979|3bv7t4
+w7c2bn|Hulk|هالك|BR|FW|1986|3bv4lc
+wchec|El Hadji Diouf|الحجي ضيوف|SN|FW|1981|3bwmbs
+wwwkf0|Viktor Gyökeres|فكتور غيوكيريس|SE|FW|1998|27wu8w
+w56jl9|Miralem Pjanić|ميراليم بيانيتش|BA|MF|1990|3bx2bm
+w7fo9|Gianfranco Zola|جانفرانكو زولا|IT|FW|1966|13ytcg
+wd76s|David Trezeguet|دافيد تريزيغيه|FR|FW|1977|3eq77k
+wp6e6|Cristian Chivu|كريستيان كيفو|RO|DF|1980|3chz40`;
 const idsOf = rows => rows.split('\n').map(row => { const f = row.split('|'); BY_ID[f[0]] = unpack(f); return f[0]; });
-const famous = MYSTERY_PLAYERS.map(p => p.id).concat(idsOf(MORE_STARS)), harder = idsOf(HARDER);
+const famous = MYSTERY_PLAYERS.map(p => p.id).concat(idsOf(MORE_STARS)), harder = idsOf(HARDER), careerOnly = idsOf(CAREER_ONLY);
 const SUPERSTARS = 'buffon casillas neuer courtois alisson maldini ramos marcelo vandijk alves maradona zidane iniesta xavi pirlo gerrard lampard kaka modric debruyne bellingham ronaldinho messi ronaldo pele r9 mbappe haaland salah lewandowski benzema neymar kane vinicius yamal drogba etoo zlatan henry rooney mane mahrez w6ne wtwxm wetr8g w34fs0 wuymua w210ab w9m7q2 wgt1tq w6twl5 wpkvnw whcujc wd77v'.split(' ');
 /* Who can be the secret footballer at each difficulty. */
 const STARS = { easy: SUPERSTARS, normal: famous, hard: famous.filter(id => !SUPERSTARS.includes(id)).concat(harder) };
-let LIST = famous.concat(harder).map(id => ({ id, en: BY_ID[id].name.en, ar: BY_ID[id].name.ar })), full = false;
+let LIST = famous.concat(harder, careerOnly).map(id => ({ id, en: BY_ID[id].name.en, ar: BY_ID[id].name.ar })), full = false;
 /* nations: { code: [English, Arabic] }. rows, most famous first: a known id alone, or id|English|Arabic|country|position|born|flags. */
 function addPlayers(data){
   Object.keys(data.nations).forEach(k => { if (!NATIONS[k]) NATIONS[k] = { en: data.nations[k][0], ar: data.nations[k][1] }; });

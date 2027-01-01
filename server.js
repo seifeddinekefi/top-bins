@@ -29,7 +29,7 @@ const CardsBot = require('./lib/cards-bot.js');
 const Impostor = require('./lib/impostor-game.js');
 const Career = require('./lib/career-game.js');
 const PartyBots = require('./lib/party-bots.js');
-const { CAREERS } = require('./lib/career-data.js');
+const { CAREERS, WELL_KNOWN } = require('./lib/career-data.js');
 const Night = require('./lib/night.js');
 const Fresh = require('./lib/fresh.js');
 const Daily = require('./lib/daily.js');
@@ -1092,7 +1092,9 @@ function handleImpostor(ws, msg){
 /* ============================================================
    CAREER PATH (online)
    ============================================================ */
-const careersAt = level => Career.STARS.filter(id => level === 'normal' || MYSTERY.STARS[level].includes(id));   // normal: everyone
+/* Easy: superstars and household names. Hard: everyone else. Normal: all of them. */
+const EASY_CAREERS = new Set(MYSTERY.STARS.easy.concat(WELL_KNOWN));
+const careersAt = level => Career.STARS.filter(id => level === 'normal' || EASY_CAREERS.has(id) === (level === 'easy'));
 function startCareer(room){
   const stars = Fresh.take(room.memory, 'career', careersAt(room.options.level), room.options.rounds);
   room.state = 'playing';

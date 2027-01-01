@@ -4,6 +4,10 @@
 (function(){
 'use strict';
 const UPDATES = [
+  { id: '2027-01-01-2', date: '2027-01-01', items: [
+    { ico: '🧭', en: ['Career Path: 287 new footballers', 'There are now 391 careers to guess, so the same ones stop coming back.'],
+      ar: ['مسيرة نجم: 287 لاعبًا جديدًا', 'أصبح هناك 391 مسيرة للتخمين، فلن تتكرر المسيرات نفسها.'] }
+  ] },
   { id: '2027-01-01', date: '2027-01-01', items: [
     { ico: '🃏', en: ['Link-Up: 83 new cards', '62 footballers, 11 coaches, 8 clubs such as Tottenham and Benfica, plus Morocco and Uruguay.'],
       ar: ['لينك أب: 83 بطاقة جديدة', '62 لاعبًا و11 مدربًا و8 أندية مثل توتنهام وبنفيكا، مع المغرب والأوروغواي.'] },
