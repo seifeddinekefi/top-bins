@@ -1,4 +1,5 @@
-/* EL MAESTRO, the screen: one match of thirteen challenges on one phone, no server.
+/* EL MAESTRO, the screen: one match of thirteen challenges on one phone. It works without the server, which only
+   learns from the answers how hard the challenges are.
    The rules are in maestro-engine.js, the live challenges in maestro-play.js, their picture in maestro-pitch.js, half-time in
    maestro-logic.js, the words in maestro-text.js, the famous moments in maestro-coach.js. */
 (function(){
@@ -27,6 +28,19 @@ const mateName = id => w(X.MATES[id]);
 let saved = Object.assign({ mates: null, best: 0, played: 0, won: 0, known: {}, past: [], road: { round: 0, matches: 0, lost: 0 }, cups: 0, fastest: 0, beat: 0, lostTo: 0 }, loadJSON(STORE, null));
 if (!Array.isArray(saved.mates) || saved.mates.length !== 3) saved.mates = E.newMates(rnd);
 const save = () => saveJSON(STORE, saved);
+/* How hard the challenges turned out to be for all players: { shift, copy }, from lib/maestro-learn.js. This phone keeps a signed
+   copy and hands it back on each visit, because the server forgets it when it restarts. */
+const TUNED = 'rakcha_maestro_hard_v1';
+let tuned = loadJSON(TUNED, null);
+if (tuned) IQ.tune(tuned.shift);
+function learn(match, past){
+  if (window.TB_MAESTRO_PREVIEW) return;
+  const quiet = navigator.webdriver || navigator.globalPrivacyControl || navigator.doNotTrack === '1';       // tests, and people who ask not to be counted
+  fetch('/maestro.json', { method: 'POST', body: JSON.stringify(Object.assign({ copy: tuned ? tuned.copy : undefined }, match && !quiet ? { match, past } : null)) })
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(t => { tuned = { shift: t.shift, copy: t.copy }; saveJSON(TUNED, tuned); if (!m || m.result) IQ.tune(t.shift); })          // never in the middle of a match
+    .catch(() => { /* no signal: the match counts on this phone only */ });
+}
 
 /* step: intro, kick, brief (how a challenge works), play, shown (the answer), half, second, last, pens, over */
 let step = 'intro', m = null, c = null, said = null, sayLine = '', mood = 'idle', speech = null;
@@ -182,11 +196,12 @@ function goal(){
   later(us ? 2.1 : 2.8, () => el.remove());
 }
 function finish(){
-  const r = E.result(m, saved.past);
+  const r = E.result(m, saved.past), before = saved.past.slice(1 - IQ.KEEP);
   saved.past = saved.past.concat([m.answers]).slice(-IQ.KEEP);
   newBest = saved.played > 0 && r.iq > saved.best;
   saved.played++; if (r.won) saved.won++; saved.best = Math.max(saved.best, r.iq); save();
   m.result = r;
+  learn(m.answers, before);
   const you = tally('ok'), foe = tally('foe');
   m.ended = you > foe ? 'win' : you < foe ? 'loss' : 'level';
   if (m.ended === 'win') saved.beat++; else if (m.ended === 'loss') saved.lostTo++;
@@ -572,6 +587,7 @@ function settleIn(){
 /* ---------------- Taps ---------------- */
 function begin(){
   const round = saved.road.round;
+  if (tuned) IQ.tune(tuned.shift);
   m = E.newMatch(rnd, saved.mates, saved.past, W.rules(saved.road));
   Object.assign(m, { round, plays: [], run: 0, nero: line(round ? X.NERO.again : X.NERO.before), foeLevel: IQ.ability([].concat(...saved.past)).at + W.ROUNDS[round].nero });
   shownScore = { us: m.us, them: m.them }; outcome = null;
@@ -629,6 +645,7 @@ function paintHome(){
 }
 if ($('btn-em-play')) $('btn-em-play').addEventListener('click', () => { Sound.unlock(); Sound.pop(); open(); });
 paintHome();
+learn();
 
 window.TB_MAESTRO_SCREEN = { open, rerender(){
   if (TB.screen() !== 'screen-maestro') return;

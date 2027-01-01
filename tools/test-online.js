@@ -937,6 +937,10 @@ async function testTournament(){
   const post = body => fetch(URL_HTTP + '/week.json', { method: 'POST', body }).then(r => r.json());
   ok((await post(JSON.stringify({ copy: week.copy, device: dev }))).rows.find(r => r.me).name === 'Ben', 'a phone sees its own line');
   ok((await post('{"copy":')).rows.length === week.rows.length && (await post('null')).rows.length === week.rows.length, 'a broken request changes nothing');
+  const learn = body => fetch(URL_HTTP + '/maestro.json', { method: 'POST', body }).then(r => r.json()), right = ['killer', 1, 1, 0, 0];
+  const t0 = JSON.parse((await httpGet('/maestro.json')).body), t1 = await learn(JSON.stringify({ match: [right, ['law', 2, 0, 3, 0]], past: [] }));
+  ok(t0.matches === 0 && t1.matches === 1 && t1.shift.killer < 0 && t1.shift.law > 0, 'El Maestro learns from a match', t1.shift);
+  ok((await learn(JSON.stringify({ match: [['x', 1, 1, 0, 0]], past: [] }))).matches === 1 && (await learn('{"match":')).matches === 1 && (await learn(JSON.stringify({ copy: t1.copy, match: 7 }))).matches === 1, 'and not from a broken one');
   A.close(); B.close();
 }
 /* One tap against the computer, then "Play again" from the result. */

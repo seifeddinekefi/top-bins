@@ -39,6 +39,7 @@ const Mercato = require('./lib/mercato-game.js');
 const MercatoBot = require('./lib/mercato-bot.js');
 const Cup = require('./lib/cup.js');
 const Weekly = require('./lib/weekly.js');
+const Learn = require('./lib/maestro-learn.js');
 
 const GAMES = ['cards', 'mystery', 'quiz', 'impostor', 'career', 'mercato'];
 const WITH_BOTS = ['cards', 'mercato', 'career', 'quiz'];                   // games computer players can join
@@ -63,6 +64,7 @@ MYSTERY.addPlayers(require('./public/js/footballers.js'));      // anyone can be
 const KNOWN = { quiz: new Set(QUESTIONS.map(q => q.id)), star: new Set(Object.values(MYSTERY.STARS).flat()), career: new Set(Career.STARS), mercato: new Set(Object.keys(Mercato.PLAYERS)) };
 const nights = Night.create();
 const weekly = Weekly.create({ key: process.env.WEEK_KEY });
+const maestro = Learn.create({ key: process.env.WEEK_KEY });
 const WEEK_MIN_MS = envMs('WEEK_MIN_MS', 30000);          // a match over sooner than this doesn't count for the week
 /* The daily games keep to the 64 checked by hand; changing their lists would change the order of the days. */
 const DAILY = MYSTERY.MYSTERY_PLAYERS.map(p => p.id);
@@ -122,6 +124,7 @@ function serveStatic(req, res){
   }
   if (pathname === '/daily.json'){ sendDaily(req, res); return; }
   if (pathname === '/week.json'){ sendWeek(req, res); return; }
+  if (pathname === '/maestro.json'){ sendMaestro(req, res); return; }
   if (serveFile(req, res, pathname, url.searchParams.get('v'))) return;
   serveFile.lost(req, res);
 }
@@ -141,9 +144,24 @@ function sendDaily(req, res){
 /* The weekly leaderboard. A phone posts { copy, device }: the copy it saved last time, in case the server
    has restarted since, and its own id, to have its line marked. */
 function sendWeek(req, res){
-  const reply = msg => {
+  answerJson(req, res, Weekly.MAX_COPY + 1000, msg => {
     if (msg.copy) weekly.restore(msg.copy);
-    const body = Buffer.from(JSON.stringify(Object.assign(weekly.view(nights.cleanId(msg.device)), { lasting: !!process.env.WEEK_KEY })));
+    return Object.assign(weekly.view(nights.cleanId(msg.device)), { lasting: !!process.env.WEEK_KEY });
+  });
+}
+/* How hard El Maestro's challenges really are (lib/maestro-learn.js). A phone posts { copy } on a visit, and { match, past }
+   after a match: only right and wrong answers, with no name or id. */
+function sendMaestro(req, res){
+  answerJson(req, res, Learn.MAX_COPY + 6000, msg => {
+    if (msg.copy) maestro.restore(msg.copy);
+    if (msg.match) maestro.add(msg.match, msg.past);
+    return maestro.view();
+  });
+}
+/* Reads what was posted, if anything, and sends back what answer(message) returns. */
+function answerJson(req, res, most, answer){
+  const reply = msg => {
+    const body = Buffer.from(JSON.stringify(answer(msg)));
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': body.length });
     res.end(req.method === 'HEAD' ? undefined : body);
   };
@@ -152,7 +170,7 @@ function sendWeek(req, res){
   req.setEncoding('utf8');
   req.on('data', part => {
     text += part;
-    if (text.length > Weekly.MAX_COPY + 1000){ res.writeHead(413, { Connection: 'close' }); res.end(); req.destroy(); }
+    if (text.length > most){ res.writeHead(413, { Connection: 'close' }); res.end(); req.destroy(); }
   });
   req.on('end', () => {
     let msg = null;
@@ -160,16 +178,20 @@ function sendWeek(req, res){
     reply(msg && typeof msg === 'object' ? msg : {});
   });
 }
-/* An update starts the new server while the old one still answers at the public address: take the board over from it. */
-function takeOverWeek(){
+/* An update starts the new server while the old one still answers at the public address: take the board and
+   what El Maestro has learned over from it. */
+function takeOver(){
   if (!process.env.PUBLIC_URL || !process.env.WEEK_KEY) return;
-  fetch(process.env.PUBLIC_URL.replace(/\/+$/, '') + '/week.json', { signal: AbortSignal.timeout(20000) })
-    .then(r => r.json()).then(w => { log(`weekly leaderboard ${weekly.restore(w.copy) ? 'taken over' : 'starts fresh'}`); })
-    .catch(e => log('weekly leaderboard not taken over: ' + e.message));
+  [['weekly leaderboard', '/week.json', weekly], ['El Maestro difficulties', '/maestro.json', maestro]].forEach(([what, file, keeper]) => {
+    fetch(process.env.PUBLIC_URL.replace(/\/+$/, '') + file, { signal: AbortSignal.timeout(20000) })
+      .then(r => r.json()).then(w => { log(`${what} ${keeper.restore(w.copy) ? 'taken over' : 'start fresh'}`); })
+      .catch(e => log(`${what} not taken over: ` + e.message));
+  });
 }
 
 const server = http.createServer((req, res) => {
   if (req.method === 'POST' && req.url === '/week.json'){ sendWeek(req, res); return; }
+  if (req.method === 'POST' && req.url === '/maestro.json'){ sendMaestro(req, res); return; }
   if (req.method !== 'GET' && req.method !== 'HEAD'){ res.writeHead(405, { Allow: 'GET, HEAD' }); res.end('Method not allowed'); return; }
   serveStatic(req, res);
 });
@@ -1618,7 +1640,7 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log('  Phones must be on the same Wi-Fi / LAN as this computer.');
   console.log('  Press Ctrl+C to stop.');
   console.log('');
-  takeOverWeek();
+  takeOver();
   if (process.env.LIVE_DATA !== 'off') LiveData.start(require('./lib/wiki.js'), log);
 });
 
