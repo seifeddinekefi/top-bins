@@ -400,18 +400,20 @@ function showPlan(end){
 function blindAt(t, dark, over, under){
   show({ cam: V.CAMS.blind, still: 'blind', under, men: dark ? [still(c.me, 'us', 1, { no: 8 })] : [still(c.me, 'us', 1, { no: 8 })].concat(c.mates.map((p, i) => man(p, t, 'us', i + 2, { no: SHIRTS[i] })), c.foes.map((p, i) => man(p, t, 'them', i + 6))), ball: feet(c.me), over });
 }
+/* The numbers he has to remember, as signs that can be read at a glance. */
+const numbers = t => a => a.signs(c.mates.map((p, i) => [P.at(p, t), SHIRTS[i]]), '#ffd34d', INK, 21);
 function playBlind(){
   let out = false;
   paintHint(T('scan'));
   run(c.T, t => {
     if (t >= c.look && !out){ out = true; Sound.swoosh(0); $('em-board').classList.add('blind'); paintHint(T('stillRunning')); }
-    blindAt(t, out);
+    blindAt(t, out, out ? null : numbers(t));
   }, () => { Sound.whistle(); ask(); });
 }
 function showBlind(end){
   const p = P.at(c.mates[c.ask], c.T), spot = a => { a.ring(p, c.near, LIME, 2.5, 'rgba(198,255,58,.18)'); if (given) a.ring(given, 0.9, ok ? LIME : RED, 3, ok ? LIME : RED); };
   $('em-board').classList.remove('blind');
-  blindAt(c.T, false, a => a.tag(p, String(SHIRTS[c.ask]), LIME, INK), spot);
+  blindAt(c.T, false, a => a.signs([[p, SHIRTS[c.ask]]], LIME, INK, 21), spot);
   later(1, end);
 }
 function nearest(list, x, y){ const n = list.map((p, i) => [pitch.near(p, x, y), i]).sort((a, b) => a[0] - b[0])[0]; return n[0] < 0.95 ? n[1] : -1; }

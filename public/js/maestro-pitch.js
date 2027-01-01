@@ -168,8 +168,13 @@ function create(canvas){
     const ws = (0.3 - side * 0.09) * u, wh = (0.2 - side * 0.03) * u, grd = g.createLinearGradient(tx - ws, 0, tx + ws, 0);
     grd.addColorStop(0, kit.shirt); grd.addColorStop(0.55, kit.shirt); grd.addColorStop(1, kit.dark);
     g.fillStyle = grd; g.beginPath(); g.moveTo(tx - ws, neck + 0.09 * u); g.quadraticCurveTo(tx, neck - 0.07 * u, tx + ws, neck + 0.09 * u); g.lineTo(cx + wh, hip + 0.06 * u); g.quadraticCurveTo(cx, hip + 0.12 * u, cx - wh, hip + 0.06 * u); g.closePath(); g.fill();
-    if (m.no != null && side < 0.75){ g.fillStyle = kit.ink; g.font = `900 ${0.4 * u}px "Barlow Condensed","Arial Narrow",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'ltr'; g.fillText(m.no, tx, mix(neck, hip, 0.5)); }
     arm(-first);
+    /* the number: as big as the shirt allows, over the arm, and narrower but still there when he runs sideways */
+    if (m.no != null){
+      g.save(); g.translate(tx, mix(neck, hip, 0.52)); g.scale(1 - side * 0.25, 1);
+      g.font = `900 ${0.62 * u}px "Barlow Condensed","Arial Narrow",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'ltr';
+      g.strokeStyle = kit.shirt; g.lineWidth = 0.12 * u; g.strokeText(m.no, 0, 0); g.fillStyle = kit.ink; g.fillText(m.no, 0, 0); g.restore();
+    }
     /* head */
     const hx = tx + lean * 0.35, hy = neck - 0.17 * u, hr = 0.145 * u;
     g.strokeStyle = skin; g.lineWidth = 0.12 * u; g.beginPath(); g.moveTo(tx, neck + 0.03 * u); g.lineTo(hx, hy); g.stroke();
@@ -206,12 +211,31 @@ function create(canvas){
   }
   /* A sign over somebody's head. */
   function tag(p, text, color, ink){
-    const s = to(p.x, p.y, 0), u = s[2] * BIG, y = s[1] - 2.02 * u, size = Math.max(12, u * 0.42);
+    const s = to(p.x, p.y, 0), u = s[2] * BIG, y = s[1] - 2.02 * u, size = Math.max(15, u * 0.42);
     g.font = `900 ${size}px "Barlow Condensed","Cairo",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     const wd = Math.max(size * 1.25, g.measureText(text).width + size * 0.8);
     g.fillStyle = color; g.beginPath(); g.moveTo(s[0] - 4, y + size * 0.6); g.lineTo(s[0], y + size * 0.95); g.lineTo(s[0] + 4, y + size * 0.6); g.fill();
     g.beginPath(); if (g.roundRect) g.roundRect(s[0] - wd / 2, y - size * 0.7, wd, size * 1.35, size * 0.4); else g.rect(s[0] - wd / 2, y - size * 0.7, wd, size * 1.35); g.fill();
     g.fillStyle = ink || '#10231f'; g.fillText(text, s[0], y + 1);
+  }
+  /* Number signs for several players: above the heads, pushed apart so none hides another, each with a line to its man. */
+  function signs(list, color, ink, size){
+    const wd = size * 1.5, hg = size * 1.3, all = list.map(([p, text]) => { const s = to(p.x, p.y, 0), u = s[2] * BIG, top = s[1] - 1.95 * u; return { hx: s[0], hy: top, x: s[0], y: top - size * 1.05, text }; });
+    for (let n = 0; n < 12; n++){
+      all.forEach((a, i) => all.slice(i + 1).forEach(c => {
+        const dx = c.x - a.x, dy = c.y - a.y, px = wd + 3 - Math.abs(dx), py = hg + 3 - Math.abs(dy);
+        if (px <= 0 || py <= 0) return;
+        if (px < py){ const k = px / 2 * (dx < 0 ? -1 : 1); a.x -= k; c.x += k; } else if (dy < 0) c.y -= py; else a.y -= py;
+      }));
+      all.forEach(a => { a.x = Math.min(w - wd / 2 - 4, Math.max(wd / 2 + 4, a.x)); });
+    }
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'ltr'; g.font = `900 ${size}px "Barlow Condensed","Arial Narrow",sans-serif`;
+    g.strokeStyle = color; g.lineWidth = 3; g.lineCap = 'round';
+    all.forEach(a => { g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(a.hx, a.hy); g.stroke(); });
+    all.forEach(a => {
+      g.fillStyle = color; g.beginPath(); if (g.roundRect) g.roundRect(a.x - wd / 2, a.y - hg / 2, wd, hg, size * 0.35); else g.rect(a.x - wd / 2, a.y - hg / 2, wd, hg); g.fill();
+      g.fillStyle = ink; g.fillText(a.text, a.x, a.y + 1);
+    });
   }
   /* The VAR wall: a see-through curtain standing on the offside line. */
   function curtain(y, k){
@@ -231,7 +255,7 @@ function create(canvas){
       if (key !== backKey){ b.setTransform(ratio, 0, 0, ratio, 0, 0); b.clearRect(0, 0, w, h); stadium(b); backKey = key; }
       g.drawImage(back, 0, 0, w, h);
     } else stadium(g);
-    const api = { ring, way, tag, curtain, to, g, w, h };
+    const api = { ring, way, tag, signs, curtain, to, g, w, h };
     scene.men.forEach(shadow);
     if (scene.under) scene.under(api);
     scene.men.slice().sort((p, q) => to(q.x, q.y, 0)[3] - to(p.x, p.y, 0)[3]).forEach(person);
