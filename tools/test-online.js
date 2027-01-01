@@ -76,7 +76,7 @@ async function httpGet(p, headers){
 function startServer(){
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
-      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800', MYSTERY_TURN_MS: '2500', CARD_TURN_MS: '2500', BOT_THINK_MS: '25', AWAY_TURN_MS: '700', IMPOSTOR_PHASE_MS: '2500', CAREER_STEP_MS: '900', MERCATO_SPEED: '8', WEEK_MIN_MS: '1', WEEK_KEY: 'test', LIVE_DATA: 'off', RENDER_EXTERNAL_URL: 'https://play.test' }), stdio: ['ignore', 'pipe', 'pipe']
+      cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST_IP: '192.168.50.25', REJOIN_GRACE_MS: '1500', REJOIN_HOLD_MS: '800', MYSTERY_TURN_MS: '2500', CARD_TURN_MS: '2500', BOT_THINK_MS: '25', AWAY_TURN_MS: '700', IMPOSTOR_PHASE_MS: '2500', CAREER_STEP_MS: '900', MERCATO_SPEED: '8', WEEK_MIN_MS: '5', WEEK_KEY: 'test', LIVE_DATA: 'off', RENDER_EXTERNAL_URL: 'https://play.test' }), stdio: ['ignore', 'pipe', 'pipe']
     });
     let out = '';
     const to = setTimeout(() => reject(new Error('server did not start:\n' + out)), 8000);
@@ -894,6 +894,7 @@ async function testTournament(){
     const from = stays.mark();
     A.send({ type: 'start' });
     await stays.wait(m => m.type === 'cardsState' || m.type === 'mysteryState', 3000, from);
+    await sleep(30);                                  // longer than WEEK_MIN_MS, so that the win counts for the week
     quitter.send({ type: 'leave' });
     return stays.wait(m => m.type === 'result', 3000, from);
   };
@@ -904,6 +905,7 @@ async function testTournament(){
     A.send({ type: 'mysteryPick', pid: 'messi' }); B.send({ type: 'mysteryPick', pid: 'pele' });
     let st = await A.wait(m => m.type === 'mysteryState' && m.phase === 'turn', 3000, from);
     const ids = { [A.msgs.find(m => m.type === 'joined').you]: A, [B.msgs.filter(m => m.type === 'joined').pop().you]: B }, now = ids[st.turnId];
+    await sleep(30);
     now.send({ type: 'mysteryGuess', pid: now === winner ? (now === A ? 'pele' : 'messi') : 'zidane' });
     return A.wait(m => m.type === 'result', 3000, from);
   };
