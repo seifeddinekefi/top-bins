@@ -8,6 +8,7 @@ const { build, FILE } = require('./build-maestro-data.js');
 
 let s = 7;
 const r = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const MOVES = G.moves(D.people, D.famous), PAIRS = G.pairs(D.people, D.famous);
 const all = Object.keys(D.people), info = id => M.findPlayer(id);
 
 assert.strictEqual(fs.readFileSync(FILE, 'utf8'), build(), 'maestro-data.js is old: run node tools/build-maestro-data.js');
@@ -54,18 +55,36 @@ for (let i = 0; i < 120; i++) for (const d of [0, 1, 2]){
   if (i < 12) assert.deepStrictEqual([...found], [tb.scores[tb.right].join()]);
   const li = G.makeLiars(r, d), who = li.men.map((x, j) => j).filter(j => li.says.filter((q2, me) => G.TELLS[q2.say](j, me, q2.x)).length === li.truths);
   assert.deepStrictEqual(who, [li.right]);
-  const nx = G.makeNext(r, d, D.people, d < 2 ? D.famous : all, new Set()), path = D.people[nx.who];
+  const nx = G.makeNext(r, E.pick(r, MOVES), D.people), path = D.people[nx.who];
   assert(path[path.indexOf(nx.from) + 1] === nx.right && path.indexOf(nx.from) === path.lastIndexOf(nx.from) && new Set(nx.options).size === 4 && !nx.options.includes(nx.from));
-  const bo = G.makeBoth(r, d, D.people, d < 2 ? D.famous : all, new Set());
+  const bo = G.makeBoth(r, E.pick(r, PAIRS), D.people);
   assert.deepStrictEqual(bo.options.filter(id => bo.clubs.every(c => D.people[id].includes(c))), [bo.right]);
   assert.strictEqual(new Set(bo.options).size, 4);
 }
+/* the finals: eleven different men, nobody on both lists, and never more goals than the score says */
 G.ELEVENS.forEach(t => {
-  const men = [].concat(...t.lines);
-  assert(men.length === 11 && new Set(men).size === 11 && t.can.length >= 2 && t.bench.length >= 3 && !t.bench.some(x => men.includes(x)) && t.can.every(x => men.includes(x)), t.id);
-  men.concat(t.bench).forEach(x => assert(G.ARABIC[x], x));
-  for (let i = 0; i < 20; i++){ const e = G.makeEleven(r, t); assert(new Set(e.options).size === 4 && e.options.filter(x => men.includes(x)).length === 1 && men.includes(e.right)); }
+  const men = [].concat(...t.lines), bench = t.bench.map(x => x.name);
+  assert(men.length === 11 && new Set(men).size === 11 && men.includes(t.right) && bench.length >= 3 && new Set(bench).size === bench.length && !bench.some(x => men.includes(x)), t.id);
+  assert(t.bench.filter(x => x.plays === t.plays).length >= 2, 'two others could have played there: ' + t.id);
+  men.concat(bench).forEach(x => assert(/^[\u0600-\u06ff .-]+$/.test(G.ARABIC[x]), x));
+  const e = G.makeEleven(r, t); assert(new Set(e.options).size === 4 && e.options.filter(x => men.includes(x)).join() === t.right);
 });
+G.GOALS.forEach(q => {
+  const names = q.scored.map(x => x.who), g = G.makeGoal(r, q);
+  assert(names.includes(q.right) && !q.others.some(x => names.includes(x)) && q.scored.reduce((n, x) => n + x.at.length, 0) <= q.match.score[q.match.side], q.id);
+  assert(q.scored.every(x => x.at.length && x.at.every(t => /^\d+(\+\d+)?$/.test(t))), q.id);
+  assert(new Set(g.options).size === 4 && g.options.filter(x => names.includes(x)).length === 1);
+  names.concat(q.others).forEach(x => assert(G.ARABIC[x], x));
+});
+/* no question is in a list twice, and there are enough of them */
+Object.entries({ eleven: [G.ELEVENS, 600], goal: [G.GOALS, 200], law: [G.LAWS, 70], coach: [MOMENTS, 60], next: [MOVES, 1000], both: [PAIRS, 2000] }).forEach(([kind, [items, least]]) => {
+  assert(items.length >= least && new Set(items.map(x => x.id)).size === items.length && [0, 1, 2].every(d => items.some(x => x.d === d)), kind);
+  /* nobody sees a question again before all the others: played right through once, and then the oldest comes back first */
+  const few = items.slice(0, 250), seen = [];
+  few.forEach((x, i) => { const q = G.fresh(r, few, seen, i % 3); assert(!seen.includes(q.id), kind + ' repeats'); seen.push(q.id); });
+  assert.strictEqual(G.fresh(r, few, seen, 1).id, seen[0]);
+});
+[G.LAWS.map(x => x.en.s), G.LAWS.map(x => x.ar.s), MOMENTS.map(x => x.en.s + x.en.q), MOMENTS.map(x => x.ar.s + x.ar.q)].forEach(l => assert.strictEqual(new Set(l).size, l.length, 'the same words twice'));
 assert.strictEqual(new Set(G.LAWS.map(x => x.id)).size, G.LAWS.length);
 G.LAWS.forEach(x => ['en', 'ar'].forEach(l => assert(x[l].s && x[l].f && new Set(x[l].o).size === 3, x.id)));
 for (let i = 0; i < 300; i++) for (const d of [0, 1, 2]){
@@ -73,7 +92,7 @@ for (let i = 0; i < 300; i++) for (const d of [0, 1, 2]){
   const clubs = new Set([].concat(...o.options.map(id => D.people[id])));
   const answers = new Set([...clubs].filter(c => o.options.filter(id => D.people[id].includes(c)).length === 3).map(c => o.options.find(id => !D.people[id].includes(c))));
   assert.deepStrictEqual([...answers], [o.right], 'one odd one out');
-  const n = E.makeName(r, d, D.people, pool, info, new Set());
+  const n = E.makeName(r, d, D.people, pool, info, E.pick(r, pool));
   assert(new Set(n.options).size === 4 && n.options.filter(id => n.clubs.every(c => D.people[id].includes(c))).length === 1, 'one footballer fits every club');
 }
 assert(all.every(id => info(id)), 'every footballer has a name');

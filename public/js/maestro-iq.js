@@ -13,7 +13,8 @@ const SLOPE = 1.3;                                                  // how sharp
 /* difficulty at easy, normal and hard, in steps from the average player: at 0 the average player knows it half the time */
 const HARD = { killer: [-0.8, 0.1, 0.5], track: [-0.6, 0.1, 0.8], var: [-0.6, 0.2, 0.9], plan: [-0.7, 0, 0.9], blind: [-0.4, 0.2, 0.8],
   shirts: [-0.9, 0, 0.9], order: [-0.8, 0, 0.9], table: [-0.4, 0.4, 1.1], liars: [-0.7, 0.2, 0.9],
-  eleven: [-0.3, 0.4, 1], both: [-0.5, 0.3, 1], next: [-0.5, 0.3, 1], law: [-0.7, 0.1, 0.9], name: [-0.8, 0, 0.8], odd: [-0.6, 0.2, 0.9], coach: [-0.5, 0.2, 0.9] };
+  eleven: [-0.3, 0.4, 1], both: [-0.5, 0.3, 1], next: [-0.5, 0.3, 1], law: [-0.7, 0.1, 0.9], name: [-0.8, 0, 0.8], odd: [-0.6, 0.2, 0.9], coach: [-0.5, 0.2, 0.9],
+  goal: [-0.5, 0.3, 1] };                                           // new ones at the end: saved answers count on this order
 const LUCK = { killer: 0.03, track: 0.02, plan: 0.18, blind: 0.08 };            // the others: one in the number of answers
 const CLUE = 0.3;                                                   // name him: harder with each clue not seen yet
 const KEEP = 6;                                                     // matches that count: old ones drop out, so that getting better shows

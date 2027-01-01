@@ -64,8 +64,19 @@ function run(seconds, frame, done){
 const later = (seconds, f) => run(seconds, () => {}, f);
 
 /* ---------------- Making the next challenge ---------------- */
-const order = (kind, items) => TB.seen.order(kind, items);
-const level3 = (list, d) => { const near = list.filter(x => x.d === d); return near.length > 1 ? near : list; };
+/* Every question this phone has had, oldest first, for each kind. Its own store: the site's shared list keeps only 400 and
+   travels to every room. Referee cases and coach moments from before this store was made still count. */
+const STORE_ASKED = 'rakcha_maestro_asked_v1';
+function asked(kind, items, d){
+  const all = TB.loadJSON(STORE_ASKED, null) || {}, before = TB.seen.all();
+  if (!all[kind]) all[kind] = (before['em' + kind] || []).filter(id => items.some(x => x.id === id));
+  const q = G.fresh(rnd, items, all[kind], d);
+  all[kind] = all[kind].filter(id => id !== q.id).concat(q.id);
+  TB.saveJSON(STORE_ASKED, all);
+  return q;
+}
+const lists = {};
+const list = (kind, make) => lists[kind] || (lists[kind] = make());
 function make(kind, d){
   const people = d < 2 ? D.famous : Object.keys(D.people), seen = new Set(TB.seen.all().emstar || []);
   if (kind === 'killer' || kind === 'plan') return P.scene(kind, d, pick(SCENES[kind][d]), rnd() < 0.5);
@@ -76,18 +87,18 @@ function make(kind, d){
   if (kind === 'order') return G.makeOrder(rnd, d);
   if (kind === 'table') return G.makeTable(rnd, d);
   if (kind === 'liars') return G.makeLiars(rnd, d);
-  if (kind === 'eleven'){ const t = order('emeleven', level3(G.ELEVENS, d))[0]; TB.seen.add('emeleven', t.id); return G.makeEleven(rnd, t); }
-  if (kind === 'law'){ const q = order('emlaw', level3(G.LAWS, d))[0]; TB.seen.add('emlaw', q.id); return G.makeLaw(rnd, q); }
-  if (kind === 'next'){ const x = G.makeNext(rnd, d, D.people, people, seen); TB.seen.add('emstar', x.who); return x; }
-  if (kind === 'both'){ const x = G.makeBoth(rnd, d, D.people, people, seen); TB.seen.add('emstar', x.right); return x; }
-  if (kind === 'coach'){
-    const all = order('emcoach', MOMENTS), seenOnes = TB.seen.all().emcoach || [], fresh = all.filter(x => !seenOnes.includes(x.id));
-    const q = fresh.find(x => x.d === d) || fresh.sort((a, b) => Math.abs(a.d - d) - Math.abs(b.d - d))[0] || all[0];
-    TB.seen.add('emcoach', q.id);
-    return E.makeCoach(rnd, q.d, q);
+  if (kind === 'eleven') return G.makeEleven(rnd, asked(kind, G.ELEVENS, d));
+  if (kind === 'goal') return G.makeGoal(rnd, asked(kind, G.GOALS, d));
+  if (kind === 'law') return G.makeLaw(rnd, asked(kind, G.LAWS, d));
+  if (kind === 'next') return G.makeNext(rnd, asked(kind, list(kind, () => G.moves(D.people, D.famous)), d), D.people);
+  if (kind === 'both') return G.makeBoth(rnd, asked(kind, list(kind, () => G.pairs(D.people, D.famous)), d), D.people);
+  if (kind === 'coach'){ const q = asked(kind, MOMENTS, d); return E.makeCoach(rnd, q.d, q); }
+  if (kind === 'name'){
+    const q = asked(kind, list(kind, () => { const known = new Set(D.famous); return Object.keys(D.people).map(id => ({ id, d: known.has(id) ? 1 : 2 })); }), d);
+    return E.makeName(rnd, q.d === 2 ? 2 : Math.min(d, 1), D.people, q.d === 2 ? Object.keys(D.people) : D.famous, id => M.findPlayer(id), q.id);
   }
-  const x = kind === 'odd' ? E.makeOdd(rnd, d, D.people, people, seen) : E.makeName(rnd, d, D.people, people, id => M.findPlayer(id), seen);
-  (kind === 'odd' ? x.options : [x.right]).forEach(id => TB.seen.add('emstar', id));
+  const x = E.makeOdd(rnd, d, D.people, people, seen);
+  x.options.forEach(id => TB.seen.add('emstar', id));
   return x;
 }
 function nextChallenge(kind){
@@ -472,7 +483,7 @@ function optionText(o){
   if (c.kind === 'order') return team(o);
   if (c.kind === 'table') return `${c.scores[o][0]} – ${c.scores[o][1]}`;
   if (c.kind === 'liars') return w(c.men[o]);
-  if (c.kind === 'eleven') return surname(o);
+  if (c.kind === 'eleven' || c.kind === 'goal') return surname(o);
   if (c.kind === 'next') return clubOf(o);
   return nameOf(o);
 }
@@ -501,7 +512,11 @@ function boardHTML(){
   if (c.kind === 'table') return card(`<table class="em-table"><tr><th></th>${['tW', 'tD', 'tL', 'tF', 'tA'].map(k => `<th>${esc(T(k))}</th>`).join('')}</tr>${c.table.map((t, i) => `<tr><th>${esc(team(i))}</th>${['w', 'd', 'l', 'f', 'a'].map(k => `<td>${t[k]}</td>`).join('')}</tr>`).join('')}</table>
     <p class="em-story">${esc(T('tableText'))}</p><p class="em-text">${esc(T('aTable', { a: team(0), b: team(1) }))}</p>`, null);
   if (c.kind === 'liars') return card(`<ul class="em-says">${c.says.map((q, i) => { const yes = G.TELLS[q.say](c.right, i, q.x); return `<li class="${done ? (yes ? 'yes' : 'no') : ''}"><b>${esc(w(c.men[i]))}</b><span>“${esc(T('s_' + q.say, { x: q.x === null ? '' : w(c.men[q.x]) }))}”</span>${done ? `<i>${yes ? '✓' : '✗'}</i>` : ''}</li>`; }).join('')}</ul><p class="em-text">${esc(T('aLiars' + c.truths))}</p>`, null);
-  if (c.kind === 'eleven') return card(`<p class="em-match">${esc(w(c.team.title))}</p><div class="em-xi" dir="ltr">${c.team.lines.map(l => `<div>${l.map(n => (n === c.right && !done ? '<span class="gap"><i>?</i></span>' : `<span class="${n === c.right ? 'was' : ''}"><i></i>${esc(surname(n))}</span>`)).join('')}</div>`).join('')}</div><p class="em-text">${esc(T('aEleven'))}</p>`, null);
+  if (c.kind === 'eleven') return card(`<p class="em-match">${esc(w(c.team.match.title))}<br>${esc(w(c.team.match.teams[c.team.match.side]))}</p><div class="em-xi" dir="ltr">${c.team.lines.map(l => `<div>${l.map(n => (n === c.right && !done ? '<span class="gap"><i>?</i></span>' : `<span class="${n === c.right ? 'was' : ''}"><i></i>${esc(surname(n))}</span>`)).join('')}</div>`).join('')}</div><p class="em-text">${esc(T('aEleven'))}</p>`, null);
+  if (c.kind === 'goal'){
+    const { match: g, scored } = c.goal, side = w(g.teams[g.side]), names = scored.map(x => `${surname(x.who)} ${x.at.map(t => `\u2066${t}′\u2069`).join(getLang() === 'ar' ? '، ' : ', ')}`).join(' · ');
+    return card(`<p class="em-match">${esc(w(g.title))}</p><div class="em-final"><b>${esc(w(g.teams[0]))}</b><i dir="${isRTL() ? 'rtl' : 'ltr'}"><span>${g.score[0]}</span> – <span>${g.score[1]}</span></i><b>${esc(w(g.teams[1]))}</b></div>${g.pens ? `<p class="em-small">${esc(T('noShootout'))}</p>` : ''}<p class="em-text">${esc(T('aGoal', { team: side }))}</p>`, T('goalsOf', { team: side, list: names }));
+  }
   if (c.kind === 'both') return card(`<p class="em-text">${esc(T('aBoth'))}</p><div class="em-vs">${c.clubs.map(k => `<span>${window.TB_CLUBS.shield(D.clubs[k][0])}<b>${esc(clubOf(k))}</b></span>`).join('<i>+</i>')}</div>`, null);
   if (c.kind === 'next') return card(`<p class="em-match">${esc(nameOf(c.who))}</p><div class="em-vs"><span>${window.TB_CLUBS.shield(D.clubs[c.from][0])}<b>${esc(clubOf(c.from))}</b></span><i>${isRTL() ? '←' : '→'}</i><span>${done ? window.TB_CLUBS.shield(D.clubs[c.right][0]) + `<b>${esc(clubOf(c.right))}</b>` : '<em>?</em>'}</span></div><p class="em-text">${esc(T('aNext'))}</p>`, null);
   if (c.kind === 'law') return card(`<p class="em-story">${esc(L(c.law).s)}</p><p class="em-text">${esc(T('aLaw'))}</p>`, L(c.law).f);
@@ -512,7 +527,7 @@ function boardHTML(){
   if (c.kind === 'odd') return `<div class="em-card"><p class="em-text">${esc(T('aOdd'))}</p>${choicesHTML()}${step === 'shown' ? `<p class="em-fact em-club">${window.TB_CLUBS.shield(D.clubs[c.club][0])} ${esc(T('oddWas', { club: clubOf(c.club) }))}</p>` : ''}</div>`;
   return `<div class="em-card"><p class="em-text">${esc(T('aName'))}</p><ol class="em-clues" id="em-clues">${cluesHTML(step === 'shown' ? c.clues : clues)}</ol>${choicesHTML()}</div>`;
 }
-const KEY = { killer: 'Killer', track: 'Track', var: 'Var', plan: 'Plan', blind: 'Blind', shirts: 'Shirts', order: 'Order', table: 'Table', liars: 'Liars', eleven: 'Eleven', both: 'Both', next: 'Next', law: 'Law', odd: 'Odd', name: 'Name', coach: 'Coach' };
+const KEY = { killer: 'Killer', track: 'Track', var: 'Var', plan: 'Plan', blind: 'Blind', shirts: 'Shirts', order: 'Order', table: 'Table', liars: 'Liars', eleven: 'Eleven', goal: 'Goal', both: 'Both', next: 'Next', law: 'Law', odd: 'Odd', name: 'Name', coach: 'Coach' };
 const onPitch = () => ['killer', 'track', 'var', 'plan', 'blind'].includes(c.kind);
 /* Under the board: what to do, then what happened. */
 function paintAsk(){

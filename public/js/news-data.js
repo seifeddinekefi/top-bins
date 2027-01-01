@@ -6,9 +6,11 @@
 (function(){
 'use strict';
 const UPDATES = [
-  { id: '2027-01-01-3', date: '2027-01-01', items: [
+  { id: '2027-01-01-4', date: '2027-01-01', items: [
     { ico: '🧠', en: ['New game: El Maestro', 'Find out your football IQ in a match you play alone. Play the killer pass, judge offsides in the VAR room, solve IQ puzzles and answer football questions.'],
       ar: ['لعبة جديدة: المايسترو', 'اعرف ذكاءك الكروي في مباراة تلعبها وحدك. مرّر الكرة القاتلة، واحكم على التسلل في غرفة الفيديو، وحلّ ألغاز الذكاء، وأجب عن أسئلة كرة القدم.'] },
+    { ico: '⚽', en: ['El Maestro: more than 800 new questions', 'A new question, "Who scored?", with goals from 89 finals. Missing men from 75 finals, from the World Cup to the Africa Cup of Nations, plus new cases for the referee and new moments for the coach.'],
+      ar: ['المايسترو: أكثر من 800 سؤال جديد', 'سؤال جديد: «من سجّل؟» عن أهداف 89 نهائيًا. ولاعبون مفقودون من 75 نهائيًا، من كأس العالم إلى كأس أمم أفريقيا، مع حالات جديدة للحكم ومواقف جديدة للمدرب.'] },
     { ico: '🏆', en: ['El Maestro: the road to the final', 'Five matches from the neighbourhood derby to the Champions League final, and your rival Nero answers every challenge too.'],
       ar: ['المايسترو: الطريق إلى النهائي', 'خمس مباريات من ديربي الحي إلى نهائي دوري الأبطال، وخصمك نيرو يجيب عن كل تحدٍّ أيضًا.'] },
     { ico: '⏱️', en: ['El Maestro: a new killer pass', 'Time slows down when a teammate starts his run. Find the one with a gap in front of him and play him through.'],

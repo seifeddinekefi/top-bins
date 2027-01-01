@@ -89,7 +89,7 @@
 .em-brief h2,.em-banner h2{font:900 2.2rem/1.1 var(--font-d);color:var(--gold)}
 .em-brief p,.em-banner p{font-size:1.05rem;font-weight:600;line-height:1.55}
 .em-choices{display:grid;gap:10px}
-.em-choices.odd,.em-choices.name,.em-choices.both,.em-choices.next,.em-choices.eleven,.em-choices.order,.em-choices.table,.em-choices.liars{grid-template-columns:1fr 1fr}
+.em-choices.odd,.em-choices.name,.em-choices.both,.em-choices.next,.em-choices.eleven,.em-choices.goal,.em-choices.order,.em-choices.table,.em-choices.liars{grid-template-columns:1fr 1fr}
 .em-choices.order .em-choice:last-child:nth-child(odd),.em-choices.liars .em-choice:last-child:nth-child(odd){grid-column:1/-1}
 .em-choices.var{grid-template-columns:repeat(4,1fr);gap:7px}.var .em-choice{padding:6px 3px;font-size:.95rem}
 .em-choices.shirts{grid-template-columns:repeat(4,1fr);gap:6px}.shirts .em-choice{padding:5px 0;display:grid;place-items:center;min-height:0;--art:clamp(40px,12vw,58px)}
@@ -113,6 +113,8 @@
 .em-xi i{display:block;width:16px;height:16px;margin:0 auto 2px;border-radius:50%;background:var(--gold);border:2px solid #fff}
 .em-xi .gap i{width:32px;height:32px;display:grid;place-items:center;background:#0a1a14;border-color:var(--gold);color:var(--gold);font:900 1.3rem/1 var(--font-d)}
 .em-xi .was{color:var(--lime)}.em-xi .was i{background:var(--lime)}
+.em-final{display:flex;align-items:center;justify-content:center;gap:12px;text-align:center;font-size:1.1rem}.em-final b{flex:1;overflow-wrap:anywhere}.em-final i{font:900 2.2rem/1 var(--font-d);font-style:normal;white-space:nowrap}
+.em-small{text-align:center;font-size:.9rem;opacity:.8}
 .em-vs{display:flex;align-items:center;justify-content:center;gap:16px;--art:64px;text-align:center}
 .em-vs span{display:flex;flex-direction:column;align-items:center;gap:4px;flex:1}.em-vs svg{width:64px;height:64px}.em-vs em{display:grid;place-items:center;width:64px;height:64px;border:2px dashed var(--gold);border-radius:50%;font:900 2rem/1 var(--font-d);color:var(--gold)}.em-vs i{font:900 2rem/1 var(--font-d);color:var(--gold)}
 .em-choice:active{transform:scale(.97)}

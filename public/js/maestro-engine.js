@@ -14,15 +14,15 @@ const RULES = {
   TRUTH: { smart: 0.9, guess: 0.5, wrong: 0.1 },         // how often each kind of teammate is right
   /* time to answer. The killer pass has none: play goes on and the moment passes. */
   SECONDS: { track: [9, 9, 9], var: [12, 10, 8], plan: [24, 22, 24], blind: [5, 4.5, 4], shirts: [40, 45, 50], order: [45, 50, 55], table: [50, 55, 60], liars: [45, 50, 55],
-    eleven: [20, 20, 20], next: [18, 18, 18], both: [18, 17, 16], law: [20, 18, 18], odd: [16, 15, 14], coach: [22, 20, 18], name: [20, 20, 20] },
+    eleven: [20, 20, 20], goal: [18, 18, 18], next: [18, 18, 18], both: [18, 17, 16], law: [20, 18, 18], odd: [16, 15, 14], coach: [22, 20, 18], name: [20, 20, 20] },
   CLUE: 4                              // name him: seconds until the next clue
 };
 const SKILL = { track: 'eyes', var: 'eyes', blind: 'eyes', plan: 'logic', shirts: 'logic', order: 'logic', table: 'logic', liars: 'logic',
-  eleven: 'knowledge', both: 'knowledge', next: 'knowledge', law: 'knowledge', name: 'knowledge', odd: 'knowledge', killer: 'decisions', coach: 'decisions' };
+  eleven: 'knowledge', goal: 'knowledge', both: 'knowledge', next: 'knowledge', law: 'knowledge', name: 'knowledge', odd: 'knowledge', killer: 'decisions', coach: 'decisions' };
 const SKILLS = ['eyes', 'logic', 'knowledge', 'decisions'];
 const HALF = 5, SECOND = 9, LAST = 12;                       // where the match stops for half-time, the second half and the last minute
 const MINUTES = [6, 15, 24, 33, 42, 45, 45, 45, 45, 56, 68, 80, 90];
-const CAN_SHOUT = ['var', 'eleven', 'both', 'next', 'law', 'name', 'odd', 'coach'];
+const CAN_SHOUT = ['var', 'eleven', 'goal', 'both', 'next', 'law', 'name', 'odd', 'coach'];
 
 /* ---------------- Small tools. r is a random function, so tests can repeat a match. ---------------- */
 const between = (r, a, b) => a + r() * (b - a);
@@ -54,10 +54,9 @@ function makeOdd(r, d, people, pool, seen){
 }
 
 /* Clubs in order, then the country. info(id) gives { nat, pos }. */
-function makeName(r, d, people, pool, info, seen){
-  const fresh = pool.filter(id => !seen.has(id)), from = fresh.length ? fresh : pool;
+function makeName(r, d, people, pool, info, right){
   return until(() => {
-    const right = pick(r, from), path = people[right].filter((c, i, a) => a.indexOf(c) === i);
+    const path = people[right].filter((c, i, a) => a.indexOf(c) === i);
     if (path.length < 2) return null;
     let clubs = path;
     while (clubs.length > 4) clubs = clubs.filter((c, i) => i !== 1 + Math.floor(clubs.length / 2));
@@ -85,7 +84,7 @@ function newMates(r){
 function newMatch(r, mates, past, rules){
   rules = rules || {};
   const live = shuffle(r, rules.live || ['killer', 'track', 'var', 'plan', 'killer']);
-  const half = shuffle(r, ['shirts', pick(r, ['order', 'table', 'liars'])]).concat(shuffle(r, ['eleven', pick(r, ['both', 'next']), 'law']).slice(0, 2));
+  const half = shuffle(r, ['shirts', pick(r, ['order', 'table', 'liars'])]).concat(shuffle(r, [pick(r, ['eleven', 'goal']), pick(r, ['both', 'next']), 'law']).slice(0, 2));
   const plan = live.concat(half, shuffle(r, [rules.live ? 'track' : 'blind', 'coach', pick(r, ['name', 'odd'])]), ['last']);
   const can = plan.map((k, i) => (CAN_SHOUT.includes(k) ? i : -1)).filter(i => i >= 0);
   const who = shuffle(r, mates.map(m => m.id)), shouts = {};
@@ -142,7 +141,7 @@ const levelOf = iq => LEVELS.filter(x => iq >= x).length;
 function scout(m){
   const rate = f => { const l = m.log.filter(f); return l.length ? l.filter(e => e.ok).length / l.length : null; };
   const notes = [], fooled = m.log.find(e => e.who && e.followed && !e.truth && !e.ok), last = m.log.find(e => e.where === 'last' || e.where === 'pens');
-  const groups = { killer: ['killer'], track: ['track'], var: ['var'], blind: ['blind'], logic: ['shirts', 'order', 'table', 'liars', 'plan'], ball: ['eleven', 'both', 'next', 'name', 'odd'], law: ['law'] };
+  const groups = { killer: ['killer'], track: ['track'], var: ['var'], blind: ['blind'], logic: ['shirts', 'order', 'table', 'liars', 'plan'], ball: ['eleven', 'goal', 'both', 'next', 'name', 'odd'], law: ['law'] };
   const by = Object.keys(groups).map(k => [k, rate(e => groups[k].includes(e.kind))]);
   const best = by.filter(x => x[1] === 1).map(x => x[0]), worst = by.filter(x => x[1] === 0).map(x => x[0]);
   best.slice(0, 2).forEach(k => notes.push({ key: k + 'Good' }));
