@@ -48,7 +48,7 @@ const UI = {
   one: ['One more and you score', 'إجابة أخرى وتسجلون'],
   danger: ['Careful: one more mistake and they score', 'انتبه: خطأ آخر ويسجلون'],
   kKiller: ['The killer pass', 'التمريرة القاتلة'],
-  hKiller: ['You are number 8, and play does not stop. Wait for a teammate’s run, then tap the grass in front of him, behind the defence. Too early and it is cut out. Too late and he is offside.', 'أنت رقم 8، واللعب لا يتوقف. انتظر انطلاقة زميلك ثم اضغط على العشب أمامه خلف الدفاع. إن بكّرت قُطعت الكرة، وإن تأخرت صار متسللاً.'],
+  hKiller: ['You are number 8. When a teammate starts his run, time slows down. Tap in front of him, behind the defence, before he passes the last defender. Look for a runner with a gap in front of him: if a defender is in the way, wait for the next run.', 'أنت رقم 8. عندما ينطلق زميلك يتباطأ الوقت. اضغط أمامه خلف الدفاع قبل أن يتجاوز آخر مدافع. ابحث عن زميل أمامه ثغرة: إن كان المدافع في الطريق فانتظر الانطلاقة التالية.'],
   aKiller: ['Tap the grass where the ball should go', 'اضغط على العشب حيث تريد إرسال الكرة'],
   why_in: ['He is through!', 'انفرد بالمرمى!'],
   why_offside: ['He had already gone. Offside.', 'انطلق قبل التمريرة. تسلل.'],

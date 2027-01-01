@@ -8,7 +8,8 @@
 'use strict';
 const W = 68;
 const BALL = { slow: 7, roll: 3, max: 27 };                        // m/s lost per second, metres it rolls past the tap, top speed
-const MAN = { mate: { v: 7.6, react: 0.12, reach: 0.9 }, foe: { v: 6.4, react: 0.45, reach: 0.95 }, keeper: { v: 6.4, react: 0.3, reach: 1.3 } };
+const MAN = { mate: { v: 7.6, react: 0.12, reach: 0.9 }, foe: { v: 6.2, react: 0.6, reach: 0.8 }, keeper: { v: 6.4, react: 0.3, reach: 1.3 } };
+const ASLEEP = 0.9;                                                 // seconds until a teammate who isn't running sees the ball coming
 const LATE = 2.2;                                                   // how long players still chase a ball that has stopped
 
 const between = (r, a, b) => a + r() * (b - a);
@@ -53,7 +54,8 @@ function pass(s, t0, aim){
   const men = s.mates.map((m, i) => ({ kind: 'mate', i, path: m })).concat(s.foes.map((m, i) => ({ kind: i === s.foes.length - 1 ? 'keeper' : 'foe', i, path: m })));
   men.forEach(m => {
     const k = MAN[m.kind], p = at(m.path, t0), v = speed(m.path, t0);
-    m.start = p; m.free = { x: p.x + v.x * k.react, y: p.y + v.y * k.react }; m.t = Infinity;
+    m.slow = m.kind === 'mate' && !(m.path.run && t0 >= m.path.p[1][0]) ? ASLEEP : k.react;
+    m.start = p; m.free = { x: p.x + v.x * m.slow, y: p.y + v.y * m.slow }; m.t = Infinity;
   });
   const line = lineOf(men.filter(m => m.kind !== 'mate').map(m => m.start));
   let first = null;
@@ -63,8 +65,9 @@ function pass(s, t0, aim){
     for (const m of men){
       const k = MAN[m.kind];
       if (m.kind === 'keeper' && b.y > 17) continue;
-      const near = t < k.react ? { x: m.start.x + (m.free.x - m.start.x) * t / k.react, y: m.start.y + (m.free.y - m.start.y) * t / k.react } : m.free;
-      const need = gap(near, b) - k.reach - Math.max(0, t - k.react) * k.v;
+      if (m.kind === 'mate' && m.path.run && aim.y < line - 2 && b.y > line - 1.6) continue;      // on his way through, he lets the ball run past him
+      const near = t < m.slow ? { x: m.start.x + (m.free.x - m.start.x) * t / m.slow, y: m.start.y + (m.free.y - m.start.y) * t / m.slow } : m.free;
+      const need = gap(near, b) - k.reach - Math.max(0, t - m.slow) * k.v;
       if (need <= 0 && (!first || need < first.need)) first = { m, t, spot: b, need };
     }
   }
@@ -76,49 +79,80 @@ function pass(s, t0, aim){
   out.ok = out.why === 'in';
   return out;
 }
-/* Every moment and place where the pass works. */
-function windows(s, dt, dx){
-  const good = [];
-  for (let t = 0.4; t < s.T; t += dt) for (let x = 5; x <= 63; x += dx) for (let y = 4; y <= 27; y += dx){
-    const r = pass(s, t, { x, y });
-    if (r.ok) good.push({ t, x, y });
+/* A finger is not a boot, so the tap says who you mean: on a running teammate, or on the way in front of him, is a pass into the
+   space he runs to. Anywhere else the ball goes to the spot itself. Tapped a little early, number 8 keeps the ball for a moment.
+   When to play it, and to whom, is still up to you. */
+function helped(s, t0, aim){
+  const plain = pass(s, t0, aim), far = KILLER.help[s.d];
+  if (plain.ok) return plain;
+  const way = m => { const p = at(m, t0), v = speed(m, t0); return { p, v, to: y => ({ x: clamp(p.x + v.x / (v.y || -1) * (y - p.y), 2, W - 2), y }) }; };
+  const meant = s.mates.filter(m => { if (!m.run || t0 < m.p[1][0]) return false; const k = way(m); return k.v.y < -1 && off(aim, k.p, k.to(3)) <= far; });
+  for (let wait = 0; wait <= KILLER.wait[s.d] + 0.01 && t0 + wait < s.T; wait += 0.15){
+    const line = lineOf(s.foes.map(f => at(f, t0 + wait)));
+    for (const m of meant) for (let y = line - 5; y >= 5; y -= 2.5){ const r = pass(s, t0 + wait, way(m).to(y)); if (r.ok) return r; }
   }
-  return good;
+  return plain;
 }
-/* open: for how many seconds in all a good pass exists */
-const KILLER = { T: [6.4, 5.8, 5.2], runs: [2, 2, 3], open: [[1.2, 2.6], [0.9, 1.9], [0.6, 1.3]] };
+/* slow: how fast time runs while a teammate starts his run, for SLOWED seconds of play. help: metres a tap may be off. wait: how long he keeps the ball.
+   fair: how often a person with normal reactions should get it right */
+const KILLER = { T: [6.6, 7, 6.6], runs: [1, 2, 2], slow: [0.45, 0.55, 0.7], help: [5, 4, 3], wait: [0.6, 0.45, 0.45], fair: [[0.58, 0.8], [0.42, 0.62], [0.24, 0.44]] };
+const SLOWED = 1.3;
+const goes = s => s.mates.filter(m => m.run).map(m => m.p[1][0]);
+/* The clock on the wall and the clock of the play: { total, play(seconds on the wall), wall(seconds of play) } */
+function clock(s){
+  const starts = goes(s), slow = KILLER.slow[s.d], line = [[0, 0]];
+  for (let t = 0, w = 0; t < s.T - 1e-6; t += 0.05){ w += 0.05 / (starts.some(g => t >= g - 1e-6 && t < g + SLOWED) ? slow : 1); line.push([w, Math.min(s.T, t + 0.05)]); }
+  const turn = (v, a, b) => { const i = line.findIndex(p => p[a] >= v); if (i < 0) return line[line.length - 1][b]; if (!i) return 0; const p = line[i - 1], q = line[i]; return p[b] + (q[b] - p[b]) * (v - p[a]) / (q[a] - p[a] || 1); };
+  return { total: line[line.length - 1][0], play: w => turn(w, 0, 1), wall: t => turn(t, 1, 0) };
+}
+/* Somebody who does what the instructions say: sees a run start, needs a moment, and taps in front of the runner. */
+function person(r, s, c, m){
+  const n = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+  const quick = r(), t = Math.min(s.T - 0.05, c.play(c.wall(m.p[1][0]) + Math.max(0.3, 0.45 + quick * 0.75 + n() * 0.25))), p = at(m, t);
+  return { t, aim: { x: p.x + n() * 2.3, y: Math.max(3, p.y - 7 + n() * 3.5) } };
+}
 function drawKiller(r, d){
     const T = KILLER.T[d];
-    const L = between(r, 23, 28), me = { p: [[0, between(r, 25, 43), between(r, 45, 48)]] };
+    const L = between(r, 22, 26), me = { p: [[0, between(r, 25, 43), between(r, 45, 48)]] };
     me.p.push([T, me.p[0][1] + between(r, -3, 3), me.p[0][2] - 2.5]);
     /* the back four moves sideways together and steps up or drops */
-    const mid = between(r, 31, 37), xs = [-17, -6, 6, 17].map(x => mid + x + between(r, -2.2, 2.2)), t1 = between(r, 1.6, 2.6), t2 = between(r, 3.4, 4.4);
-    const sway = between(r, -3, 3), step1 = between(r, -2.5, 2.5), step2 = between(r, -3, 2);
+    const mid = between(r, 31, 37), xs = [-18, -6.5, 6.5, 18].map(x => mid + x + between(r, -2.2, 2.2)), t1 = between(r, 1.6, 2.6), t2 = between(r, 3.4, 4.4);
+    const sway = between(r, -3, 3), step1 = between(r, -1.5, 2), step2 = between(r, -2, 1.5);
     const foes = xs.map(x => { const y = L + between(r, -0.5, 0.9); return { p: [[0, x, y], [t1, x + sway, y + step1], [t2, x + sway * 0.3, y + step1 + step2], [T, x + sway * 0.6, y + step1 + step2 - 0.8]] }; });
     /* two in front of them, in the way of the easy pass */
-    for (let i = 0; i < 2; i++){ const x = between(r, 18, 50), y = L + between(r, 7, 12); foes.push({ p: [[0, x, y], [T / 2, x + between(r, -5, 5), y + between(r, -1, 2)], [T, x + between(r, -5, 5), y]] }); }
+    for (let i = 0; i < 2; i++){ const x = between(r, 14, 54), y = L + between(r, 8, 13); foes.push({ p: [[0, x, y], [T / 2, x + between(r, -5, 5), y + between(r, -1, 2)], [T, x + between(r, -5, 5), y]] }); }
     foes.push({ p: [[0, 34, 4], [T, 34 + sway * 0.4, 5]] });
-    /* each runner goes sideways along the line, then bursts through it */
-    const when = shuffle(r, [1.5, 2.8, 4].slice(0, KILLER.runs[d])), mates = when.map((w, i) => {
-      const go = w * T / 6.4 + between(r, -0.2, 0.3), x = between(r, 10, 58), y = L + between(r, 1.6, 4), drift = between(r, -7, 7), dx = between(r, -2.6, 2.6), v = between(r, 5.8, 7), far = Math.min(T - go, 2.6);
-      return { p: [[0, x, y], [go, clamp(x + drift, 8, 60), y + between(r, -0.4, 1)]].concat(far > 0.2 ? [[go + far, clamp(x + drift + dx * far, 5, 63), y - v * far]] : []) };
-    });
+    /* each runner waits some metres in front of the line, moves sideways, then bursts through it: that is the sign to wait for.
+       The others only come to ask for the ball. */
+    const when = shuffle(r, d ? [1.5, 3.9] : [between(r, 1.6, 3)]), all = when.length + (d ? 1 : 2), mates = [];
+    for (let i = 0; i < all; i++){
+      const run = i < when.length, x = between(r, 9, 59), y = L + between(r, 6.5, 9.5), drift = between(r, -6, 6);
+      if (!run){ mates.push({ p: [[0, x, y + 2], [T / 2, clamp(x + drift, 8, 60), y + 3], [T, clamp(x + drift * 0.4, 8, 60), y + 4]] }); continue; }
+      const go = when[i] + between(r, -0.2, 0.3), dx = between(r, -2.2, 2.2), v = between(r, 6, 7), far = Math.min(T - go, 2.6);
+      mates.push({ run: true, p: [[0, x, y], [go, clamp(x + drift, 8, 60), y + between(r, -0.4, 1)], [go + far, clamp(x + drift + dx * far, 5, 63), y - v * far]] });
+    }
     return { kind: 'killer', d, T, me, mates, foes };
 }
-/* Is it a fair one? Only some moments may work, and each of them needs room for a finger. Slow: done once by tools/build-maestro-scenes.js. */
-function checkKiller(s){
-  const d = s.d, mates = s.mates;
+/* Is it a fair one? Played by invented people with normal reactions. Slow: done once by tools/build-maestro-scenes.js. */
+function checkKiller(s, r){
+  const d = s.d, mates = s.mates, runs = mates.filter(m => m.run), c = clock(s), N = 60;
   if (mates.some((m, i) => mates.some((n, j) => j > i && [0, 1, 2, 3, 4, 5].some(t => gap(at(m, t), at(n, t)) < 4)))) return null;
-  const rough = new Set(windows(s, 0.3, 6).map(g => g.t.toFixed(2)));
-  if (!rough.size || rough.size * 0.3 > KILLER.open[d][1] + 0.5) return null;
-  const good = windows(s, 0.1, 3), times = {};
-  good.forEach(g => { const k = g.t.toFixed(2); (times[k] = times[k] || []).push(g); });
-  const open = Object.keys(times).filter(k => times[k].length >= 3).length / 10;
-  if (open < KILLER.open[d][0] || open > KILLER.open[d][1]) return null;
-  /* the best pass: the moment and the spot with the most good ones around it */
-  const score = g => good.filter(h => Math.abs(h.t - g.t) < 0.25 && gap(h, g) < 4.5).length;
-  const best = good.reduce((a, g) => { const n = score(g); return n > a.n ? { n, t: g.t, x: g.x, y: g.y } : a; }, { n: 0 });
-  return [Math.round(best.t * 10), best.x, best.y];
+  /* offside comes late enough after the start of the run to see it, think and tap */
+  if (runs.some(m => at(m, m.p[1][0] + 0.7).y < lineOf(s.foes.map(f => at(f, m.p[1][0] + 0.7))))) return null;
+  const won = [];
+  for (let i = 0; i < N; i++){
+    if (i === 15 && won.length / 15 < KILLER.fair[d][0] - 0.3) return null;
+    const a = person(r, s, c, runs[i % runs.length]), x = helped(s, a.t, a.aim); if (x.ok) won.push({ t: a.t, x: x.aim.x, y: x.aim.y });
+  }
+  if (won.length / N < KILLER.fair[d][0] || won.length / N > KILLER.fair[d][1]) return null;
+  /* a pass before anybody runs must not be the trick */
+  const first = Math.min(...goes(s)); let early = 0;
+  for (let i = 0; i < 24; i++) if (helped(s, between(r, 0.3, first - 0.25), { x: between(r, 8, 60), y: between(r, 6, 22) }).ok) early++;
+  if (early > 2) return null;
+  /* the best pass: the one with the most good ones around it */
+  const score = g => won.filter(h => Math.abs(h.t - g.t) < 0.2 && gap(h, g) < 4).length;
+  const best = won.filter(g => pass(s, Math.round(g.t * 10) / 10, { x: Math.round(g.x), y: Math.round(g.y) }).ok).reduce((a, g) => { const n = score(g); return n > a.n ? Object.assign({ n }, g) : a; }, { n: 0 });
+  return best.n ? [Math.round(best.t * 10), Math.round(best.x), Math.round(best.y)] : null;
 }
 
 /* ---------------- MAN MARKING: follow your men through the crowd ---------------- */
@@ -232,5 +266,5 @@ function makeBlind(r, d){
   });
 }
 
-return { W, MAN, KILLER, PLAN, at, speed, gap, off, pass, windows, lineOf, cutBy, shuffle, roll, drawKiller, checkKiller, drawPlan, checkPlan, dice, scene, makeTrack, makeVar, makeBlind };
+return { W, MAN, KILLER, SLOWED, PLAN, at, speed, gap, off, pass, helped, clock, person, goes, lineOf, cutBy, shuffle, roll, drawKiller, checkKiller, drawPlan, checkPlan, dice, scene, makeTrack, makeVar, makeBlind };
 });

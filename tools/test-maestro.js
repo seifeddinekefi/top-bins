@@ -18,7 +18,7 @@ for (const d of [0, 1, 2]){
   let lucky = 0, tries = 0;
   SCENES.killer[d].forEach((row, i) => {
     const k = P.scene('killer', d, row, i % 2 === 1);
-    assert(P.pass(k, k.best.t, k.best).ok, 'killer ' + d + ' ' + row);
+    assert(P.pass(k, k.best.t, k.best).ok && k.mates.some(x => x.run), 'killer ' + d + ' ' + row);
     for (let j = 0; j < 12; j++){ tries++; if (P.pass(k, 0.3 + r() * (k.T - 0.4), { x: 8 + r() * 52, y: 5 + r() * 22 }).ok) lucky++; }
   });
   assert(lucky / tries < 0.04, 'a blind tap rarely works');
@@ -86,6 +86,17 @@ Object.entries(X.UI).concat(Object.entries(X.SCOUT)).forEach(([k, v]) => {
 });
 const screen = fs.readFileSync(require.resolve('../public/js/maestro.js'), 'utf8');
 [...screen.matchAll(/\bT\('(\w+)'/g)].forEach(x => { if (!/^([ahk]|[cs]_|why_|place|aLiars|duel_)$/.test(x[1])) assert(X.UI[x[1]], 'no words for ' + x[1]); });
+
+/* the killer pass is for people: a normal reaction and a rough tap in front of the runner, or on him, often work, and blind tapping doesn't */
+for (const d of [0, 1, 2]){
+  const won = { person: 0, runner: 0, random: 0 }, N = 800;
+  for (let i = 0; i < N; i++){
+    const s = P.scene('killer', d, SCENES.killer[d][i % SCENES.killer[d].length], i % 2 === 1), runs = s.mates.filter(x => x.run), c = P.clock(s), a = P.person(r, s, c, runs[Math.floor(r() * runs.length)]), him = runs[Math.floor(r() * runs.length)], t = c.play(c.wall(him.p[1][0]) + 0.8);
+    won.person += P.helped(s, a.t, a.aim).ok; won.runner += P.helped(s, t, P.at(him, t)).ok; won.random += P.helped(s, 0.3 + r() * (s.T - 0.5), { x: r() * 68, y: 3 + r() * 32 }).ok;
+  }
+  const share = k => won[k] / N;
+  assert(share('person') > [0.6, 0.4, 0.24][d] && share('person') < [0.85, 0.65, 0.5][d] && share('runner') > [0.6, 0.35, 0.25][d] && share('random') < 0.07, 'killer pass ' + d + ' ' + JSON.stringify(won));
+}
 
 /* shortcuts that need no thinking must not work: one try in four is luck */
 for (const d of [0, 1, 2]){

@@ -27,6 +27,8 @@ const mateName = id => w(X.MATES[id]);
 /* ---------------- What the phone remembers ---------------- */
 let saved = Object.assign({ mates: null, best: 0, played: 0, won: 0, known: {}, past: [], road: { round: 0, matches: 0, lost: 0 }, cups: 0, fastest: 0, beat: 0, lostTo: 0 }, loadJSON(STORE, null));
 if (!Array.isArray(saved.mates) || saved.mates.length !== 3) saved.mates = E.newMates(rnd);
+/* Until 1 January 2027 the killer pass was close to impossible, so those answers don't count for the IQ. */
+if (!saved.fair){ saved.past = saved.past.map(l => l.filter(a => a[0] !== 'killer')).filter(l => l.length); saved.fair = 1; }
 const save = () => saveJSON(STORE, saved);
 /* How hard the challenges turned out to be for all players: { shift, copy }, from lib/maestro-learn.js. This phone keeps a signed
    copy and hands it back on each visit, because the server forgets it when it restarts. */
@@ -116,7 +118,7 @@ function go(to){
 function start(){
   turn++; step = 'play'; asking = false;
   saved.known[c.kind] = 1; save();
-  total = c.kind === 'killer' ? c.T : E.seconds(m, c); left = total;
+  total = c.kind === 'killer' ? P.clock(c).total : E.seconds(m, c); left = total;
   sayLine = line(onPitch() ? X.COACH.watch : E.SKILL[c.kind] === 'logic' ? X.COACH.think : X.COACH.ask);
   mood = 'idle';
   render(); settleIn();
@@ -262,7 +264,22 @@ function killerAt(t, more){
   show(Object.assign({ cam: V.CAMS.behind, still: 'behind', ball: feet(me),
     men: [me].concat(c.mates.map((p, i) => man(p, t, 'us', i + 2, { no: SHIRTS[i] })), c.foes.map((p, i) => man(p, t, i === c.foes.length - 1 ? 'keeper' : 'them', i + 6))) }, more));
 }
-function playKiller(){ Sound.whistle(); killerAt(0); ask(t => { live = { t }; killerAt(t); }); }
+/* Time slows down while a teammate starts his run. Easy and normal also show who goes, and where offside begins. */
+function playKiller(){
+  const clock = P.clock(c), starts = P.goes(c), slow = P.KILLER.slow[c.d]; let was = false;
+  const help = t => a => {
+    if (c.d > 1) return;
+    const y = P.lineOf(c.foes.map(f => P.at(f, t)));
+    a.way({ x: 0, y }, { x: 68, y }, 'rgba(89,200,255,.6)', 2, [6, 6]);
+    c.mates.forEach(q => { const go = q.run ? q.p[1][0] : 99; if (t >= go && t < go + P.SLOWED) a.ring(P.at(q, t), 1.5, LIME, 2.5, 'rgba(198,255,58,.25)'); });
+  };
+  Sound.whistle(); killerAt(0, { under: help(0) });
+  ask(real => {
+    const t = clock.play(real), now = starts.some(g => t >= g && t < g + P.SLOWED);
+    if (now !== was){ was = now; const b = $('em-board'); if (b) b.classList.toggle('slow', now); if (now) Sound.pop(); }
+    live = { t, slow: now ? slow : 1 }; killerAt(t, { under: help(t) });
+  });
+}
 /* The pass r on its way, t seconds after the kick. */
 function passAt(r, t, more){
   const k = part01(t / r.end), T = r.t0 + t, b = r.ball.where(Math.min(t, r.end)), winner = m => r.who && m.i === r.i && m.kind === r.who;
@@ -288,7 +305,8 @@ function shotAt(r, k){
 }
 function showKiller(end){
   const r = given, best = P.pass(c, c.best.t, c.best), all = [];
-  if (r){ Sound.hit(0); all.push([0.07, () => passAt(r, 0)], [r.end + 0.1, (k, t) => passAt(r, t)]); }
+  $('em-board').classList.remove('slow');
+  if (r){ const held = r.t0 - live.t; if (held > 0.02) all.push([held, (k, t) => killerAt(live.t + t)]); all.push([0.07, () => Sound.hit(0)], [0.07, () => passAt(r, 0)], [r.end + 0.1, (k, t) => passAt(r, t)]); }
   if (ok) all.push([0.55, k => shotAt(r, k)], [0.3, () => shotAt(r, 1)]);
   else {
     /* then the pass that was there */
@@ -628,7 +646,7 @@ root.addEventListener('pointerdown', e => {
   const p = pitch.ground(x, y);
   if (!p || p.x < 0 || p.x > 68 || p.y < 0) return;
   if (c.kind === 'blind') return settle(p);
-  if (live && p.y < P.at(c.me, live.t).y - 3) settle(P.pass(c, Math.max(0.05, live.t), p));       // the killer pass goes forward
+  if (live && p.y < P.at(c.me, live.t).y - 3) settle(P.helped(c, Math.max(0.05, live.t), p));       // the killer pass goes forward
 });
 function open(){ turn++; step = 'intro'; m = null; TB.show('screen-maestro'); render(); }
 function leave(){

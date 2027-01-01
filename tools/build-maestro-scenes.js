@@ -1,18 +1,20 @@
 'use strict';
 /* Finds fair killer passes and build-up puzzles and writes public/js/maestro-scenes.js. Takes a few minutes with one process:
-   node tools/build-maestro-scenes.js 120. Run it again after changing the numbers in maestro-play.js. */
+   node tools/build-maestro-scenes.js 120. Run it again after changing the numbers in maestro-play.js.
+   Only one of the two, and the other stays as it is: node tools/build-maestro-scenes.js 120 killer */
 const fs = require('fs'), path = require('path'), { Worker, isMainThread, parentPort, workerData } = require('worker_threads'), os = require('os');
 const P = require('../public/js/maestro-play.js');
 if (!isMainThread){
   const { kind, d, n, from } = workerData, rows = [];
   for (let seed = from; rows.length < n; seed++){
-    const s = (kind === 'killer' ? P.drawKiller : P.drawPlan)(P.dice(seed), d), ok = (kind === 'killer' ? P.checkKiller : P.checkPlan)(s);
+    const s = (kind === 'killer' ? P.drawKiller : P.drawPlan)(P.dice(seed), d), ok = kind === 'killer' ? P.checkKiller(s, P.dice(seed + 7)) : P.checkPlan(s);
     if (ok) rows.push(kind === 'killer' ? [seed].concat(ok) : [seed]);
   }
   parentPort.postMessage(rows);
 } else {
-  const n = Number(process.argv[2]) || 120, out = { killer: [[], [], []], plan: [[], [], []] }, jobs = [], parts = 4;
-  ['killer', 'plan'].forEach(kind => [0, 1, 2].forEach(d => { for (let i = 0; i < parts; i++) jobs.push({ kind, d, n: Math.ceil(n / parts), from: 1 + i * 1e8 }); }));
+  const n = Number(process.argv[2]) || 120, out = { killer: [[], [], []], plan: [[], [], []] }, jobs = [], parts = 4, only = process.argv[3];
+  const old = only && require('../public/js/maestro-scenes.js');
+  ['killer', 'plan'].forEach(kind => (only && kind !== only ? (out[kind] = old[kind], []) : [0, 1, 2]).forEach(d => { for (let i = 0; i < parts; i++) jobs.push({ kind, d, n: Math.ceil(n / parts), from: 1 + i * 1e8 }); }));
   let busy = 0;
   const next = () => {
     if (!jobs.length){ if (!busy) write(); return; }
