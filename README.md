@@ -232,11 +232,12 @@ Think of any footballer; the Professor asks yes or no questions and names him. H
 
 A football IQ test played as a match: five live challenges, four questions at half-time (two IQ puzzles, two about football), three in the second half, and a last minute to risk or keep. It is not on the site yet. To try it, run `node tools/build-maestro-preview.js out.html` and open the page.
 
-- **Rules** (`public/js/maestro-engine.js`): the order of the match, the shouts and the score. Two right answers in a row score a goal, two wrong ones let one in. The IQ goes from 60 to 160 and depends on difficulty and speed, never on the result.
+- **Rules** (`public/js/maestro-engine.js`): the order of the match, the shouts and the score. Two right answers in a row score a goal, two wrong ones let one in.
+- **The IQ** (`public/js/maestro-iq.js`): worked out like computer IQ tests do it (item response theory). Each challenge has a difficulty and a chance of luck, the last six matches count, and the screen shows the range the real value is most likely in. 100 is the middle of the scale. Speed and the match result don't count. The difficulties are our estimates: `node tools/test-maestro.js` shows with invented players how exact the result is, but only answers from real players can turn the estimates into measurements.
 - **Live challenges** (`public/js/maestro-play.js`): killer pass, man marking, VAR room, build-up and blind pass, in metres and seconds. A pass is worked out from who can reach the ball first, offside included.
 - **Checked scenes** (`public/js/maestro-scenes.js`): killer passes and build-ups that are neither too easy nor impossible, made by `node tools/build-maestro-scenes.js 60` (about two minutes). Run it again after changing `KILLER`, `PLAN` or `MAN`.
 - **The picture** (`public/js/maestro-pitch.js`): the stadium, the cameras and the players, drawn on a canvas without a library.
-- **Half-time** (`public/js/maestro-logic.js`): puzzles made new each time, always with one answer, plus 26 line-ups of finals (checked against Wikipedia) and 18 cases for the referee (checked against the Laws on thefa.com, January 2027).
+- **Half-time** (`public/js/maestro-logic.js`): puzzles made new each time, always with one answer and with answers that give nothing away by themselves, plus 26 line-ups of finals (checked against Wikipedia), moves between clubs from the career data and 24 cases for the referee (checked against the Laws on thefa.com, January 2027).
 - **Real moments** (`public/js/maestro-coach.js`): 35 decisions by coaches, checked against match pages in January 2027. The first option is what really happened.
 - **Careers** (`public/js/maestro-data.js`): made by `node tools/build-maestro-data.js`; run it after changing `lib/career-data.js`.
 - **Teammates:** one is right nine times in ten, one is wrong nine times in ten and one is guessing. The phone remembers who is who.

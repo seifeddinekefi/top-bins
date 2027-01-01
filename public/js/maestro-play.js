@@ -149,13 +149,15 @@ function makeTrack(r, d){
 }
 
 /* ---------------- VAR ROOM: who was offside when the ball was played? ---------------- */
-const VAR = { gap: [[1.5, 2.4], [0.95, 1.5], [0.6, 0.95]], after: [0.35, 0.6, 0.8], kick: 2.6 };
+const VAR = { gap: [[1.5, 2.4], [0.95, 1.5], [0.6, 0.95]], after: [0.8, 0.8, 0.8], kick: 2.6 };
 function makeVar(r, d){
   const K = VAR.kick, T = K + VAR.after[d], good = r() < 0.25, n = 3;
   return until(() => {
     const line = between(r, 20, 28), who = good ? -1 : Math.floor(r() * n), xs = shuffle(r, [14, 29, 44, 56]).slice(0, n);
     const go = (x, y, vx, vy) => ({ p: [[0, x - vx * K, y - vy * K], [T, x + vx * (T - K), y + vy * (T - K)]], k: { x, y } });
-    const mates = xs.map((x, i) => { const m = between(r, VAR.gap[d][0], VAR.gap[d][1]); return go(x + between(r, -1.5, 1.5), i === who ? line - m : line + m + (r() < 0.35 ? between(r, 0, 2.5) : 0), between(r, -1.2, 1.2), -between(r, 3.4, 5.6)); });
+    /* the one who was offside slows down and somebody else sprints, so the last picture often points at the wrong man */
+    const fast = pick(r, [0, 1, 2].filter(i => i !== who)), trick = r() < 0.8;
+    const mates = xs.map((x, i) => { const m = between(r, VAR.gap[d][0], VAR.gap[d][1]), v = trick && i === fast ? between(r, 6, 7.4) : trick && i === who ? between(r, 0, 1.5) : between(r, 1.5, 5); return go(x + between(r, -1.5, 1.5), i === who ? line - m : line + m + (i !== fast && r() < 0.35 ? between(r, 0, 2.5) : 0), between(r, -1.2, 1.2), -v); });
     const last = between(r, 18, 50), foes = [go(last, line, between(r, -0.8, 0.8), between(r, -1.6, 1.4))];
     for (let i = 0; i < 3; i++) foes.push(go(between(r, 12, 58), line + between(r, 0.7, 4.5), between(r, -0.8, 0.8), between(r, -1.6, 1.4)));
     const passer = go(between(r, 20, 48), line + between(r, 15, 19), between(r, -1, 1), -1.5);
@@ -210,7 +212,7 @@ function scene(kind, d, row, turned){
 }
 
 /* ---------------- BLIND PASS: look over your shoulder, then play it without looking ---------------- */
-const BLIND = { look: [2.6, 2.3, 2], dark: [1.3, 1.6, 1.9], near: [5.2, 4.4, 3.7], mates: [3, 4, 4], foes: [4, 5, 5] };
+const BLIND = { look: [2.6, 2.3, 2], dark: [1.5, 1.7, 1.9], near: [5.2, 4.4, 3.7], mates: [3, 4, 4], foes: [4, 5, 5] };
 function makeBlind(r, d){
   const A = BLIND.look[d], T = A + BLIND.dark[d];
   return until(() => {
@@ -219,12 +221,14 @@ function makeBlind(r, d){
     const fits = (m, i) => { const e = at(m, T); return e.x > 7 && e.x < 61 && e.y > 6 && e.y < 40 && all.every((o, j) => times.every(t => gap(at(m, t), at(o, t)) > (i < n && j < n ? 9 : 3.5))); };
     for (let i = 0; i < n + BLIND.foes[d]; i++){
       let m = null;
-      for (let k = 0; k < 80 && !m; k++){ const x = i < n ? go(between(r, 2.4, 4.6)) : go(between(r, 1, 3.5)); if (fits(x, i)) m = x; }
+      for (let k = 0; k < 80 && !m; k++){ const x = i < n ? go(between(r, 3.2, 5)) : go(between(r, 1, 3.5)); if (fits(x, i)) m = x; }
       if (!m) return null;
       all.push(m);
     }
     const mates = all.slice(0, n), foes = all.slice(n);
-    return { kind: 'blind', d, look: A, T, mates, foes, me: { x: 34, y: 47 }, ask: Math.floor(r() * mates.length), near: BLIND.near[d] };
+    const ask = Math.floor(r() * n);
+    if (gap(at(mates[ask], A), at(mates[ask], T)) < BLIND.near[d] + 0.4) return null;      // where he was last seen is not good enough
+    return { kind: 'blind', d, look: A, T, mates, foes, me: { x: 34, y: 47 }, ask, near: BLIND.near[d] };
   });
 }
 

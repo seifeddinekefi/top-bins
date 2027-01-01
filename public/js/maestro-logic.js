@@ -31,14 +31,14 @@ function makeShirts(r, d){
   const num = rules[2] === 'step' ? (row, c) => first[row] + step[row] * c : (row, c) => (c === 0 ? a[row] : c === 1 ? b[row] : a[row] + b[row]);
   const cells = [];
   for (let row = 0; row < 3; row++) for (let c = 0; c < 3; c++) cells.push([pat(row, c), col(row, c), num(row, c)]);
-  const right = cells.pop(), key = s => s.join(), other = (list, x) => pick(r, list.filter(y => y !== x));
-  /* the near misses: one or two things wrong */
-  const near = [[other(pats, right[0]), right[1], right[2]], [right[0], other(cols, right[1]), right[2]], [right[0], right[1], right[2] + pick(r, [-1, 1, 2])],
-    [other(pats, right[0]), right[1], right[2] + pick(r, [-1, 1])], [right[0], other(cols, right[1]), right[2] + pick(r, [-2, 1])], [other(pats, right[0]), other(cols, right[1]), right[2]]];
-  const list = [right];
-  near.forEach(n => { if (list.length < 6 && !list.some(x => key(x) === key(n))) list.push(n); });
+  const right = cells.pop(), other = (list, x) => pick(r, list.filter(y => y !== x));
+  /* Every look, colour and number is on exactly half of the answers. Otherwise the right shirt is simply the one that looks
+     most like all the others, and nobody needs the rows. The wrong number is the one you get with the wrong rule. */
+  const wrong = [other(pats, right[0]), other(cols, right[1]), rules[2] === 'sum' ? pick(r, [Math.abs(2 * b[2] - a[2]) || right[2] + 2, right[2] - 1, right[2] + 1]) : pick(r, [right[2] + 1, right[2] - 1, right[2] + step[2]])];
+  if (wrong[2] === right[2]) wrong[2]++;
+  const list = [0, 1, 2, 3, 4, 5, 6, 7].map(i => right.map((v, k) => (i >> k & 1 ? wrong[k] : v)));
   const all = shuffle(r, list);
-  return { kind: 'shirts', d, cells, rules, shirts: all, options: all.map((x, i) => i), right: all.indexOf(right) };
+  return { kind: 'shirts', d, cells, rules, shirts: all, options: all.map((x, i) => i), right: all.indexOf(list[0]) };
 }
 
 /* ---------------- THE GROUP: who finished where? ---------------- */
@@ -68,6 +68,8 @@ function makeOrder(r, d){
     const ask = int(r, 0, n - 1), who = list => new Set(fits(list).map(p => p.indexOf(ask)));
     /* one answer, and every clue is needed for it */
     if (who(clues).size !== 1 || clues.some((c, i) => who(clues.filter((x, j) => j !== i)).size === 1)) return null;
+    /* not a gift: at least two teams are still possible after any two clues */
+    if (d > 0 && clues.some((c, i) => clues.some((e, j) => j > i && who([c, e]).size < (d === 2 ? 3 : 2)))) return null;
     return { kind: 'order', d, teams, clues, ask, options: teams.map((x, i) => i), right: truth.indexOf(ask), truth };
   });
 }
@@ -96,8 +98,9 @@ function makeTable(r, d){
     /* the easy one has a team with only wins or only defeats to hold on to, the hard one has not */
     const handle = t.some(x => x.w === 2 || x.l === 2);
     if (d === 0 ? !handle : d === 2 && handle) return null;
-    const near = shuffle(r, [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]).map(k => [ab[0] + k[0], ab[1] + k[1]]).filter(s => s[0] >= 0 && s[1] >= 0);
-    const scores = shuffle(r, [ab].concat(near.slice(0, 3)));
+    /* two by two, so that the right score is not simply the one in the middle */
+    const step = v => (v === 0 ? 1 : v + pick(r, [-1, 1])), x = step(ab[0]), y = step(ab[1]);
+    const scores = shuffle(r, [ab, [x, ab[1]], [ab[0], y], [x, y]]);
     return { kind: 'table', d, teams: shuffle(r, TEAMS).slice(0, 3), table: t, scores, options: [0, 1, 2, 3], right: scores.indexOf(ab) };
   });
 }
@@ -118,7 +121,7 @@ function makeLiars(r, d){
 /* ---------------- THE MISSING MAN: a famous eleven without one of them ---------------- */
 /* Lines from the attack to the goalkeeper, left to right. Names with * can be the missing one; after the # men who were there that day and did not start. */
 const ELEVENS = `
-rm02|Real Madrid, Champions League final 2002|ريال مدريد، نهائي دوري الأبطال 2002|Raúl* Morientes*/Solari* Zidane Figo* Makélélé*/Roberto_Carlos Helguera Hierro* Salgado/César*#McManaman Guti Casillas
+rm02|Real Madrid, Champions League final 2002|ريال مدريد، نهائي دوري الأبطال 2002|Raúl* Morientes*/Solari* Zidane Figo* Makélélé*/Roberto_Carlos Helguera Hierro* Salgado/César#McManaman Guti Munitis
 mi05|AC Milan, Champions League final 2005|ميلان، نهائي دوري الأبطال 2005|Shevchenko* Crespo*/Kaká*/Seedorf* Pirlo Gattuso/Maldini Nesta Stam* Cafu*/Dida#Serginho Rui_Costa Tomasson Costacurta
 li05|Liverpool, Champions League final 2005|ليفربول، نهائي دوري الأبطال 2005|Baroš*/Kewell*/Riise Gerrard Alonso Luis_García*/Traoré* Hyypiä* Carragher Finnan*/Dudek#Hamann Cissé Šmicer Bišćan
 ba06|Barcelona, Champions League final 2006|برشلونة، نهائي دوري الأبطال 2006|Ronaldinho Eto’o Giuly*/Van_Bommel* Edmílson* Deco*/Van_Bronckhorst* Puyol Márquez Oleguer*/Valdés#Xavi Iniesta Larsson Belletti
@@ -132,8 +135,8 @@ es10|Spain, World Cup final 2010|إسبانيا، نهائي كأس العالم
 ch12|Chelsea, Champions League final 2012|تشيلسي، نهائي دوري الأبطال 2012|Drogba/Bertrand* Mata* Kalou*/Lampard Mikel*/A._Cole Cahill* David_Luiz Bosingwa*/Čech#Torres Malouda Essien Sturridge
 rm14|Real Madrid, Champions League final 2014|ريال مدريد، نهائي دوري الأبطال 2014|Ronaldo Benzema Bale/Di_María* Khedira* Modrić/Coentrão* Ramos Varane* Carvajal/Casillas#Isco Marcelo Morata Pepe
 ju15|Juventus, Champions League final 2015|يوفنتوس، نهائي دوري الأبطال 2015|Morata* Tevez/Vidal*/Pogba Pirlo Marchisio*/Evra* Bonucci Barzagli* Lichtsteiner*/Buffon#Coman Llorente Pereyra Sturaro
-ba15|Barcelona, Champions League final 2015|برشلونة، نهائي دوري الأبطال 2015|Neymar Suárez Messi/Iniesta Busquets Rakitić*/Alba Mascherano* Piqué Alves*/Ter_Stegen*#Xavi Pedro Mathieu Bravo
-rm18|Real Madrid, Champions League final 2018|ريال مدريد، نهائي دوري الأبطال 2018|Ronaldo Benzema/Isco*/Kroos Casemiro* Modrić/Marcelo Ramos Varane Carvajal*/Navas*#Bale Asensio Kovačić Nacho Vázquez
+ba15|Barcelona, Champions League final 2015|برشلونة، نهائي دوري الأبطال 2015|Neymar Suárez Messi/Iniesta Busquets Rakitić*/Alba Mascherano* Piqué Alves*/Ter_Stegen#Xavi Pedro Mathieu Bartra
+rm18|Real Madrid, Champions League final 2018|ريال مدريد، نهائي دوري الأبطال 2018|Ronaldo Benzema/Isco*/Kroos Casemiro* Modrić/Marcelo Ramos Varane Carvajal*/Navas#Bale Asensio Kovačić Nacho Vázquez
 li19|Liverpool, Champions League final 2019|ليفربول، نهائي دوري الأبطال 2019|Mané Firmino Salah/Wijnaldum* Fabinho* Henderson*/Robertson Van_Dijk Matip* Alexander-Arnold/Alisson#Origi Milner Lovren Shaqiri
 by20|Bayern Munich, Champions League final 2020|بايرن ميونخ، نهائي دوري الأبطال 2020|Lewandowski/Coman* Müller Gnabry*/Goretzka* Thiago*/Davies Alaba Boateng* Kimmich/Neuer#Coutinho Perišić Pavard Tolisso
 ch21|Chelsea, Champions League final 2021|تشيلسي، نهائي دوري الأبطال 2021|Werner*/Mount Havertz*/Chilwell* Kanté Jorginho James*/Rüdiger Thiago_Silva Azpilicueta*/Mendy#Pulisic Giroud Ziyech Kovačić
@@ -148,8 +151,15 @@ es24|Spain, Euro 2024 final|إسبانيا، نهائي يورو 2024|Morata/Wil
   const lines = eleven.split('/').map(l => l.split(' ').map(x => name(x.replace('*', ''))));
   return { id, title: [en, ar], lines, can: eleven.split(/[/ ]/).filter(x => x.endsWith('*')).map(x => name(x.slice(0, -1))), bench: bench.split(' ').map(name) };
 });
+/* Where those on the bench play, so that nobody is ruled out by his position: d, m, f (and both when he plays both) */
+const PLAYS = {};
+`d Costacurta Bišćan Belletti O’Shea Braafheid Marcelo Pepe Mathieu Bartra Nacho Lovren Pavard Montiel Acuña Konaté Walker Laporte
+m McManaman Guti Rui_Costa Hamann Šmicer Xavi Iniesta Flamini De_Rossi Diarra Giggs Anderson Mikel Van_der_Vaart Fàbregas Essien Isco Sturaro Pereyra Kovačić Milner Tolisso Coutinho Paredes Camavinga Foden Pires Moutinho Locatelli Zubimendi Merino
+f Munitis Tomasson Cissé Larsson Bergkamp Van_Persie Iaquinta Trezeguet Anelka Kalou Shevchenko Torres Sturridge Morata Llorente Pedro Bale Origi Giroud Dybala L._Martínez Kolo_Muani Thuram Eder Belotti Oyarzabal
+dm Serginho
+mf Del_Piero Wiltord Reyes Nani Elia Navas Malouda Coman Asensio Vázquez Shaqiri Perišić Pulisic Ziyech Mahrez Álvarez Quaresma Berardi Bernardeschi`.split('\n').forEach(row => { const [p, ...men] = row.split(' '); men.forEach(x => { PLAYS[x.replace(/_/g, ' ')] = p; }); });
 const ARABIC = {};
-`Raúl راؤول;Morientes مورينتس;Solari سولاري;Zidane زيدان;Figo فيغو;Makélélé ماكيليلي;Roberto_Carlos روبرتو_كارلوس;Helguera هيلغيرا;Hierro هييرو;Salgado سالغادو;César سيزار;McManaman ماكمانمان;Guti غوتي;Casillas كاسياس
+`Raúl راؤول;Morientes مورينتس;Solari سولاري;Zidane زيدان;Figo فيغو;Makélélé ماكيليلي;Roberto_Carlos روبرتو_كارلوس;Helguera هيلغيرا;Hierro هييرو;Salgado سالغادو;César سيزار;McManaman ماكمانمان;Guti غوتي;Casillas كاسياس;Munitis مونيتيس;Bartra بارترا
 Shevchenko شيفتشينكو;Crespo كريسبو;Kaká كاكا;Seedorf سيدورف;Pirlo بيرلو;Gattuso غاتوزو;Maldini مالديني;Nesta نيستا;Stam ستام;Cafu كافو;Dida ديدا;Serginho سيرجينيو;Rui_Costa روي_كوستا;Tomasson توماسون;Costacurta كوستاكورتا
 Baroš باروش;Kewell كيويل;Riise ريسه;Gerrard جيرارد;Alonso ألونسو;Luis_García لويس_غارسيا;Traoré تراوري;Hyypiä هيبيا;Carragher كاراغر;Finnan فينان;Dudek دوديك;Hamann هامان;Cissé سيسيه;Šmicer شميتسر;Bišćan بيشتشان
 Ronaldinho رونالدينيو;Eto’o إيتو;Giuly جولي;Van_Bommel فان_بوميل;Edmílson إدميلسون;Deco ديكو;Van_Bronckhorst فان_برونكهورست;Puyol بويول;Márquez ماركيز;Oleguer أوليغير;Valdés فالديس;Xavi تشافي;Iniesta إنييستا;Larsson لارسون;Belletti بيليتي
@@ -172,9 +182,32 @@ Haaland هالاند;Grealish غريليش;Gündoğan غوندوغان;De_Bruyne
 Dugarry دوغاري;Djorkaeff دجوركاييف;Deschamps ديشان;Lizarazu ليزارازو;Blanc بلان;Desailly دوسايي;João_Mário جواو_ماريو;A._Silva أدريان_سيلفا;Sanches سانشيز;W._Carvalho ويليام_كارفاليو;Guerreiro غيريرو;Fonte فونتي;Cédric سيدريك;Patrício باتريسيو;Quaresma كواريزما;Moutinho موتينيو;Eder إيدير
 Insigne إنسيني;Immobile إيموبيلي;Chiesa كييزا;Verratti فيراتي;Barella باريلا;Emerson إيمرسون;Chiellini كيليني;Di_Lorenzo دي_لورينزو;Donnarumma دوناروما;Locatelli لوكاتيلي;Belotti بيلوتي;Berardi بيراردي;Bernardeschi بيرنارديسكي
 Williams ويليامز;Olmo أولمو;Yamal يامال;Ruiz رويز;Cucurella كوكوريا;Le_Normand لو_نورمان;Simón سيمون;Oyarzabal أويارزابال;Zubimendi زوبيميندي;Merino ميرينو`.split(/[;\n]/).forEach(x => { const i = x.indexOf(' '); ARABIC[x.slice(0, i).replace(/_/g, ' ')] = x.slice(i + 1).replace(/_/g, ' '); });
-function makeEleven(r, d, team){
-  const right = pick(r, team.can), options = shuffle(r, shuffle(r, team.bench).slice(0, 3).concat(right));
-  return { kind: 'eleven', d, id: team.id, team, options, right };
+/* Lines from the back: the goalkeeper, the defence, everybody in between, and the attack. */
+const roleOf = (team, name) => { const i = team.lines.findIndex(l => l.includes(name)), n = team.lines.length; return i === n - 1 ? 'g' : i === n - 2 ? 'd' : i === 0 ? 'f' : 'm'; };
+/* Who can be asked about: at least two on the bench could have played there. */
+ELEVENS.forEach(t => {
+  const near = { d: ['d', 'dm'], m: ['m', 'mf', 'dm'], f: ['f', 'mf'] };
+  t.fits = name => t.bench.filter(x => (near[roleOf(t, name)] || []).includes(PLAYS[x]));
+  t.can = t.can.filter(x => t.fits(x).length >= 2);
+  const year = +t.title[0].match(/\d{4}/)[0]; t.d = year >= 2018 ? 0 : year >= 2010 ? 1 : 2;      // the longer ago, the harder
+});
+function makeEleven(r, team){
+  const right = pick(r, team.can), fits = shuffle(r, team.fits(right)), rest = shuffle(r, team.bench.filter(x => !fits.includes(x)));
+  return { kind: 'eleven', d: team.d, id: team.id, team, options: shuffle(r, fits.concat(rest).slice(0, 3).concat(right)), right };
+}
+
+/* ---------------- THE NEXT MOVE: where did he play after that club? ---------------- */
+function makeNext(r, d, people, pool, seen){
+  const size = {};
+  Object.keys(people).forEach(id => new Set(people[id]).forEach(c => { size[c] = (size[c] || 0) + 1; }));
+  const ids = pool.filter(id => people[id].length >= 3 && new Set(people[id]).size === people[id].length), fresh = ids.filter(id => !seen.has(id));
+  return until(() => {
+    const id = pick(r, fresh.length ? fresh : ids), path = people[id], i = int(r, 0, path.length - 2), right = path[i + 1];
+    if (d === 0 && size[right] < 15) return null;
+    /* his other clubs first: knowing that he once played there is not enough */
+    const own = shuffle(r, path.filter((c, j) => j !== i && j !== i + 1)), big = shuffle(r, Object.keys(size).filter(c => size[c] >= (d === 2 ? 8 : 20) && !path.includes(c)));
+    return { kind: 'next', d, who: id, from: path[i], options: shuffle(r, own.slice(0, 2).concat(big).slice(0, 3).concat(right)), right };
+  });
 }
 
 /* ---------------- BOTH SHIRTS: who played for these two clubs? ---------------- */
@@ -212,9 +245,15 @@ const LAWS = [
   ['holding', 2, 'A defender starts to hold the striker outside the area and is still holding him inside it.', ['Penalty', 'Free kick outside the area', 'Drop ball'], 'If the holding goes on inside the area, it’s a penalty.', 'مدافع يبدأ بشد المهاجم خارج المنطقة ويستمر في شده داخلها.', ['ركلة جزاء', 'ركلة حرة خارج المنطقة', 'إسقاط الكرة'], 'إذا استمر الشد داخل المنطقة فهي ركلة جزاء.'],
   ['off', 2, 'A defender steps off the pitch behind his own goal line to leave the striker offside. The pass comes.', ['He counts as standing on the goal line', 'He doesn’t count, so offside', 'Play stops at once'], 'A defender who leaves without permission still counts, as if he stood on the line.', 'مدافع يخرج خلف خط مرماه عمداً ليوقع المهاجم في التسلل، ثم تأتي التمريرة.', ['يُحسب كأنه على خط المرمى', 'لا يُحسب، فهو تسلل', 'يتوقف اللعب فوراً'], 'المدافع الذي يخرج دون إذن يُحسب كأنه واقف على الخط.'],
   ['goalkick', 2, 'The goalkeeper takes a goal kick, and the ball flies straight into the other team’s goal.', ['Goal', 'Goal kick for the other team', 'The kick is taken again'], 'A goal kick can score, but only against the other team.', 'الحارس ينفّذ ركلة مرمى فتدخل الكرة مباشرة مرمى الخصم.', ['هدف', 'ركلة مرمى للخصم', 'تعاد الركلة'], 'يجوز التسجيل من ركلة المرمى، لكن في مرمى الخصم فقط.'],
-  ['wall', 2, 'Four defenders make a wall. An attacker stands right next to it, touching it, when the free kick is taken.', ['Indirect free kick to the defenders', 'Play on', 'The free kick is taken again'], 'With a wall of three or more, attackers must stay one metre away.', 'أربعة مدافعين يشكلون جداراً، ومهاجم يقف ملاصقاً له لحظة تنفيذ الركلة الحرة.', ['ركلة حرة غير مباشرة للمدافعين', 'يستمر اللعب', 'تعاد الركلة الحرة'], 'مع جدار من ثلاثة أو أكثر يجب أن يبتعد المهاجمون متراً واحداً.']
+  ['wall', 2, 'Four defenders make a wall. An attacker stands right next to it, touching it, when the free kick is taken.', ['Indirect free kick to the defenders', 'Play on', 'The free kick is taken again'], 'With a wall of three or more, attackers must stay one metre away.', 'أربعة مدافعين يشكلون جداراً، ومهاجم يقف ملاصقاً له لحظة تنفيذ الركلة الحرة.', ['ركلة حرة غير مباشرة للمدافعين', 'يستمر اللعب', 'تعاد الركلة الحرة'], 'مع جدار من ثلاثة أو أكثر يجب أن يبتعد المهاجمون متراً واحداً.'],
+  ['throwown', 2, 'A defender takes a throw-in towards his goalkeeper. Nobody touches the ball, and it rolls into their own goal.', ['Corner', 'Own goal', 'Goal kick'], 'A throw-in can’t score at either end. Into your own goal it is a corner for the other team.', 'مدافع يرمي رمية تماس نحو حارسه، فلا يلمسها أحد وتدخل مرماهم.', ['ركلة ركنية', 'هدف عكسي', 'ركلة مرمى'], 'لا هدف مباشراً من رمية تماس في أي مرمى. في مرماك تكون ركنية للخصم.'],
+  ['wind', 2, 'The goalkeeper takes a goal kick in a storm. The wind blows the ball back into his own goal before anybody touches it.', ['Corner', 'Own goal', 'The kick is taken again'], 'A goal kick can only score against the other team. Here it is a corner.', 'الحارس ينفّذ ركلة مرمى في عاصفة، فتعيد الريح الكرة إلى مرماه قبل أن يلمسها أحد.', ['ركلة ركنية', 'هدف عكسي', 'تعاد الركلة'], 'ركلة المرمى تُسجَّل في مرمى الخصم فقط، وهنا تكون ركنية.'],
+  ['twice', 1, 'The goalkeeper takes a goal kick, runs after the ball and kicks it again before anybody else has touched it.', ['Indirect free kick', 'Play on', 'The goal kick is taken again'], 'Whoever takes the kick can’t play the ball again before somebody else touches it.', 'الحارس ينفّذ ركلة مرمى ثم يلحق بالكرة ويركلها ثانيةً قبل أن يلمسها غيره.', ['ركلة حرة غير مباشرة', 'يستمر اللعب', 'تعاد ركلة المرمى'], 'من ينفّذ الركلة لا يلعب الكرة ثانيةً قبل أن يلمسها لاعب آخر.'],
+  ['onefoot', 1, 'The goalkeeper saves a penalty. When it was taken, he had one foot on the line and the other in front of it.', ['The save counts', 'The penalty is taken again', 'The penalty is taken again and he is booked'], 'One foot on the line, or part of it, is enough.', 'الحارس يصد ركلة جزاء. لحظة التسديد كانت إحدى قدميه على الخط والأخرى أمامه.', ['الصدة صحيحة', 'تعاد ركلة الجزاء', 'تعاد ركلة الجزاء وينال بطاقة'], 'يكفي أن تكون قدم واحدة، أو جزء منها، على الخط.'],
+  ['pulled', 0, 'The striker is alone in front of goal, inside the area. The last defender pulls him back by the shirt.', ['Penalty and red card', 'Penalty and yellow card', 'Penalty and no card'], 'Pulling a shirt is not an attempt to play the ball, so the card stays red.', 'المهاجم وحده أمام المرمى داخل المنطقة، وآخر مدافع يشده من قميصه.', ['ركلة جزاء وبطاقة حمراء', 'ركلة جزاء وبطاقة صفراء', 'ركلة جزاء دون بطاقة'], 'شد القميص ليس محاولة للعب الكرة، فتبقى البطاقة حمراء.'],
+  ['offcorner', 0, 'A corner goes straight to an attacker who stands alone on the goal line, behind every defender. He scores.', ['Goal', 'Offside', 'The corner is taken again'], 'There is no offside straight from a corner.', 'ركلة ركنية تصل مباشرة إلى مهاجم يقف وحده على خط المرمى خلف كل المدافعين، فيسجل.', ['هدف', 'تسلل', 'تعاد الركنية'], 'لا تسلل مباشرة من ركلة ركنية.']
 ].map(x => ({ id: x[0], d: x[1], en: { s: x[2], o: x[3], f: x[4] }, ar: { s: x[5], o: x[6], f: x[7] } }));
-function makeLaw(r, d, law){ return { kind: 'law', d, id: law.id, law, options: shuffle(r, [0, 1, 2]), right: 0 }; }
+function makeLaw(r, law){ return { kind: 'law', d: law.d, id: law.id, law, options: shuffle(r, [0, 1, 2]), right: 0 }; }
 
-return { COLOURS, NAMES, SAYS, TELLS, ELEVENS, ARABIC, LAWS, tableOf, scoresFor, orders, makeShirts, makeOrder, makeTable, makeLiars, makeEleven, makeBoth, makeLaw };
+return { COLOURS, NAMES, SAYS, TELLS, ELEVENS, ARABIC, LAWS, tableOf, scoresFor, orders, makeShirts, makeOrder, makeTable, makeLiars, makeEleven, makeNext, makeBoth, makeLaw };
 });

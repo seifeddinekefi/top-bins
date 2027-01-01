@@ -1,29 +1,28 @@
 /* EL MAESTRO, the rules. A football IQ test played as a match: the order of the challenges, the goals, the shouts and the
-   IQ. Pure logic, no screen and no clock. The live challenges are made in maestro-play.js, half-time in maestro-logic.js. */
+   notebook. Pure logic, no screen and no clock. The live challenges are made in maestro-play.js, half-time in maestro-logic.js and
+   the IQ itself in maestro-iq.js. */
 (function(root, factory){
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.TB_MAESTRO = factory();
-})(typeof self !== 'undefined' ? self : this, function(){
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./maestro-iq.js'));
+  else root.TB_MAESTRO = factory(root.TB_MAESTRO_IQ);
+})(typeof self !== 'undefined' ? self : this, function(IQ){
 'use strict';
 
 const RULES = {
   ROW: 2,                              // right answers in a row for a goal, wrong ones in a row to let one in
   BONUS: 2,                            // seconds won for the second half with each right answer at half-time
   SHOUTS: 3,                           // how often a teammate shouts an answer in a match
-  START: 1,                            // the first challenges are normal, not easy
   TRUTH: { smart: 0.9, guess: 0.5, wrong: 0.1 },         // how often each kind of teammate is right
   /* time to answer. The killer pass has none: play goes on and the moment passes. */
-  SECONDS: { track: [9, 9, 9], var: [12, 10, 8], plan: [24, 22, 24], blind: [5, 4.5, 4], shirts: [35, 40, 45], order: [45, 50, 55], table: [50, 55, 60], liars: [45, 50, 55],
-    eleven: [20, 18, 16], both: [18, 17, 16], law: [20, 18, 18], odd: [16, 15, 14], coach: [22, 20, 18], name: [20, 20, 20] },
+  SECONDS: { track: [9, 9, 9], var: [12, 10, 8], plan: [24, 22, 24], blind: [5, 4.5, 4], shirts: [40, 45, 50], order: [45, 50, 55], table: [50, 55, 60], liars: [45, 50, 55],
+    eleven: [20, 20, 20], next: [18, 18, 18], both: [18, 17, 16], law: [20, 18, 18], odd: [16, 15, 14], coach: [22, 20, 18], name: [20, 20, 20] },
   CLUE: 4                              // name him: seconds until the next clue
 };
 const SKILL = { track: 'eyes', var: 'eyes', blind: 'eyes', plan: 'logic', shirts: 'logic', order: 'logic', table: 'logic', liars: 'logic',
-  eleven: 'knowledge', both: 'knowledge', law: 'knowledge', name: 'knowledge', odd: 'knowledge', killer: 'decisions', coach: 'decisions' };
+  eleven: 'knowledge', both: 'knowledge', next: 'knowledge', law: 'knowledge', name: 'knowledge', odd: 'knowledge', killer: 'decisions', coach: 'decisions' };
 const SKILLS = ['eyes', 'logic', 'knowledge', 'decisions'];
-const WEIGHT = [1, 1.4, 1.8];
 const HALF = 5, SECOND = 9, LAST = 12;                       // where the match stops for half-time, the second half and the last minute
 const MINUTES = [6, 15, 24, 33, 42, 45, 45, 45, 45, 56, 68, 80, 90];
-const CAN_SHOUT = ['var', 'eleven', 'both', 'law', 'name', 'odd', 'coach'];
+const CAN_SHOUT = ['var', 'eleven', 'both', 'next', 'law', 'name', 'odd', 'coach'];
 
 /* ---------------- Small tools. r is a random function, so tests can repeat a match. ---------------- */
 const between = (r, a, b) => a + r() * (b - a);
@@ -81,18 +80,19 @@ function newMates(r){
   const kinds = shuffle(r, ['smart', 'wrong', 'guess']);
   return MATES.map((id, i) => ({ id, kind: kinds[i], right: 0, said: 0 }));
 }
-function newMatch(r, mates){
+/* past: the answers of the matches before this one, so that the level fits the player from the first challenge */
+function newMatch(r, mates, past){
   const live = shuffle(r, ['killer', 'track', 'var', 'plan', 'killer']);
-  const half = shuffle(r, ['shirts', pick(r, ['order', 'table', 'liars'])]).concat(shuffle(r, ['eleven', 'both', 'law']).slice(0, 2));
+  const half = shuffle(r, ['shirts', pick(r, ['order', 'table', 'liars'])]).concat(shuffle(r, ['eleven', pick(r, ['both', 'next']), 'law']).slice(0, 2));
   const plan = live.concat(half, shuffle(r, ['blind', 'coach', pick(r, ['name', 'odd'])]), ['last']);
   const can = plan.map((k, i) => (CAN_SHOUT.includes(k) ? i : -1)).filter(i => i >= 0);
   const who = shuffle(r, mates.map(m => m.id)), shouts = {};
   shuffle(r, can).slice(0, RULES.SHOUTS).forEach((i, n) => { shouts[i] = who[n]; });
-  return { plan, shouts, at: 0, us: 0, them: 0, good: 0, bad: 0, level: RULES.START, bonus: 0, log: [], over: false, pens: false };
+  return { plan, shouts, at: 0, us: 0, them: 0, good: 0, bad: 0, bonus: 0, log: [], answers: [], past: [].concat(...(past || []).slice(1 - IQ.KEEP)), over: false, pens: false };
 }
 const part = m => (m.pens ? 'pens' : m.at < HALF ? 'first' : m.at < SECOND ? 'half' : m.at < LAST ? 'second' : 'last');
 const minute = m => MINUTES[Math.min(m.at, LAST)];
-const difficulty = m => (m.plan[m.at] === 'last' && !m.pens ? 2 : Math.max(0, Math.min(2, Math.round(m.level))));
+const difficulty = (m, kind) => (m.plan[m.at] === 'last' && !m.pens ? 2 : IQ.level(kind || m.plan[m.at], m.past.concat(m.answers)));
 const seconds = (m, c) => (RULES.SECONDS[c.kind] || [0, 0, 0])[c.d] + (m.at >= SECOND ? m.bonus : 0);
 
 /* What a teammate shouts for this challenge: { who, says } or null. */
@@ -102,16 +102,18 @@ function shout(r, m, c, mates){
   const truth = r() < RULES.TRUTH[mate.kind];
   return { who, says: truth ? c.right : pick(r, c.options.filter(o => o !== c.right)) };
 }
-/* left: the share of the time that was left, 0 to 1. Returns what happened: { ok, goal: 'us' | 'them' | null }. */
-function answer(m, c, ok, left, said, mates){
-  const where = part(m), entry = { kind: c.kind, d: c.d, ok, left: Math.max(0, Math.min(1, left || 0)), where };
+/* share: how much of it was right, when it was not all (two of three men). unseen: clues that were still hidden.
+   Returns what happened: { ok, goal: 'us' | 'them' | null }. */
+function answer(m, c, ok, said, mates, share, unseen){
+  const where = part(m), entry = { kind: c.kind, d: c.d, ok, where };
+  /* with a shout in the ear a right answer says less: it counts like a choice between two */
+  m.answers.push([c.kind, c.d, ok ? 1 : share || 0, said ? 2 : (c.options || []).length, unseen || 0]);
   if (said){
     const mate = mates.find(x => x.id === said.who), truth = said.says === c.right;
     mate.said++; if (truth) mate.right++;
     Object.assign(entry, { who: said.who, truth, followed: said.followed });
   }
   m.log.push(entry);
-  m.level = Math.max(0, Math.min(2, m.level + (ok ? 0.5 : -0.5)));
   let goal = null;
   if (where === 'half'){ if (ok) m.bonus += RULES.BONUS; }
   else if (where === 'last' || where === 'pens') goal = ok ? 'us' : 'them';
@@ -130,28 +132,19 @@ function step(m){
 }
 
 /* ---------------- The football IQ ---------------- */
-const worth = e => (e.ok ? WEIGHT[e.d] * (0.75 + 0.25 * e.left) : 0);
-const percent = list => (list.length ? Math.round(100 * list.reduce((s, e) => s + (e.ok ? 0.75 + 0.25 * e.left : 0), 0) / list.length) : 0);
-function result(m){
-  const n = m.log.length, s = n ? m.log.reduce((a, e) => a + worth(e), 0) / (n * 1.4) : 0;
-    /* decisions: also the moments with a shout and the last minute */
-  const of = skill => percent(m.log.filter(e => SKILL[e.kind] === skill || (skill === 'decisions' && (e.who || e.where === 'last' || e.where === 'pens'))));
-  const out = { iq: Math.max(60, Math.min(160, Math.round(60 + 85 * s))), won: m.us > m.them };
-  SKILLS.forEach(k => { out[k] = of(k); });
-  return out;
-}
-const LEVELS = [80, 100, 120, 140];
+const result = (m, before) => Object.assign(IQ.report((before || []).concat([m.answers]), SKILLS, SKILL), { won: m.us > m.them });
+const LEVELS = [85, 100, 115, 130];
 const levelOf = iq => LEVELS.filter(x => iq >= x).length;
 
 /* What the scout noticed, most telling first: keys for the sentences in maestro-text.js. */
 function scout(m){
   const rate = f => { const l = m.log.filter(f); return l.length ? l.filter(e => e.ok).length / l.length : null; };
   const notes = [], fooled = m.log.find(e => e.who && e.followed && !e.truth && !e.ok), last = m.log.find(e => e.where === 'last' || e.where === 'pens');
-  const groups = { killer: ['killer'], track: ['track'], var: ['var'], blind: ['blind'], logic: ['shirts', 'order', 'table', 'liars', 'plan'], ball: ['eleven', 'both', 'name', 'odd'], law: ['law'] };
+  const groups = { killer: ['killer'], track: ['track'], var: ['var'], blind: ['blind'], logic: ['shirts', 'order', 'table', 'liars', 'plan'], ball: ['eleven', 'both', 'next', 'name', 'odd'], law: ['law'] };
   const by = Object.keys(groups).map(k => [k, rate(e => groups[k].includes(e.kind))]);
   const best = by.filter(x => x[1] === 1).map(x => x[0]), worst = by.filter(x => x[1] === 0).map(x => x[0]);
   best.slice(0, 2).forEach(k => notes.push({ key: k + 'Good' }));
-  if (worst.length) notes.push({ key: worst[0] + 'Bad' });
+  worst.slice(0, 2).forEach(k => notes.push({ key: k + 'Bad' }));
   if (fooled) notes.push({ key: 'fooled', who: fooled.who });
   else if (m.log.some(e => e.who && !e.truth && e.ok)) notes.push({ key: 'notFooled', who: m.log.find(e => e.who && !e.truth && e.ok).who });
   if (last) notes.push({ key: last.ok ? 'lastGood' : 'lastBad' });

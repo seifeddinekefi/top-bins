@@ -4,10 +4,10 @@
 (function(){
 'use strict';
 const { L, getLang, isRTL } = window.TB_I18N;
-const TB = window.TB, M = window.TB_MYSTERY, E = window.TB_MAESTRO, P = window.TB_MAESTRO_PLAY, G = window.TB_MAESTRO_LOGIC, V = window.TB_MAESTRO_PITCH, SCENES = window.TB_MAESTRO_SCENES, X = window.TB_MAESTRO_TEXT, D = window.TB_MAESTRO_DATA, MOMENTS = window.TB_MAESTRO_COACH;
+const TB = window.TB, M = window.TB_MYSTERY, E = window.TB_MAESTRO, IQ = window.TB_MAESTRO_IQ, P = window.TB_MAESTRO_PLAY, G = window.TB_MAESTRO_LOGIC, V = window.TB_MAESTRO_PITCH, SCENES = window.TB_MAESTRO_SCENES, X = window.TB_MAESTRO_TEXT, D = window.TB_MAESTRO_DATA, MOMENTS = window.TB_MAESTRO_COACH;
 const { $, esc, toast, loadJSON, saveJSON, pick, Sound, Confetti } = TB;
 
-const STORE = 'rakcha_maestro_v1';                             // { mates, best, played, won, known: { kind: 1 } }
+const STORE = 'rakcha_maestro_v2';                             // { mates, best, played, won, known: { kind: 1 }, past: [the answers of each match] }
 const SHIRTS = [9, 10, 11, 7], PLANNED = [6, 8, 10, 7, 11, 4, 5];            // shirt numbers: runners, and the build-up
 const rnd = Math.random;
 const calm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -24,7 +24,7 @@ const clubOf = key => w(D.clubs[key]);
 const mateName = id => w(X.MATES[id]);
 
 /* ---------------- What the phone remembers ---------------- */
-let saved = Object.assign({ mates: null, best: 0, played: 0, won: 0, known: {} }, loadJSON(STORE, null));
+let saved = Object.assign({ mates: null, best: 0, played: 0, won: 0, known: {}, past: [] }, loadJSON(STORE, null));
 if (!Array.isArray(saved.mates) || saved.mates.length !== 3) saved.mates = E.newMates(rnd);
 const save = () => saveJSON(STORE, saved);
 
@@ -60,21 +60,22 @@ function make(kind, d){
   if (kind === 'order') return G.makeOrder(rnd, d);
   if (kind === 'table') return G.makeTable(rnd, d);
   if (kind === 'liars') return G.makeLiars(rnd, d);
-  if (kind === 'eleven'){ const t = order('emeleven', G.ELEVENS)[0]; TB.seen.add('emeleven', t.id); return G.makeEleven(rnd, d, t); }
-  if (kind === 'law'){ const q = order('emlaw', level3(G.LAWS, d))[0]; TB.seen.add('emlaw', q.id); return G.makeLaw(rnd, d, q); }
+  if (kind === 'eleven'){ const t = order('emeleven', level3(G.ELEVENS, d))[0]; TB.seen.add('emeleven', t.id); return G.makeEleven(rnd, t); }
+  if (kind === 'law'){ const q = order('emlaw', level3(G.LAWS, d))[0]; TB.seen.add('emlaw', q.id); return G.makeLaw(rnd, q); }
+  if (kind === 'next'){ const x = G.makeNext(rnd, d, D.people, people, seen); TB.seen.add('emstar', x.who); return x; }
   if (kind === 'both'){ const x = G.makeBoth(rnd, d, D.people, people, seen); TB.seen.add('emstar', x.right); return x; }
   if (kind === 'coach'){
     const all = order('emcoach', MOMENTS), seenOnes = TB.seen.all().emcoach || [], fresh = all.filter(x => !seenOnes.includes(x.id));
     const q = fresh.find(x => x.d === d) || fresh.sort((a, b) => Math.abs(a.d - d) - Math.abs(b.d - d))[0] || all[0];
     TB.seen.add('emcoach', q.id);
-    return E.makeCoach(rnd, d, q);
+    return E.makeCoach(rnd, q.d, q);
   }
   const x = kind === 'odd' ? E.makeOdd(rnd, d, D.people, people, seen) : E.makeName(rnd, d, D.people, people, id => M.findPlayer(id), seen);
   (kind === 'odd' ? x.options : [x.right]).forEach(id => TB.seen.add('emstar', id));
   return x;
 }
 function nextChallenge(kind){
-  c = make(kind || m.plan[m.at], E.difficulty(m));
+  c = make(kind || m.plan[m.at], E.difficulty(m, kind));
   said = c.options && E.shout(rnd, m, c, saved.mates);
   given = undefined; outcome = null; asking = false; speech = null; clues = 1; live = null;
   if (!onPitch() || saved.known[c.kind]) start(); else go('brief');      // the questions explain themselves
@@ -136,7 +137,7 @@ function settle(answer){
   ok = answer !== null && isRight(answer);
   const heard = said && speech ? Object.assign(said, { followed: answer === said.says }) : null, was = E.part(m);
   played = E.minute(m);
-  outcome = E.answer(m, c, ok, c.kind === 'killer' ? 1 : left / total, heard, saved.mates);
+  outcome = E.answer(m, c, ok, heard, saved.mates, nearly(answer), c.kind === 'name' ? c.clues - clues : 0);
   outcome.part = was;
   save();
   mood = ok ? 'good' : 'bad';
@@ -168,7 +169,8 @@ function goal(){
   later(us ? 2.1 : 2.8, () => el.remove());
 }
 function finish(){
-  const r = E.result(m);
+  const r = E.result(m, saved.past);
+  saved.past = saved.past.concat([m.answers]).slice(-IQ.KEEP);
   newBest = saved.played > 0 && r.iq > saved.best;
   saved.played++; if (r.won) saved.won++; saved.best = Math.max(saved.best, r.iq); save();
   m.result = r;
@@ -206,6 +208,13 @@ function man(path, t, kit, id, more){
 const still = (p, kit, id, more) => Object.assign({ x: p.x, y: p.y, kit, id, face: [0, kit === 'us' ? -1 : 1], run: 0, step: 0 }, more);
 const feet = p => ({ x: p.x + 0.5, y: p.y - 1 });
 const isRight = a => (c.kind === 'killer' ? a.ok : c.kind === 'track' ? c.mine.every(i => a.includes(i)) : c.kind === 'plan' ? a[a.length - 1] === c.goal && !live.cut : c.kind === 'blind' ? P.gap(a, P.at(c.mates[c.ask], c.T)) <= c.near : a === c.right);
+/* what an answer is worth for the IQ when it is not all right: most of the men, or nearly the right place */
+function nearly(a){
+  if (a === null) return 0;
+  if (c.kind === 'track') return c.mine.filter(i => a.includes(i)).length === c.mine.length - 1 ? 0.4 : 0;
+  if (c.kind === 'blind') return P.gap(a, P.at(c.mates[c.ask], c.T)) <= c.near * 1.6 ? 0.4 : 0;
+  return 0;
+}
 const show = s => pitch.draw(s);
 /* plays parts one after the other: [seconds, k => ...] */
 function film(list, done){ const next = i => (i === list.length ? done() : run(list[i][0], t => list[i][1](part01(t / list[i][0]), t), () => next(i + 1))); next(0); }
@@ -401,6 +410,7 @@ function optionText(o){
   if (c.kind === 'table') return `${c.scores[o][0]} – ${c.scores[o][1]}`;
   if (c.kind === 'liars') return w(c.men[o]);
   if (c.kind === 'eleven') return surname(o);
+  if (c.kind === 'next') return clubOf(o);
   return nameOf(o);
 }
 function choicesHTML(){
@@ -430,6 +440,7 @@ function boardHTML(){
   if (c.kind === 'liars') return card(`<ul class="em-says">${c.says.map((q, i) => { const yes = G.TELLS[q.say](c.right, i, q.x); return `<li class="${done ? (yes ? 'yes' : 'no') : ''}"><b>${esc(w(c.men[i]))}</b><span>“${esc(T('s_' + q.say, { x: q.x === null ? '' : w(c.men[q.x]) }))}”</span>${done ? `<i>${yes ? '✓' : '✗'}</i>` : ''}</li>`; }).join('')}</ul><p class="em-text">${esc(T('aLiars' + c.truths))}</p>`, null);
   if (c.kind === 'eleven') return card(`<p class="em-match">${esc(w(c.team.title))}</p><div class="em-xi" dir="ltr">${c.team.lines.map(l => `<div>${l.map(n => (n === c.right && !done ? '<span class="gap"><i>?</i></span>' : `<span class="${n === c.right ? 'was' : ''}"><i></i>${esc(surname(n))}</span>`)).join('')}</div>`).join('')}</div><p class="em-text">${esc(T('aEleven'))}</p>`, null);
   if (c.kind === 'both') return card(`<p class="em-text">${esc(T('aBoth'))}</p><div class="em-vs">${c.clubs.map(k => `<span>${window.TB_CLUBS.shield(D.clubs[k][0])}<b>${esc(clubOf(k))}</b></span>`).join('<i>+</i>')}</div>`, null);
+  if (c.kind === 'next') return card(`<p class="em-match">${esc(nameOf(c.who))}</p><div class="em-vs"><span>${window.TB_CLUBS.shield(D.clubs[c.from][0])}<b>${esc(clubOf(c.from))}</b></span><i>${isRTL() ? '←' : '→'}</i><span>${done ? window.TB_CLUBS.shield(D.clubs[c.right][0]) + `<b>${esc(clubOf(c.right))}</b>` : '<em>?</em>'}</span></div><p class="em-text">${esc(T('aNext'))}</p>`, null);
   if (c.kind === 'law') return card(`<p class="em-story">${esc(L(c.law).s)}</p><p class="em-text">${esc(T('aLaw'))}</p>`, L(c.law).f);
   if (c.kind === 'coach'){
     const q = L(c.moment);
@@ -438,7 +449,7 @@ function boardHTML(){
   if (c.kind === 'odd') return `<div class="em-card"><p class="em-text">${esc(T('aOdd'))}</p>${choicesHTML()}${step === 'shown' ? `<p class="em-fact em-club">${window.TB_CLUBS.shield(D.clubs[c.club][0])} ${esc(T('oddWas', { club: clubOf(c.club) }))}</p>` : ''}</div>`;
   return `<div class="em-card"><p class="em-text">${esc(T('aName'))}</p><ol class="em-clues" id="em-clues">${cluesHTML(step === 'shown' ? c.clues : clues)}</ol>${choicesHTML()}</div>`;
 }
-const KEY = { killer: 'Killer', track: 'Track', var: 'Var', plan: 'Plan', blind: 'Blind', shirts: 'Shirts', order: 'Order', table: 'Table', liars: 'Liars', eleven: 'Eleven', both: 'Both', law: 'Law', odd: 'Odd', name: 'Name', coach: 'Coach' };
+const KEY = { killer: 'Killer', track: 'Track', var: 'Var', plan: 'Plan', blind: 'Blind', shirts: 'Shirts', order: 'Order', table: 'Table', liars: 'Liars', eleven: 'Eleven', both: 'Both', next: 'Next', law: 'Law', odd: 'Odd', name: 'Name', coach: 'Coach' };
 const onPitch = () => ['killer', 'track', 'var', 'plan', 'blind'].includes(c.kind);
 /* Under the board: what to do, then what happened. */
 function paintAsk(){
@@ -479,10 +490,13 @@ function kickHTML(){
 }
 function overHTML(){
   const r = m.result, level = E.levelOf(r.iq);
-  const bar = k => `<div class="em-bar"><span>${esc(T(k))}</span><i><b style="width:${Math.max(2, r[k])}%"></b></i><em>${r[k]}</em></div>`;
+  /* the bars go from 55 to 145, with a mark in the middle at 100 */
+  const at = v => Math.max(2, Math.min(100, (v - 55) / 0.9)).toFixed(1), bar = k => `<div class="em-bar"><span>${esc(T(k))}</span><i><b style="width:${at(r[k])}%"></b></i><em>${r[k]}</em></div>`;
   return `<div class="em-over ${step === 'over' && m.seen ? 'done' : ''}"><div class="em-score" id="em-score">${scoreHTML()}</div>
     <h2 class="em-result ${r.won ? 'won' : ''}">${esc(T(r.won ? (saved.won === 1 ? 'won' : 'wonAgain') : 'lost'))}</h2>
-    <div class="panel em-iqbox"><p class="kicker">${esc(T('iq'))}</p><div class="em-iq" id="em-iq">${r.iq}</div><p class="em-level">${esc(w(X.LEVELS[level]))}</p>${newBest ? `<p class="em-newbest">${esc(T('newBest'))}</p>` : ''}
+    <div class="panel em-iqbox"><p class="kicker">${esc(T('iq'))}</p><div class="em-iq" id="em-iq">${r.iq}</div><p class="em-level">${esc(w(X.LEVELS[level]))}</p>
+      <div class="em-scale" role="img" aria-label="${esc(T('between', { a: r.low, b: r.high }))}"><i style="inset-inline-start:${at(r.low)}%;width:${(at(r.high) - at(r.low)).toFixed(1)}%"></i><b style="inset-inline-start:${at(r.iq)}%"></b><u>100</u></div>
+      <p class="em-sure"><b>${esc(T('between', { a: r.low, b: r.high }))}</b><br>${esc(r.matches > 1 ? T('sureMore', { n: r.n, m: r.matches, x: r.match }) : T('sureOne', { n: r.n }))}</p>${newBest ? `<p class="em-newbest">${esc(T('newBest'))}</p>` : ''}
       <div class="em-bars">${E.SKILLS.map(bar).join('')}</div></div>
     <div class="em-say" id="em-say">${coachHTML()}</div>
     <div class="em-note"><h3>${esc(T('scout'))}</h3><ul>${E.scout(m).map(n => `<li>${esc(fill(w(X.SCOUT[n.key]), { who: n.who ? mateName(n.who) : '' }))}</li>`).join('')}</ul></div>
@@ -514,7 +528,7 @@ function settleIn(){
 
 /* ---------------- Taps ---------------- */
 function begin(){
-  m = E.newMatch(rnd, saved.mates); shownScore = { us: 0, them: 0 }; outcome = null; m.nero = line(X.NERO.before);
+  m = E.newMatch(rnd, saved.mates, saved.past); shownScore = { us: 0, them: 0 }; outcome = null; m.nero = line(X.NERO.before);
   Sound.unlock(); Sound.pop(); go('kick');
   try { window.scrollTo(0, 0); } catch (e) { /* not allowed */ }
 }
