@@ -6,7 +6,11 @@
 (function(){
 'use strict';
 const UPDATES = [
-  { id: '2027-01-01-2', date: '2027-01-01', items: [
+  { id: '2027-01-01-3', date: '2027-01-01', items: [
+    { ico: '🧠', en: ['New game: El Maestro', 'Find out your football IQ in a match you play alone. Play the killer pass, judge offsides in the VAR room, solve IQ puzzles and answer football questions.'],
+      ar: ['لعبة جديدة: المايسترو', 'اعرف ذكاءك الكروي في مباراة تلعبها وحدك. مرّر الكرة القاتلة، واحكم على التسلل في غرفة الفيديو، وحلّ ألغاز الذكاء، وأجب عن أسئلة كرة القدم.'] },
+    { ico: '🏆', en: ['El Maestro: the road to the final', 'Five matches from the neighbourhood derby to the Champions League final, and your rival Nero answers every challenge too.'],
+      ar: ['المايسترو: الطريق إلى النهائي', 'خمس مباريات من ديربي الحي إلى نهائي دوري الأبطال، وخصمك نيرو يجيب عن كل تحدٍّ أيضًا.'] },
     { ico: '🧭', en: ['Career Path: 287 new footballers', 'Cruyff, Suárez, Roberto Carlos, Di María, Marmoush and many more. There are now 391 careers to guess.'],
       ar: ['مسيرة نجم: 287 لاعبًا جديدًا', 'كرويف وسواريز وروبرتو كارلوس ودي ماريا ومرموش وغيرهم الكثير. أصبح هناك 391 مسيرة للتخمين.'] },
     { ico: '🃏', en: ['Link-Up: 83 new cards', '62 footballers, 11 coaches, 8 clubs and 2 countries.'],

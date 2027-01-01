@@ -196,6 +196,7 @@ function finish(){
   save();
   try { window.scrollTo(0, 0); } catch (e) { /* not allowed */ }
   Sound.whistle('long');
+  if (TB.count) TB.count.finish();
   go('over');
   mood = r.won ? 'good' : 'bad'; sayLine = line(r.won ? X.COACH.won : X.COACH.lost); m.nero = line(r.won ? X.NERO.lost : X.NERO.won);
   render();
@@ -574,6 +575,7 @@ function begin(){
   m = E.newMatch(rnd, saved.mates, saved.past, W.rules(saved.road));
   Object.assign(m, { round, plays: [], run: 0, nero: line(round ? X.NERO.again : X.NERO.before), foeLevel: IQ.ability([].concat(...saved.past)).at + W.ROUNDS[round].nero });
   shownScore = { us: m.us, them: m.them }; outcome = null;
+  if (TB.count) TB.count.start('maestro');
   Sound.unlock(); Sound.pop(); go('kick');
   try { window.scrollTo(0, 0); } catch (e) { /* not allowed */ }
 }
@@ -615,10 +617,18 @@ root.addEventListener('pointerdown', e => {
 function open(){ turn++; step = 'intro'; m = null; TB.show('screen-maestro'); render(); }
 function leave(){
   if (window.TB_MAESTRO_PREVIEW) return open();
-  if (m && step !== 'over' && !window.confirm(T('quit'))) return;
-  turn++; m = null; step = 'intro'; TB.show('screen-home');
+  const home = () => { turn++; m = null; step = 'intro'; TB.show('screen-home'); paintHome(); };
+  if (m && step !== 'over') TB.ask('g.quitConfirm', 'g.quit', home); else home();
 }
 $('btn-em-back').addEventListener('click', leave);
+/* The card on the home page: the coach, and how far up the road you are. */
+function paintHome(){
+  if (!$('em-home-road')) return;
+  $('em-home-coach').innerHTML = COACH;
+  $('em-home-road').innerHTML = W.ROUNDS.map((x, i) => `<i class="${i < saved.road.round ? 'done' : i === saved.road.round ? 'now' : ''}">${i < saved.road.round ? '✓' : i === W.ROUNDS.length - 1 ? CUP : i + 1}</i>`).join('');
+}
+if ($('btn-em-play')) $('btn-em-play').addEventListener('click', () => { Sound.unlock(); Sound.pop(); open(); });
+paintHome();
 
 window.TB_MAESTRO_SCREEN = { open, rerender(){
   if (TB.screen() !== 'screen-maestro') return;

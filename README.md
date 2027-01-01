@@ -228,9 +228,9 @@ Think of any footballer; the Professor asks yes or no questions and names him. H
 - **What he knows** (`public/js/mind-data.js`, one row per footballer in the order of `footballers.js`): clubs, leagues, trophies, World Cup and Euro squads, position, height, matches and goals for the country, famous teammates and more. Made by a script from Wikipedia in December 2026 and not updated automatically. `tools/test-mind.js` fails if the two files stop matching.
 - **The Professor** and the screens are in `public/js/mind.js`. The score between him and you stays on the phone.
 
-## El Maestro (one phone, being built)
+## El Maestro (one player)
 
-A football IQ test played as a match: five live challenges, four questions at half-time (two IQ puzzles, two about football), three in the second half, and a last minute to risk or keep. It is not on the site yet. To try it, run `node tools/build-maestro-preview.js out.html` and open the page.
+A football IQ test played as a match: five live challenges, four questions at half-time (two IQ puzzles, two about football), three in the second half, and a last minute to risk or keep. It runs on the phone alone. `node tools/build-maestro-preview.js out.html` packs it into a single page, for trying changes before they go live.
 
 - **Rules** (`public/js/maestro-engine.js`): the order of the match, the shouts and the score. Two right answers in a row score a goal, two wrong ones let one in.
 - **The IQ** (`public/js/maestro-iq.js`): worked out like computer IQ tests do it (item response theory). Each challenge has a difficulty and a chance of luck, the last six matches count, and the screen shows the range the real value is most likely in. 100 is the middle of the scale. Speed and the match result don't count. The difficulties are our estimates: `node tools/test-maestro.js` shows with invented players how exact the result is, but only answers from real players can turn the estimates into measurements.

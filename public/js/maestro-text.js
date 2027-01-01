@@ -161,7 +161,6 @@ const UI = {
   mateRight: ['{who} was right', '{who} كان على حق'],
   mateWrong: ['{who} was wrong', '{who} كان مخطئاً'],
   copied: ['Copied. Paste it to your friends.', 'تم النسخ. الصقه لأصدقائك.'],
-  quit: ['Leave the match?', 'هل تترك المباراة؟'],
   back: ['Back', 'رجوع'],
   sound: ['Sound', 'الصوت'],
   pitch: ['The pitch', 'الملعب']

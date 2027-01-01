@@ -7,11 +7,11 @@
 const CODE = 'rakchakoura';                                             // the owner's code: https://CODE.goatcounter.com
 const SITES = ['rakchakoura.tech', 'www.rakchakoura.tech', 'top-bins.onrender.com'];
 const SCREENS = {
-  'screen-daily': 'open: daily games', 'screen-mind': 'open: mind reader', 'screen-online': 'open: online games', 'screen-stats': 'open: my stats',
+  'screen-daily': 'open: daily games', 'screen-mind': 'open: mind reader', 'screen-maestro': 'open: el maestro', 'screen-online': 'open: online games', 'screen-stats': 'open: my stats',
   'screen-ms-setup': 'open: mystery star, one phone', 'screen-quiz-setup': 'open: numbers quiz, one phone',
   'screen-ms-over': 'finish: mystery star, one phone', 'screen-quiz-final': 'finish: numbers quiz, one phone'
 };
-const NAMES = { cards: 'link-up', mystery: 'mystery star', quiz: 'numbers quiz', impostor: 'football impostor', career: 'career path', mercato: 'mercato' };
+const NAMES = { cards: 'link-up', mystery: 'mystery star', quiz: 'numbers quiz', impostor: 'football impostor', career: 'career path', mercato: 'mercato', maestro: 'el maestro' };
 const TB = window.TB;
 
 const allowed = () => CODE && SITES.includes(location.hostname) && navigator.sendBeacon && navigator.onLine !== false
@@ -48,7 +48,7 @@ function report(kind, text, where){
 if (TB) TB.count = { start, finish, report };          // the pages about the games only count the visit
 
 if (TB) TB.onShow(id => {
-  if (id !== 'screen-online-game') playing = null;
+  if (id !== 'screen-online-game' && id !== 'screen-maestro') playing = null;
   if (SCREENS[id]) send(SCREENS[id], true);
 });
 /* Only the other site's address, never the page or search on it. */
