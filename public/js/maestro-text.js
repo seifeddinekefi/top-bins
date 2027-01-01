@@ -1,0 +1,148 @@
+/* EL MAESTRO — every word on its screens, [English, Arabic], and what the coach, the rival and the scout say. */
+(function(root, factory){
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.TB_MAESTRO_TEXT = factory();
+})(typeof self !== 'undefined' ? self : this, function(){
+'use strict';
+const UI = {
+  title: ['El Maestro', 'المايسترو'],
+  sub: ['Your football IQ, tested in a match', 'اختبار ذكائك الكروي في مباراة'],
+  story: ['You are 17. You play for a small local club, and today the coach gives you your first match.', 'عمرك 17 سنة، وتلعب لنادٍ صغير في حيّك. واليوم يمنحك المدرب مباراتك الأولى.'],
+  rule1: ['Two right answers in a row and your team scores.', 'إجابتان صحيحتان متتاليتان وفريقك يسجل.'],
+  rule2: ['Two wrong in a row and they score.', 'إجابتان خاطئتان متتاليتان ويسجل الخصم.'],
+  rule3: ['Teammates will shout answers at you. Not all of them know football.', 'زملاؤك سيصرخون لك بالإجابات، وليس كلهم يفهمون في الكرة.'],
+  play: ['Play the match', 'ابدأ المباراة'],
+  best: ['Best IQ: {n}', 'أفضل ذكاء: {n}'],
+  home: ['Houma FC', 'نادي الحومة'],
+  away: ['Port United', 'اتحاد الميناء'],
+  you: ['You', 'أنت'],
+  kick: ['Kick off', 'صافرة البداية'],
+  min: ['{n}’', '{n}’'],
+  ready: ['I’m ready', 'أنا جاهز'],
+  next: ['Next', 'التالي'],
+  time: ['Time’s up!', 'انتهى الوقت!'],
+  right: ['Right!', 'صحيح!'],
+  wrong: ['Wrong!', 'خطأ!'],
+  goal: ['GOAL!', 'هدف!'],
+  goalUs: ['{team} score!', '{team} يسجل!'],
+  one: ['One more and you score', 'إجابة أخرى وتسجلون'],
+  danger: ['Careful: one more mistake and they score', 'انتبه: خطأ آخر ويسجلون'],
+  kPass: ['See the pass', 'شاهد التمريرة'],
+  hPass: ['The ball is at your feet. Only one teammate is free: a defender blocks every other pass. Tap the free one.', 'الكرة عند قدميك، وزميل واحد فقط غير مراقب، والمدافعون يقطعون كل تمريرة أخرى. اضغط على الزميل الحر.'],
+  aPass: ['Who is free?', 'من الحر؟'],
+  kOffside: ['Offside eye', 'عين التسلل'],
+  hOffside: ['Watch the player with the ring. At the moment the ball is kicked, has he already gone past the last defender? Then he is offside. Only that moment counts.', 'راقب اللاعب ذا الحلقة. إن كان قد تجاوز آخر مدافع لحظة تمرير الكرة فهو متسلل. تلك اللحظة وحدها هي المهمة.'],
+  aOffside: ['When the ball was kicked…', 'لحظة تمرير الكرة…'],
+  on: ['Onside', 'ليس تسللاً'],
+  off: ['Offside', 'تسلل'],
+  kMemory: ['Memory', 'الذاكرة'],
+  hMemory: ['Look at your team for about 3 seconds. Then one player disappears: tap the spot where he was.', 'انظر إلى فريقك نحو 3 ثوانٍ. ثم يختفي لاعب: اضغط على المكان الذي كان فيه.'],
+  look: ['Remember them!', 'احفظ أماكنهم!'],
+  aMemory: ['Where was number {n}?', 'أين كان رقم {n}؟'],
+  kQuick: ['The coach asks', 'المدرب يسأل'],
+  kOdd: ['Odd one out', 'من الغريب؟'],
+  aOdd: ['Three of them played for the same club. Who never did?', 'ثلاثة منهم لعبوا للنادي نفسه. من الذي لم يلعب له أبداً؟'],
+  oddWas: ['The club: {club}', 'النادي: {club}'],
+  kName: ['Name him', 'من هو؟'],
+  aName: ['Who played for these clubs? The sooner you answer, the better.', 'من لعب لهذه الأندية؟ كلما أجبت أسرع كان أفضل.'],
+  nextClue: ['Next clue…', 'الدليل التالي…'],
+  country: ['Country: {c}', 'البلد: {c}'],
+  kCoach: ['Coach’s call', 'قرار المدرب'],
+  was: ['Right answer: {x}', 'الإجابة الصحيحة: {x}'],
+  passWas: ['Number {n} was free', 'رقم {n} كان حراً'],
+  half: ['Half-time', 'بين الشوطين'],
+  halfText: ['Three questions from the coach. Each right answer gives you {n} more seconds for every challenge in the second half.', 'ثلاثة أسئلة من المدرب. كل إجابة صحيحة تزيد وقتك ثانيتين في كل تحدٍّ في الشوط الثاني.'],
+  second: ['Second half', 'الشوط الثاني'],
+  secondText: ['You won {n} extra seconds for each challenge.', 'الوقت الإضافي الذي ربحته في كل تحدٍّ: {n} ث.'],
+  secondNone: ['No extra time. You are on your own now.', 'لا وقت إضافياً. اعتمد على نفسك الآن.'],
+  toHalf: ['Bring them on', 'هات الأسئلة'],
+  toSecond: ['Back on the pitch', 'إلى الملعب'],
+  last: ['Last minute', 'الدقيقة الأخيرة'],
+  lastText: ['You can take one very hard question. Right, and your team scores. Wrong, and they score.', 'يمكنك قبول سؤال صعب جداً. إن أصبت سجّل فريقك، وإن أخطأت سجّل الخصم.'],
+  risk: ['Take the risk', 'أخاطر'],
+  keepWin: ['Keep the win', 'أحافظ على الفوز'],
+  keepDraw: ['Go to the penalty', 'أنتظر ركلة الترجيح'],
+  keepLoss: ['Accept the defeat', 'أقبل الخسارة'],
+  pens: ['One penalty decides it', 'ركلة واحدة تحسم المباراة'],
+  pensText: ['It is level. One last challenge: right, and you win the match. Wrong, and you lose it.', 'النتيجة تعادل. تحدٍّ أخير: إن أصبت فزت بالمباراة، وإن أخطأت خسرتها.'],
+  shoot: ['Take the penalty', 'أسدد الركلة'],
+  full: ['Full time', 'نهاية المباراة'],
+  won: ['You won your debut!', 'فزت في مباراتك الأولى!'],
+  lost: ['You lost this one', 'خسرت هذه المرة'],
+  wonAgain: ['You won!', 'فزت!'],
+  iq: ['Football IQ', 'الذكاء الكروي'],
+  newBest: ['Your best so far!', 'أفضل نتيجة لك!'],
+  eyes: ['Eyes', 'العين'],
+  knowledge: ['Knowledge', 'المعرفة'],
+  decisions: ['Decisions', 'القرارات'],
+  scout: ['The scout’s notebook', 'دفتر الكشّاف'],
+  mates: ['Who can you trust?', 'بمن تثق؟'],
+  matesText: ['They stay the same in your next match, so remember.', 'لن يتغيروا في مباراتك القادمة، فتذكّر.'],
+  record: ['right {r} of {n}', 'أصاب {r} من {n}'],
+  silent: ['nothing yet', 'لم يقل شيئاً بعد'],
+  mateRight: ['{who} was right', '{who} كان على حق'],
+  mateWrong: ['{who} was wrong', '{who} كان مخطئاً'],
+  again: ['Play again', 'مباراة أخرى'],
+  share: ['Share', 'شارك'],
+  copied: ['Copied. Paste it to your friends.', 'تم النسخ. الصقه لأصدقائك.'],
+  noCopy: ['Could not copy it on this phone.', 'تعذّر النسخ على هذا الهاتف.'],
+  shareText: ['My football IQ is {n}: “{level}”. {us}-{them} on El Maestro. Can you beat me?', 'ذكائي الكروي {n}: «{level}». النتيجة {us}-{them} في المايسترو. هل تتفوق عليّ؟'],
+  quit: ['Leave the match?', 'هل تترك المباراة؟'],
+  back: ['Back', 'رجوع'],
+  sound: ['Sound', 'الصوت'],
+  pitch: ['The pitch', 'الملعب'],
+  matePlayer: ['Teammate number {n}', 'الزميل رقم {n}']
+};
+const MATES = { sami: ['Sami', 'سامي'], bako: ['Bako', 'باكو'], tito: ['Tito', 'تيتو'] };
+const RIVAL = ['Nero', 'نيرو'];
+const LEVELS = [['Watches only the highlights', 'يشاهد الملخصات فقط'], ['Sunday league legend', 'أسطورة دوري الحارة'], ['Starting eleven', 'لاعب أساسي'], ['Captain’s brain', 'عقل القائد'], ['Football professor', 'بروفيسور الكرة']];
+
+/* Shouts. {x} is the answer the teammate believes in. */
+const SHOUTS = {
+  pass: [['Number {x}! Number {x}!', 'رقم {x}! رقم {x}!'], ['Give it to {x}, quick!', 'مررها إلى رقم {x}، بسرعة!']],
+  on: [['He’s onside, go!', 'ليس تسللاً، انطلق!'], ['Play on! Never offside!', 'أكمل! مستحيل أن يكون تسللاً!']],
+  off: [['Offside! I saw it!', 'تسلل! رأيته بعيني!'], ['He’s miles off!', 'متسلل بأمتار!']],
+  call: [['“{x}”. I saw that match!', '«{x}». شاهدت تلك المباراة!'], ['“{x}”. One hundred percent!', '«{x}». مئة بالمئة!']],
+  say: [['It’s {x}, trust me!', 'إنه {x}، ثق بي!'], ['{x}! One hundred percent!', '{x}! مئة بالمئة!']]
+};
+const COACH = {
+  hello: { en: ['Listen, kid. Eyes open, head up. Show me why I picked you.', 'Nervous? Good. Now go and play.'], ar: ['اسمع يا فتى. افتح عينيك وارفع رأسك، وأرني لماذا اخترتك.', 'متوتر؟ جيد. الآن انزل والعب.'] },
+  watch: { en: ['Head up!', 'Look first, then play!', 'Take a picture with your eyes!', 'Calm down. Think.'], ar: ['ارفع رأسك!', 'انظر أولاً ثم العب!', 'صوّرها بعينيك!', 'اهدأ. فكّر.'] },
+  ask: { en: ['Let’s see what you know.', 'Did you do your homework?', 'My grandmother knows this one.'], ar: ['لنرَ ماذا تعرف.', 'هل راجعت دروسك؟', 'جدتي تعرف هذه.'] },
+  good: { en: ['That’s why I picked you!', 'Beautiful! Did you all see that?', 'I taught him that. Me!', 'Maestro!', 'Finally, somebody who thinks!'], ar: ['لهذا اخترتك!', 'رائع! هل رأيتم هذا؟', 'أنا من علّمه هذا. أنا!', 'مايسترو!', 'أخيراً، واحد يفكّر!'] },
+  bad: { en: ['Did you even open your eyes?!', 'The ball is round. Shall we start from there?', 'I am getting too old for this.', 'Even the corner flag saw that one!', 'My heart. Somebody hold my whistle.'], ar: ['هل فتحت عينيك أصلاً؟!', 'الكرة مستديرة. هل نبدأ من هنا؟', 'كبرت على هذا العذاب.', 'حتى راية الركنية رأت هذه!', 'قلبي. فليمسك أحد صافرتي.'] },
+  late: { en: ['Hello? Is anybody home?', 'We play today, not tomorrow!'], ar: ['ألو؟ هل من أحد هنا؟', 'نلعب اليوم، لا غداً!'] },
+  trusted: { en: ['Why did you listen to {who}?!', '{who} can’t tie his own boots, and you trust him?'], ar: ['لماذا استمعت إلى {who}؟!', '{who} لا يعرف كيف يربط حذاءه، وأنت تثق به؟'] },
+  goal: { en: ['GOOOAL! Look at my team!', 'Yes! I’m not crying, you’re crying!'], ar: ['هدددف! انظروا إلى فريقي!', 'نعم! لست أبكي، أنتم تبكون!'] },
+  conceded: { en: ['No, no, no… wake up!', 'I need to sit down.'], ar: ['لا، لا، لا… استيقظوا!', 'أحتاج أن أجلس.'] },
+  halfUp: { en: ['We’re winning. Don’t get clever now.'], ar: ['نحن متقدمون. لا تتفلسف الآن.'] },
+  halfDown: { en: ['We’re losing, and the oranges are warm too.'], ar: ['نحن خاسرون، وحتى البرتقال ساخن.'] },
+  halfLevel: { en: ['All level. I’ve seen worse. Not often.'], ar: ['تعادل. رأيت أسوأ من هذا، لكن نادراً.'] },
+  last: { en: ['It’s your decision, kid. I can’t look.'], ar: ['القرار لك يا فتى. لا أستطيع النظر.'] },
+  won: { en: ['Same time tomorrow. And don’t be late.', 'I always knew it. Ask anybody.'], ar: ['غداً في الموعد نفسه، ولا تتأخر.', 'كنت أعرف ذلك دائماً. اسألوا من شئتم.'] },
+  lost: { en: ['Everybody loses. Not everybody comes back. Will you?', 'Shower. Sleep. Tomorrow we train.'], ar: ['الجميع يخسر، لكن ليس الجميع يعود. هل ستعود؟', 'استحم ونم، وغداً نتدرب.'] }
+};
+const NERO = {
+  before: { en: ['First match? Don’t worry, I’ll sign your shirt after I win.', 'You’re the new one? I thought you were the ball boy.'], ar: ['مباراتك الأولى؟ لا تقلق، سأوقّع على قميصك بعد أن أفوز.', 'أنت الجديد؟ ظننتك جامع الكرات.'] },
+  scored: { en: ['Too easy!', 'Did you see that? No, you didn’t!'], ar: ['سهلة جداً!', 'هل رأيتها؟ لا، لم ترها!'] },
+  won: { en: ['Say hello to the bench for me.'], ar: ['سلّم لي على دكة البدلاء.'] },
+  lost: { en: ['…The grass was too long. We’ll meet again.'], ar: ['…العشب كان طويلاً. سنلتقي مجدداً.'] }
+};
+const SCOUT = {
+  passGood: ['Sees passes nobody sees.', 'يرى تمريرات لا يراها أحد.'],
+  offsideGood: ['Better than VAR on offsides.', 'أدق من تقنية الفيديو في التسلل.'],
+  memoryGood: ['Remembers where everyone stands.', 'يتذكر مكان كل لاعب.'],
+  quickGood: ['Knows the record books by heart.', 'يحفظ كتب الأرقام القياسية عن ظهر قلب.'],
+  passBad: ['Passes to the other team, and looks proud of it.', 'يمرر للخصم ويبدو فخوراً بذلك.'],
+  offsideBad: ['Never trust this one with offside.', 'لا تثق به أبداً في التسلل.'],
+  memoryBad: ['Forgets his own position.', 'ينسى حتى مركزه.'],
+  quickBad: ['Has never opened a football book.', 'لم يفتح كتاباً عن الكرة في حياته.'],
+  fooled: ['Believed {who}. Nobody believes {who}.', 'صدّق {who}. لا أحد يصدّق {who}.'],
+  notFooled: ['{who} shouted nonsense, and this one didn’t listen.', 'صرخ {who} بكلام فارغ ولم يستمع إليه.'],
+  lastGood: ['Ice cold in the last minute.', 'أعصاب من جليد في الدقيقة الأخيرة.'],
+  lastBad: ['Panics in the last minute.', 'يرتبك في الدقيقة الأخيرة.'],
+  keptWin: ['Knows when to stop. That is rare.', 'يعرف متى يتوقف، وهذا نادر.'],
+  keptLoss: ['Gave up in the last minute. Why?', 'استسلم في الدقيقة الأخيرة. لماذا؟']
+};
+return { UI, MATES, RIVAL, LEVELS, SHOUTS, COACH, NERO, SCOUT };
+});

@@ -228,6 +228,15 @@ Think of any footballer; the Professor asks yes or no questions and names him. H
 - **What he knows** (`public/js/mind-data.js`, one row per footballer in the order of `footballers.js`): clubs, leagues, trophies, World Cup and Euro squads, position, height, matches and goals for the country, famous teammates and more. Made by a script from Wikipedia in December 2026 and not updated automatically. `tools/test-mind.js` fails if the two files stop matching.
 - **The Professor** and the screens are in `public/js/mind.js`. The score between him and you stays on the phone.
 
+## El Maestro (one phone, being built)
+
+A football IQ test played as a match: five visual challenges, three questions at half-time, three harder ones, and a last minute to risk or keep. It is not on the site yet. To try it, run `node tools/build-maestro-preview.js out.html` and open the page.
+
+- **Rules** (`public/js/maestro-engine.js`): makes the pass, offside and memory challenges at random, each with exactly one right answer. Two right answers in a row score a goal, two wrong ones let one in. The IQ goes from 60 to 160 and depends on difficulty and speed, never on the result.
+- **Real moments** (`public/js/maestro-coach.js`): 35 decisions by coaches, checked against match pages in January 2027. The first option is what really happened.
+- **Careers** (`public/js/maestro-data.js`): made by `node tools/build-maestro-data.js`; run it after changing `lib/career-data.js`.
+- **Teammates:** one is right nine times in ten, one is wrong nine times in ten and one is guessing. The phone remembers who is who.
+
 ## Difficulty
 
 The host picks easy, normal or hard in the room (the quiz on one phone has it too).
