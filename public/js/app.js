@@ -8,7 +8,7 @@ const { $, $$, toast, loadJSON, saveJSON, Sound } = TB;
 const STORE_SOUND = 'rakcha_sound_v1';
 const STORE_PNAME = 'rakcha_player_name_v1';
 
-let currentScreen = 'screen-home';
+let currentScreen = 'screen-home', homeScroll = 0;
 let soundOn = true;
 let hooks = [];
 
@@ -17,12 +17,14 @@ const QUIZ_MATCH_SCREENS = ['screen-quiz-handoff', 'screen-quiz-question', 'scre
 function showScreen(id){
   const prev = currentScreen;
   if (prev === id){ return; }
+  if (prev === 'screen-home') homeScroll = window.scrollY;
   currentScreen = id;
   $$('.screen').forEach(s => s.classList.toggle('active', s.id === id));
   document.body.classList.toggle('q-active', id === 'screen-quiz-question');
   if (QUIZ_MATCH_SCREENS.indexOf(id) === -1 && TB.quizHideMatchbar) TB.quizHideMatchbar();
-  try { window.scrollTo(0, 0); } catch (e) {}
   if (id === 'screen-home') TB.renderHallOfFame();
+  try { window.scrollTo(0, id === 'screen-home' ? homeScroll : 0); } catch (e) {}      // home opens where it was left
+  if ((id === 'screen-home' || id === 'screen-online') && $('ask-sheet').open) hideSheet($('ask-sheet'));      // the match it asked about has ended
   hooks.forEach(fn => { try { fn(id, prev); } catch (e) { console.error(e); } });
   syncHistory();
   keepAwake();
@@ -38,6 +40,11 @@ const BACK_BUTTONS = {
   'screen-ms-guess': 'btn-ms-guess-back', 'screen-online': 'btn-online-back', 'screen-online-game': 'btn-og-leave'
 };
 const FINISHED = ['screen-quiz-final', 'screen-ms-over'];
+if ('scrollRestoration' in history){        // showScreen does it, but a refresh still keeps its place
+  history.scrollRestoration = 'manual';
+  window.addEventListener('pagehide', () => { history.scrollRestoration = 'auto'; });
+  window.addEventListener('pageshow', () => { setTimeout(() => { history.scrollRestoration = 'manual'; }, 500); });
+}
 let backStep = !!(history.state && history.state.rakcha), closing = false;
 const openSheet = () => document.querySelector('dialog[open]');
 function syncHistory(){
@@ -47,7 +54,8 @@ function syncHistory(){
   else if (home && backStep){ closing = true; history.back(); }
 }
 function quitLocal(){
-  if (FINISHED.indexOf(currentScreen) !== -1 || window.confirm(t('g.quitConfirm'))) showScreen('screen-home');
+  const home = () => showScreen('screen-home');
+  if (FINISHED.indexOf(currentScreen) !== -1) home(); else ask('g.quitConfirm', 'g.quit', home);
 }
 window.addEventListener('popstate', () => {
   backStep = !!(history.state && history.state.rakcha);
@@ -73,6 +81,15 @@ function hideSheet(d){
   if (d.close) d.close(); else d.removeAttribute('open');
   syncHistory();
 }
+/* "Leave the match?": yes runs only if they say so. Closing the window any other way means stay. */
+let onYes = null;
+function ask(question, yesLabel, yes){
+  onYes = yes;
+  $('ask-title').textContent = t(question);
+  $('btn-ask-yes').textContent = t(yesLabel);
+  showSheet($('ask-sheet'));
+  $('btn-ask-no').focus({ preventScroll: true });
+}
 function openGame(card){
   Sound.unlock(); Sound.pop();
   $$('#game-sheet .game-info').forEach(c => { c.hidden = c.id !== card; });
@@ -80,11 +97,12 @@ function openGame(card){
 }
 function bindSheets(){
   $$('[data-game]').forEach(b => b.addEventListener('click', () => openGame(b.dataset.game)));
-  ['game-sheet', 'report-sheet', 'week-sheet', 'cup-sheet', 'news-sheet'].forEach(id => {
+  ['game-sheet', 'report-sheet', 'week-sheet', 'cup-sheet', 'news-sheet', 'ask-sheet'].forEach(id => {
     const d = $(id);
     d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-sheet-close]')) hideSheet(d); });
     d.addEventListener('close', syncHistory);                        // also closed by the Escape key
   });
+  $('btn-ask-yes').addEventListener('click', () => { const yes = onYes; onYes = null; hideSheet($('ask-sheet')); if (yes) yes(); });
   $$('#game-sheet .gc-actions .btn').forEach(b => b.addEventListener('click', () => hideSheet($('game-sheet'))));
 }
 
@@ -264,6 +282,8 @@ function init(){
 TB.show = showScreen;
 TB.showSheet = showSheet;
 TB.hideSheet = hideSheet;
+TB.ask = ask;
+TB.sheetOpen = () => !!openSheet();
 TB.screen = () => currentScreen;
 TB.onShow = onShow;
 TB.setMyTurn = setMyTurn;
