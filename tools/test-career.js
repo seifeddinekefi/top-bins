@@ -8,7 +8,7 @@ let pass = 0, fail = 0;
 function ok(cond, msg){ if (cond) pass++; else { fail++; console.log('  ✗ ' + msg); } }
 
 /* ---- data ---- */
-/* Link-Up also counts a squad place without a league match; Career Path doesn't show it. */
+/* El Último also counts a squad place without a league match; Career Path doesn't show it. */
 const SQUAD_ONLY = { chiellini: ['roma'] };
 /* And the other way round: played a cup match there, but never in the league. */
 const CUP_ONLY = { ws7fca: ['arsenal'] };
@@ -22,7 +22,7 @@ Object.keys(CAREERS).forEach(id => {
   keys.forEach(k => used.add(k));
   const sig = keys.join();
   ok(!seen.has(sig), 'path is unique: ' + id); seen.set(sig, id);
-  /* must agree with the clubs used by Mystery Star and Link-Up */
+  /* must agree with the clubs used by Mystery Star and El Último */
   const known = M.MYSTERY_PLAYERS.includes(p) ? BIG : BIG.filter(k => M.FLAGS.includes('club_' + k));     // the long list only knows the twelve biggest clubs
   ok(known.filter(k => !(SQUAD_ONLY[id] || []).includes(k)).every(k => keys.includes(k) === (p.clubs.includes(k) || (CUP_ONLY[id] || []).includes(k) || ((D.CARDS['player:' + id] || {}).more || []).includes(k))), 'big clubs match the roster: ' + id + ' ' + keys + ' / ' + p.clubs);
 });

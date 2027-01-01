@@ -19,8 +19,8 @@ const UPDATES = [
       ar: ['المايسترو: ذكاء يتعلّم', 'الإجابات الصحيحة والخاطئة من كل اللاعبين، بدون أسماء، تعلّم اللعبة الآن مدى صعوبة كل تحدٍّ.'] },
     { ico: '🧭', en: ['Career Path: 287 new footballers', 'Cruyff, Suárez, Roberto Carlos, Di María, Marmoush and many more. There are now 391 careers to guess.'],
       ar: ['مسيرة نجم: 287 لاعبًا جديدًا', 'كرويف وسواريز وروبرتو كارلوس ودي ماريا ومرموش وغيرهم الكثير. أصبح هناك 391 مسيرة للتخمين.'] },
-    { ico: '🃏', en: ['Link-Up: 83 new cards', '62 footballers, 11 coaches, 8 clubs and 2 countries.'],
-      ar: ['لينك أب: 83 بطاقة جديدة', '62 لاعبًا و11 مدربًا و8 أندية ومنتخبان.'],
+    { ico: '🃏', en: ['El Último: 83 new cards', '62 footballers, 11 coaches, 8 clubs and 2 countries.'],
+      ar: ['الأولتيمو: 83 بطاقة جديدة', '62 لاعبًا و11 مدربًا و8 أندية ومنتخبان.'],
       all: {
         en: [
           ['Clubs', 'Tottenham Hotspur, Bayer Leverkusen, Sevilla, Valencia, Fiorentina, Monaco, Benfica, Sporting CP'],

@@ -126,6 +126,10 @@ async function testStatic(){
     ok((/src="(\/guides\/[^"]+)"/.exec(page.body) || [])[1] && (await httpGet(/src="(\/guides\/[^"]+)"/.exec(page.body)[1])).headers['content-type'] === 'image/webp', 'with a picture: ' + at);
     ok(home.body.includes(`href="/${g.slug}" data-guide`) && arHome.body.includes(`href="/ar/${g.slug}" data-guide`), 'the home page links to it: ' + at);
   }
+  for (const [was, now] of [['/link-up', '/el-ultimo'], ['/ar/link-up', '/ar/el-ultimo']]){
+    const old = await httpGet(was + '?from=reel');
+    ok(old.status === 301 && old.headers.location === now + '?from=reel' && !map.body.includes(was + '<'), 'the old address sends people to the new one: ' + was);
+  }
   ok(titles.size === GUIDES.length * 2, 'every page has its own title');
   const arabic = await httpGet('/ar', { Cookie: 'rk_lang=en' });
   ok(/<html lang="ar" dir="rtl">/.test(arabic.body) && arabic.body.includes('rel="canonical" href="https://play.test/ar"') && home.body.includes('rel="canonical" href="https://play.test/"'), 'Arabic has its own address');
@@ -768,7 +772,7 @@ async function testGroupRoom(){
   cs.concat(back).forEach(c => c.close());
 }
 async function testCards(){
-  console.log('\nLink-Up card game');
+  console.log('\nEl Último card game');
   const D = require(path.join(ROOT, 'public/js/cards-data.js'));
   const { A, B, jA, jB, code } = await openRoom('cards');
   const by = { [jA.you]: A, [jB.you]: B };
@@ -981,7 +985,7 @@ async function testPlayAgain(){
   C.close(); D.close();
 }
 async function testBots(){
-  console.log('\nLink-Up against the computer');
+  console.log('\nEl Último against the computer');
   const D = require(path.join(ROOT, 'public/js/cards-data.js'));
   const A = new Client('Solo'); await A.opened;
   const lobby = (c, pred, from) => c.wait(m => m.type === 'lobby' && pred(m), 3000, from), bots = m => m.players.filter(p => p.bot);

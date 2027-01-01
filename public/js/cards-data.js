@@ -1,4 +1,4 @@
-/* LINK-UP — the football card game: cards, connections and rules, shared by the browser and the server.
+/* EL ÚLTIMO — the football card game: cards, connections and rules, shared by the browser and the server.
    Footballers come from the Mystery Star roster and cards-people.js (with the coaches); the rest is defined here. */
 (function(root, factory){
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./mystery-data.js'), require('./cards-people.js'), require('./cards-careers.js'));

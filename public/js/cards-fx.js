@@ -1,4 +1,4 @@
-/* Link-Up: what happened, shown on the table. Cards slide from a hand or the deck to where they go,
+/* El Último: what happened, shown on the table. Cards slide from a hand or the deck to where they go,
    and penalties, skips, swaps and "Last card!" get a short moment of their own.
    The page is already up to date when this runs: it only animates, so skipping it never changes the game. */
 (function(){

@@ -386,7 +386,7 @@ function renderReactions(){
   if (net.reactOpen && !bar.firstChild) bar.innerHTML = REACTIONS.map(e => `<button type="button" data-react="${e}">${e}</button>`).join('');
   if (net.reactOpen) $$('[data-react]', bar).forEach(b => b.setAttribute('aria-label', t('rx.send', { e: b.dataset.react })));
 }
-/* Pops up from the player's seat at the Link-Up table, or at the side with their name in the other games. */
+/* Pops up from the player's seat at the El Último table, or at the side with their name in the other games. */
 function popReaction(m){
   if (!REACTIONS.includes(m.e) || document.hidden || TB.screen() !== 'screen-online-game') return;
   const p = gamePlayers().find(x => x.id === m.id); if (!p) return;
@@ -487,7 +487,7 @@ function settingsChips(lb){
   };
   return now[lb.game]().concat(o.cup ? t('cu.n', { n: o.cup }) : []);
 }
-/* Link-Up hints have their own switch, in the room and in the menu during a match. */
+/* El Último hints have their own switch, in the room and in the menu during a match. */
 function hintsRow(on, host){ return setRow('💡 ' + t('cd.hints'), t(on ? 'cd.hintsOnSub' : 'cd.hintsOffSub'), switchHTML('lhints', t('cd.hints'), on, host)); }
 function openSettings(){
   const d = $('lobby-set'); if (d.hasAttribute('open')) return;
@@ -1486,7 +1486,7 @@ function quizFinalHTML(){
 }
 
 /* ============================================================
-   LINK-UP, the card game
+   EL ÚLTIMO, the card game
    ============================================================ */
 function cName(id){ return C.cardName(id, lang()); }
 const HOW_KEY = 'cd.how_', KIND_KEY = 'cd.kind_';

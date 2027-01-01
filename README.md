@@ -8,7 +8,7 @@ A bilingual (English / العربية) football party game site with five party 
 |---|---|---|
 | **🌟 Daily Star** and **🧭 Daily Career** — a new footballer to find every day. | ✅ 1 player | — |
 | **⭐ Mystery Star** — 1 v 1 "guess my secret footballer" duel. | ✅ 2 players | ✅ 2–8 players, room + QR code |
-| **🃏 Link-Up Cards** — every card must connect to the last one. | — | ✅ 2–8 players, room + QR code |
+| **🃏 El Último** — every card must connect to the last one. | — | ✅ 2–8 players, room + QR code |
 | **🕵️ Football Impostor** — one player doesn't know the secret footballer. | — | ✅ 3–8 players, room + QR code |
 | **🧭 Career Path** — name the footballer from his clubs. | — | ✅ 1–8 players (alone against computers), room + QR code |
 | **🔨 Mercato** — bid for footballers, then your teams play a cup. | — | ✅ 1–8 players, computers fill up to 4 teams |
@@ -69,7 +69,7 @@ Browsers can't read a phone's MAC address, so each browser makes a random id the
 
 ### Arriving during a match
 
-Someone who joins while a match is running waits for the next one (`room.waiting` in `server.js`). They watch the Link-Up table without seeing anyone's cards, or see who is playing in the other games. They get a seat when the host starts the next match, taking a computer's place if the table is full.
+Someone who joins while a match is running waits for the next one (`room.waiting` in `server.js`). They watch the El Último table without seeing anyone's cards, or see who is playing in the other games. They get a seat when the host starts the next match, taking a computer's place if the table is full.
 
 ### Tournament night
 
@@ -100,7 +100,7 @@ A note tells players about the latest updates. It opens by itself once on each p
 
 ### Removing players
 
-The host sees a ✕ next to each player in the room, and a 👥 button during a match. The first tap asks, the second removes. In Link-Up and the Mystery Star group hunt, a player who does nothing for three turns in a row is removed automatically (`missedTurns` in `public/js/cards-data.js`). A removed player can come back with the room code after the match and keeps their trophies.
+The host sees a ✕ next to each player in the room, and a 👥 button during a match. The first tap asks, the second removes. In El Último and the Mystery Star group hunt, a player who does nothing for three turns in a row is removed automatically (`missedTurns` in `public/js/cards-data.js`). A removed player can come back with the room code after the match and keeps their trophies.
 
 ### Losing connection
 
@@ -157,9 +157,9 @@ A 1 v 1 duel. Each player secretly picks any footballer they can think of (see [
 
 ## Being found on Google
 
-Each game has its own page with its rules and tips, in English (`/link-up`) and Arabic (`/ar/link-up`). The text is in `lib/guides.js` and the pictures in `public/guides`. Their Play button opens `/?play=link-up`, which starts that game (`PLAY` in `public/js/app.js`). `/ar` is the Arabic home page. All of them are in `/sitemap.xml`, and each page names its other language (`hreflang`). When a rule of a game changes, change its page too.
+Each game has its own page with its rules and tips, in English (`/el-ultimo`) and Arabic (`/ar/el-ultimo`). The text is in `lib/guides.js` and the pictures in `public/guides`. Their Play button opens `/?play=el-ultimo`, which starts that game (`PLAY` in `public/js/app.js`). `/ar` is the Arabic home page. A game that changed its name keeps its old address in `was`, which sends people to the new one (`/link-up` to `/el-ultimo`). All of them are in `/sitemap.xml`, and each page names its other language (`hreflang`). When a rule of a game changes, change its page too.
 
-## Link-Up Cards (online)
+## El Último (online)
 
 Play a card that connects to the last one. No card fits? Take one from the deck: if it connects you can play it, otherwise your turn passes. The first player with no cards left wins, but the last card can't be a special one (🟥 🔄 🃏 +2 🔀): with only a special card left, draw.
 
@@ -252,7 +252,7 @@ The host picks easy, normal or hard in the room (the quiz on one phone has it to
 
 - **Footballers** (Mystery Star for 3 or more, Football Impostor, Career Path): `STARS` in `public/js/mystery-data.js`. Easy is superstars only, normal is every famous name, hard leaves the superstars out and adds less famous ones. 287 footballers can be the secret one. Career Path has its own 391 careers in `lib/career-data.js`: normal uses them all, easy the superstars and `WELL_KNOWN` (137), hard everyone else (254).
 - **Quiz:** every question has a level, set in `public/js/questions-more.js`. Normal mixes all of them.
-- **Link-Up:** how well the computer plays.
+- **El Último:** how well the computer plays.
 
 The daily games are the same for everyone and keep to the 64 footballers checked by hand.
 

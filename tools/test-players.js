@@ -47,7 +47,7 @@ const id = name => M.everyone().find(e => e.en === name).id;
  ['Oliver Kahn', 'era_2010', false], ['Oliver Kahn', 'era_2000', true], ['Hakim Ziyech', 'club_chelsea', true]
 ].forEach(([who, q, want]) => ok(M.answerQuestion(q, id(who)) === want, `${who}: ${q} should be ${want}`));
 
-/* the 108 other footballers on Link-Up cards were checked one by one: both lists must agree */
+/* the 108 other footballers on El Último cards were checked one by one: both lists must agree */
 const P = require('../public/js/cards-people.js');
 P.FOOTBALLERS.forEach(([, en, , nat, clubs, leagues, won]) => {
   const e = M.everyone().find(x => S.fold(x.en) === S.fold(en));

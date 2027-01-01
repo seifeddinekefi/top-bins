@@ -1,4 +1,4 @@
-/* Footballers and coaches who are only in Link-Up (the other footballers come from mystery-data.js).
+/* Footballers and coaches who are only in El Último (the other footballers come from mystery-data.js).
    Checked against Wikipedia in December 2026 and January 2027. Clubs, leagues and achievements list only the ones that have a card.
    Footballers: [id, English, Arabic, country, clubs, leagues, achievements].
    Coaches: the same, for what they did as a coach, plus the national teams they coached. */

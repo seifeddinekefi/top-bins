@@ -11,7 +11,7 @@ const SCREENS = {
   'screen-ms-setup': 'open: mystery star, one phone', 'screen-quiz-setup': 'open: numbers quiz, one phone',
   'screen-ms-over': 'finish: mystery star, one phone', 'screen-quiz-final': 'finish: numbers quiz, one phone'
 };
-const NAMES = { cards: 'link-up', mystery: 'mystery star', quiz: 'numbers quiz', impostor: 'football impostor', career: 'career path', mercato: 'mercato', maestro: 'el maestro' };
+const NAMES = { cards: 'el ultimo', mystery: 'mystery star', quiz: 'numbers quiz', impostor: 'football impostor', career: 'career path', mercato: 'mercato', maestro: 'el maestro' };
 const TB = window.TB;
 
 const allowed = () => CODE && SITES.includes(location.hostname) && navigator.sendBeacon && navigator.onLine !== false

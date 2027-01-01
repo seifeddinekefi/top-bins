@@ -1,5 +1,5 @@
 'use strict';
-/* Link-Up: card connections, rules engine and full simulated matches. Run: node tools/test-cards.js */
+/* El Último: card connections, rules engine and full simulated matches. Run: node tools/test-cards.js */
 const D = require('../public/js/cards-data.js');
 const G = require('../lib/cards-game.js');
 let pass = 0, fail = 0;
@@ -221,5 +221,5 @@ for (let k = 0; k < 300; k++){
   ok(around([four[0], { id: 'b', out: true }, four[2]], 'b').length === 2, 'someone who was removed still sees the table');
   ok(['player', 'wild'].every(kind => say({ kind: 'play', by: 'a' }, { kind }) === null) && say({ kind: 'draw', by: 'a', drawn: 1 }) === null, 'ordinary moves stay quiet');
 }
-console.log(`Link-Up cards: ${pass} passed, ${fail} failed`);
+console.log(`El Último cards: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

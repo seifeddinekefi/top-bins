@@ -1,7 +1,7 @@
 {
   "name": "rakcha-kouraa",
   "version": "2.0.0",
-  "description": "RAKCHA KOURAA — bilingual football party games: two daily games, Mystery Star, Link-Up, Football Impostor, Career Path and Numbers Quiz. Local pass-and-play and online rooms (phones join by QR/code).",
+  "description": "RAKCHA KOURAA — bilingual football party games: two daily games, Mystery Star, El Último, Football Impostor, Career Path and Numbers Quiz. Local pass-and-play and online rooms (phones join by QR/code).",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
