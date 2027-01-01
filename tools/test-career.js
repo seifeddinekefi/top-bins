@@ -1,7 +1,7 @@
 'use strict';
 /* Career Path data and rules. Run: node tools/test-career.js */
 const G = require('../lib/career-game.js');
-const { CLUBS, CAREERS } = require('../lib/career-data.js');
+const { CLUBS, CAREERS, WELL_KNOWN } = require('../lib/career-data.js');
 const M = require('../public/js/mystery-data.js');
 const D = require('../public/js/cards-data.js');
 let pass = 0, fail = 0;
@@ -10,6 +10,8 @@ function ok(cond, msg){ if (cond) pass++; else { fail++; console.log('  ✗ ' + 
 /* ---- data ---- */
 /* Link-Up also counts a squad place without a league match; Career Path doesn't show it. */
 const SQUAD_ONLY = { chiellini: ['roma'] };
+/* And the other way round: played a cup match there, but never in the league. */
+const CUP_ONLY = { ws7fca: ['arsenal'] };
 const seen = new Map(), used = new Set();
 const BIG = Object.keys(D.CARDS).filter(id => id.startsWith('club:')).map(id => id.slice(5));
 Object.keys(CAREERS).forEach(id => {
@@ -22,10 +24,14 @@ Object.keys(CAREERS).forEach(id => {
   ok(!seen.has(sig), 'path is unique: ' + id); seen.set(sig, id);
   /* must agree with the clubs used by Mystery Star and Link-Up */
   const known = M.MYSTERY_PLAYERS.includes(p) ? BIG : BIG.filter(k => M.FLAGS.includes('club_' + k));     // the long list only knows the twelve biggest clubs
-  ok(known.filter(k => !(SQUAD_ONLY[id] || []).includes(k)).every(k => keys.includes(k) === (p.clubs.includes(k) || ((D.CARDS['player:' + id] || {}).more || []).includes(k))), 'big clubs match the roster: ' + id + ' ' + keys + ' / ' + p.clubs);
+  ok(known.filter(k => !(SQUAD_ONLY[id] || []).includes(k)).every(k => keys.includes(k) === (p.clubs.includes(k) || (CUP_ONLY[id] || []).includes(k) || ((D.CARDS['player:' + id] || {}).more || []).includes(k))), 'big clubs match the roster: ' + id + ' ' + keys + ' / ' + p.clubs);
 });
 Object.keys(CLUBS).forEach(k => ok(used.has(k) && /[\u0600-\u06FF]/.test(CLUBS[k][1]), 'club is used and has an Arabic name: ' + k));
-ok(G.STARS.length >= 40, 'plenty of footballers');
+const easy = G.STARS.filter(id => M.STARS.easy.includes(id) || WELL_KNOWN.includes(id));
+ok(WELL_KNOWN.every(id => CAREERS[id] && !M.STARS.easy.includes(id)) && new Set(WELL_KNOWN).size === WELL_KNOWN.length, 'the household names have a career and are listed once');
+ok(easy.length >= 100 && G.STARS.length - easy.length >= 100, 'ten long games at every level without a repeat');
+ok(G.STARS.length <= 400, 'a phone remembers 400 footballers (LIMIT in fresh.js, seen in core.js): raise both before adding more');
+ok(new Set(Object.values(CLUBS).map(c => c[0])).size === Object.keys(CLUBS).length && new Set(Object.values(CLUBS).map(c => c[1])).size === Object.keys(CLUBS).length, 'no two clubs share a name');
 
 /* ---- rules ---- */
 const fresh = n => G.create(['a', 'b', 'c'].slice(0, n || 3), ['zidane', 'figo']);

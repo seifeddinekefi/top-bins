@@ -180,6 +180,186 @@ Rangers|trim 1b458f fff
 Sion|halves fff d5001c
 Standard Liège|trim d5001c fff
 Shandong Taishan|trim f26522 fff
+Adana Demirspor|stripes 0a2a5e 6cabdd
+AEK Athens|trim ffe100 111
+Al Ahli (Qatar)|trim 00843d fff
+AIK|trim 111 ffe100
+Albacete|trim fff 111
+Almería|stripes d5001c fff
+Club América|trim ffe667 0a2a5e
+América Mineiro|stripes 00843d 111
+Amiens|trim fff 111
+Royal Antwerp|trim d5001c fff
+Ascoli|stripes fff 111
+Atalanta|stripes 1d5ba4 111
+ATK|stripes d5001c fff
+Atlas|halves d5001c 111
+Bari|trim fff d5001c
+Barnsley|trim d5001c fff
+Beerschot|trim 5b2d82 fff
+Benevento|stripes ffe100 d5001c
+Benfica|trim e2001a fff
+Real Betis|stripes 00843d fff
+Athletic Bilbao|stripes d5001c fff
+Blackpool|trim f26522 fff
+Bolton Wanderers|trim fff 0a2a5e
+Brentford|stripes d5001c fff
+Brighton|stripes 0057b8 fff
+Bristol City|trim d5001c fff
+Club Brugge|stripes 0a4fa3 111
+Budućnost|trim 0a4fa3 fff
+Burnley|sides 6c1d45 99d6ea
+Caen|halves 0a4fa3 d5001c
+Cagliari|halves a50044 0a2a5e
+Cardiff City|trim 0a4fa3 fff
+Castellón|stripes fff 111
+Celta Vigo|trim 8ac3ee d5001c
+Cerezo Osaka|trim e5007e 0a2a5e
+Cesena|trim fff 111
+Charleroi|stripes 111 fff
+Charlotte FC|trim 1a85c8 111
+Charlton Athletic|trim d5001c fff
+Chievo|trim ffe100 0a4fa3
+Clermont|trim b5121b 0a2a5e
+Cobreloa|trim f26522 fff
+Colo-Colo|trim fff 111
+Copenhagen|trim fff 0a4fa3
+Coventry City|trim 6cabdd fff
+Cremonese|stripes b5121b 9a9a9a
+CSKA Moscow|halves d5001c 0a2a5e
+Danubio|band fff 111
+Defensa y Justicia|trim ffe100 00843d
+Deportivo La Coruña|stripes 0a4fa3 fff
+Dijon|trim d5001c fff
+Dukla Prague|trim ffe100 b5121b
+Dynamo Moscow|trim 0a4fa3 fff
+Go Ahead Eagles|stripes d5001c ffe100
+San Jose Earthquakes|trim 0a4fa3 111
+Elche|chief fff 00843d
+Empoli|trim 0a4fa3 fff
+Esbjerg|stripes 0a4fa3 fff
+Espérance de Tunis|stripes ffe100 d5001c
+Estudiantes|stripes d5001c fff
+Al-Ettifaq|trim 00843d d5001c
+Figueirense|stripes 111 fff
+Fortaleza|stripes 0a4fa3 d5001c
+Eintracht Frankfurt|stripes 111 d5001c
+Greuther Fürth|stripes fff 00843d
+Genoa|halves b5121b 0a2a5e
+Getafe|trim 0057b8 fff
+Girona|stripes d5001c fff
+Granada|stripes b5121b fff
+Guadalajara|stripes d5001c fff
+Vitória Guimarães|trim fff 111
+Hajduk Split|trim fff 0a4fa3
+Hércules|stripes 0a4fa3 fff
+Hertha Berlin|stripes 0a4fa3 fff
+Hoffenheim|trim 1c63b7 fff
+Hull City|stripes f5a12d 111
+Huracán|trim fff d5001c
+Instituto|stripes d5001c fff
+Júbilo Iwata|trim 6cabdd fff
+Al Jazira|halves 111 d5001c
+Atlético Junior|stripes d5001c fff
+Juventude|stripes 00843d fff
+Fatih Karagümrük|trim d5001c 111
+Kashima Antlers|trim b5121b 0a2a5e
+Kashiwa Reysol|trim ffe100 111
+Kawasaki Frontale|trim 1a9ad7 111
+Kayserispor|halves ffe100 d5001c
+Köln|base fff d5001c
+Kuban Krasnodar|trim ffe100 00843d
+Kyoto Purple Sanga|trim 5b2d82 fff
+Lecce|stripes ffe100 d5001c
+RB Leipzig|trim fff d5001c
+León|trim 00843d fff
+Levante|stripes 0a4fa3 a50044
+Lokomotiv Moscow|halves d5001c 00843d
+Mainz 05|trim d5001c fff
+Waldhof Mannheim|trim 0a4fa3 111
+Yokohama F. Marinos|trim 0a4fa3 d5001c
+Marítimo|stripes 00843d d5001c
+Independiente Medellín|trim d5001c 0a2a5e
+Melbourne Heart|stripes d5001c fff
+Melbourne Victory|trim 0a2a5e fff
+Middlesbrough|chief d5001c fff
+Midtjylland|trim 111 d5001c
+Millonarios|trim 0a4fa3 fff
+Mumbai City|trim 6cabdd fff
+1860 Munich|trim 6cabdd fff
+Nacional (Uruguay)|trim fff 0a4fa3
+Nagoya Grampus|trim d5001c f5a12d
+Notts County|stripes 111 fff
+Nürnberg|trim 8a0f2a fff
+Kickers Offenbach|trim d5001c fff
+Osasuna|trim d5001c 0a2a5e
+Real Oviedo|trim 0a4fa3 fff
+Oxford United|trim ffe100 0a2a5e
+Pachuca|stripes 0a4fa3 fff
+Palermo|trim f4a6c6 111
+Palmeiras|trim 00703c fff
+Athletico Paranaense|stripes d5001c 111
+Partizan|stripes 111 fff
+Peñarol|stripes ffe100 111
+Piacenza|trim d5001c fff
+Pisa|stripes 0a2a5e 111
+Portsmouth|trim 0a4fa3 fff
+Racing Club|stripes 8ac3ee fff
+Rayo Vallecano|band fff d5001c
+Al-Rayyan|stripes d5001c 111
+Reading|stripes 0a4fa3 fff
+Recreativo|stripes 0a4fa3 fff
+Red Star Belgrade|stripes d5001c fff
+Reims|sides d5001c fff
+New England Revolution|trim 0a2a5e d5001c
+Rio Ave|stripes 00843d fff
+Rosario Central|stripes 0a2a5e ffe100
+Rosenborg|trim fff 111
+Rubin Kazan|trim 8a0f2a 00843d
+San Lorenzo|stripes 0a2a5e d5001c
+Consadole Sapporo|stripes d5001c 111
+Saprissa|trim 5b1a3a fff
+Seattle Sounders|trim 5d9732 0a4fa3
+Servette|trim 8a0f2a fff
+Al-Shabab|stripes fff 111
+Shakhtar Donetsk|stripes f26522 111
+Sharjah|trim fff d5001c
+Sheffield United|stripes d5001c fff
+Shimizu S-Pulse|trim f5a12d 0a4fa3
+Sochaux|trim ffe100 0a2a5e
+Spartak Moscow|chief d5001c fff
+Sparta Rotterdam|stripes d5001c fff
+Stade Tunisien|stripes d5001c 00843d
+Steaua București|halves d5001c 0a4fa3
+St. Pauli|trim 5b3a1e fff
+Strasbourg|trim 0095da fff
+Sunderland|stripes d5001c fff
+Dinamo Tbilisi|trim 0a4fa3 fff
+Torino|trim 7a1c30 fff
+Toronto FC|trim b5121b 9a9a9a
+Troyes|trim 0a4fa3 fff
+Sint-Truiden|trim ffe100 0a4fa3
+Twente|trim d5001c fff
+Udinese|stripes fff 111
+Bayer Uerdingen|halves 0a4fa3 d5001c
+Valladolid|stripes 5b2d82 fff
+Vasco da Gama|band 111 fff
+Vejle|trim d5001c fff
+Vélez Sarsfield|trim fff 0a4fa3
+Venezia|trim 111 f26522
+Tokyo Verdy|trim 00843d fff
+Hellas Verona|trim 0a2a5e ffe100
+Vitesse|stripes ffe100 111
+Vitória (Brazil)|halves d5001c 111
+Western Sydney Wanderers|stripes d5001c 111
+Watford|trim fbee23 111
+Sheffield Wednesday|stripes 0a4fa3 fff
+West Bromwich Albion|stripes 0a2a5e fff
+Wigan Athletic|stripes 1d59af fff
+Wolverhampton Wanderers|trim fdb913 231f20
+Wydad Casablanca|trim d5001c fff
+Željezničar|trim 0a4fa3 fff
+Zenit Saint Petersburg|trim 0095da fff
 `.trim().split('\n').forEach(row => { const [name, kit] = row.split('|'); KITS[name] = kit.split(' '); });
 
 /* name: the club's English name, whatever the language on screen. No name: the shield of a club still hidden. */

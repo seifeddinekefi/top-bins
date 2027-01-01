@@ -195,7 +195,7 @@ Players sit around a table in speaking order and can write their clue before the
 
 A footballer's clubs appear one by one, from first to last (7 seconds each). The first player to name him scores a point. A wrong guess locks you until the next club. After the last club there are 15 seconds left. A match has 5, 7 or 10 footballers; most points wins, and players level at the top share the win.
 
-Clubs are in `lib/career-data.js` (checked against Wikipedia in December 2026; later moves are found automatically, see **Keeping the data right**). The timings are in `RULES` in `lib/career-game.js`. Players are only ever sent the clubs already on the table. The shields are drawn in each club's colours by `public/js/club-kits.js`; they are not real logos.
+Clubs are in `lib/career-data.js` (checked against Wikipedia in December 2026; the 287 added on 1 January 2027 were also compared with Wikidata; later moves are found automatically, see **Keeping the data right**). The timings are in `RULES` in `lib/career-game.js`. Players are only ever sent the clubs already on the table. The shields are drawn in each club's colours by `public/js/club-kits.js`; they are not real logos.
 
 The journey on screen (the shirt that changes colours, the road and the reveal) is `public/js/journey.js`, shared with the daily games. Computer players for this game and Numbers Quiz are in `lib/party-bots.js`: the level sets how close their numbers are, and in Career Path how often they know the answer (two computers solve about 25%, 60% or 90% of footballers).
 
@@ -232,7 +232,7 @@ Think of any footballer; the Professor asks yes or no questions and names him. H
 
 The host picks easy, normal or hard in the room (the quiz on one phone has it too).
 
-- **Footballers** (Mystery Star for 3 or more, Football Impostor, Career Path): `STARS` in `public/js/mystery-data.js`. Easy is superstars only, normal is every famous name, hard leaves the superstars out and adds less famous ones. 287 footballers can be the secret one. Career Path at normal uses all of `lib/career-data.js`.
+- **Footballers** (Mystery Star for 3 or more, Football Impostor, Career Path): `STARS` in `public/js/mystery-data.js`. Easy is superstars only, normal is every famous name, hard leaves the superstars out and adds less famous ones. 287 footballers can be the secret one. Career Path has its own 391 careers in `lib/career-data.js`: normal uses them all, easy the superstars and `WELL_KNOWN` (137), hard everyone else (254).
 - **Quiz:** every question has a level, set in `public/js/questions-more.js`. Normal mixes all of them.
 - **Link-Up:** how well the computer plays.
 
@@ -242,10 +242,10 @@ The daily games are the same for everyone and keep to the 64 footballers checked
 
 In Daily Star, Daily Career, Mystery Star, Career Path and the impostor's last guess, you type any footballer's name and tap the right spelling. In Career Path and Daily Career that tap is the answer; the other games ask you to confirm. No list is shown before you type.
 
-- **Two lists.** The 64 footballers in `public/js/mystery-data.js` are checked by hand, and the daily games only use them. The file also holds 223 more that can be the secret star (`MORE_STARS` and `HARDER`), whose birth year, position and big clubs are the same in Wikipedia and Wikidata. `public/js/footballers.js` is the long list of about 17,000 that people can pick and guess from.
+- **Two lists.** The 64 footballers in `public/js/mystery-data.js` are checked by hand, and the daily games only use them. The file also holds 161 who only appear in Career Path (`CAREER_ONLY`) and 223 more that can be the secret star (`MORE_STARS` and `HARDER`), whose birth year, position and big clubs are the same in Wikipedia and Wikidata. `public/js/footballers.js` is the long list of about 17,000 that people can pick and guess from.
 - **Where it comes from.** The long list was made by a script from Wikipedia in December 2026: the big European leagues, World Cup squads since 1970 and the national teams of Algeria, Morocco, Tunisia and Egypt. Birth years, positions and big clubs of the 3,000 with the longest articles were compared with Wikidata. A club counts only after a league appearance for its first team. It is not updated automatically, and mistakes are possible. To correct someone, change their row (the format is at `addPlayers()` in `mystery-data.js`).
 - **Search.** `public/js/player-search.js` ignores accents, understands Arabic, forgives one wrong letter and shows the most famous first.
-- **Slow internet.** The long list is only downloaded when one of these games opens, then kept on the phone. Until it arrives, those 287 can be found.
+- **Slow internet.** The long list is only downloaded when one of these games opens, then kept on the phone. Until it arrives, those 448 can be found.
 
 ## Keeping the data right
 
