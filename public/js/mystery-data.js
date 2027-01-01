@@ -46,6 +46,7 @@ const NATIONS = {
   LR: { en: 'Liberia',   ar: 'ليبيريا' },
   NG: { en: 'Nigeria',   ar: 'نيجيريا' },
   SC: { en: 'Scotland',  ar: 'اسكتلندا' },
+  GA: { en: 'Gabon',     ar: 'الغابون' },
   // only secret footballers from MORE_STARS
   HU: { en: 'Hungary', ar: 'المجر' }, KR: { en: 'South Korea', ar: 'كوريا الجنوبية' }, RS: { en: 'Serbia', ar: 'صربيا' },
   CL: { en: 'Chile', ar: 'تشيلي' }, AM: { en: 'Armenia', ar: 'أرمينيا' }, JP: { en: 'Japan', ar: 'اليابان' },

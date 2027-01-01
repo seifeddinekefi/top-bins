@@ -21,7 +21,13 @@ const how = (a, b) => (D.link(a, b) || {}).how || null;
  ['player:kane', 'coach:conte', 'player_coach_club'], ['player:bounou', 'club:atletico', 'player_club'], ['player:chiellini', 'club:roma', 'player_club'],
  ['player:modric', 'player:bale', 'both_club'], ['player:kane', 'player:bale', 'both_club'], ['player:pele', 'player:beckenbauer', 'both_club'],
  ['coach:mourinho', 'player:dias', 'player_coach_club'], ['coach:deschamps', 'coach:wenger', 'both_coached'],
- ['coach:ancelotti', 'player:pele', 'player_coach_team'], ['coach:tuchel', 'player:gerrard', 'player_coach_team'], ['coach:conte', 'player:pele', null]
+ ['coach:ancelotti', 'player:pele', 'player_coach_team'], ['coach:tuchel', 'player:gerrard', 'player_coach_team'], ['coach:conte', 'player:pele', null],
+ /* January 2027: 62 footballers, 11 coaches, 8 clubs and 2 countries */
+ ['club:tottenham', 'player:kane', 'player_club'], ['club:tottenham', 'coach:pochettino', 'coach_club'], ['club:monaco', 'player:mbappe', 'player_club'], ['club:sporting', 'player:ronaldo', 'player_club'],
+ ['club:benfica', 'club:porto', null], ['club:benfica', 'honour:ucl', 'club_honour'], ['club:sevilla', 'honour:ucl', null], ['club:leverkusen', 'league:bundesliga', 'club_league'],
+ ['nation:MA', 'player:ziyech', 'player_nation'], ['nation:MA', 'coach:regragui', 'coach_nation'], ['nation:MA', 'honour:afcon', 'nation_honour'], ['player:hakimi', 'honour:afcon', null],
+ ['nation:UY', 'honour:copa', 'nation_honour'], ['player:valverde', 'honour:copa', null], ['coach:delafuente', 'honour:wc', 'coach_honour'], ['coach:lippi', 'player:totti', 'player_coach_nation'],
+ ['player:carvajal', 'honour:ucl3', 'player_honour'], ['player:son', 'player:lloris', 'both_club'], ['player:lukaku', 'player:hazard', 'both_club'], ['player:puskas', 'honour:bdor', null]
 ].forEach(([a, b, want]) => {
   ok(how(a, b) === want, `${a} + ${b} should be ${want}, got ${how(a, b)}`);
   ok(how(b, a) === want, `${b} + ${a} works the same both ways`);
