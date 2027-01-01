@@ -16,7 +16,7 @@ const RULES = {
   catchAfterMs: 2000,           // head start to press "Last card!" before others can catch you
   caughtPenalty: 2,             // cards drawn when caught
   penaltyCards: 2,              // each penalty card adds this many
-  copies: { player: 1, coach: 1, club: 2, nation: 1, league: 3, honour: 2, red: 8, sub: 8, wild: 16, pen: 6, swap: 3 }
+  copies: { player: 1, coach: 1, club: 2, nation: 1, league: 4, honour: 3, red: 12, sub: 12, wild: 24, pen: 9, swap: 5 }
 };
 
 const CLUBS = {
@@ -38,14 +38,26 @@ const CLUBS = {
   roma:      { en: 'Roma', ar: 'روما', league: 'seriea', won: [], c: '#8e1f2f' },
   marseille: { en: 'Marseille', ar: 'مارسيليا', league: 'ligue1', won: ['ucl'], c: '#2faee0' },
   ajax:      { en: 'Ajax', ar: 'أياكس', league: null, nation: 'NL', won: ['ucl', 'ucl3'], c: '#d2122e' },
-  porto:     { en: 'Porto', ar: 'بورتو', league: null, nation: 'PT', won: ['ucl'], c: '#1f6fd0' }
+  porto:     { en: 'Porto', ar: 'بورتو', league: null, nation: 'PT', won: ['ucl'], c: '#1f6fd0' },
+  tottenham:  { en: 'Tottenham Hotspur', ar: 'توتنهام هوتسبير', league: 'pl', won: [], c: '#dfe3ee' },
+  leverkusen: { en: 'Bayer Leverkusen', ar: 'باير ليفركوزن', league: 'bundesliga', won: [], c: '#e32221' },
+  sevilla:    { en: 'Sevilla', ar: 'إشبيلية', league: 'laliga', won: [], c: '#f0e9e9' },
+  valencia:   { en: 'Valencia', ar: 'فالنسيا', league: 'laliga', won: [], c: '#f2a33a' },
+  fiorentina: { en: 'Fiorentina', ar: 'فيورنتينا', league: 'seriea', won: [], c: '#7a4fc0' },
+  monaco:     { en: 'Monaco', ar: 'موناكو', league: 'ligue1', won: [], c: '#e51b22' },
+  benfica:    { en: 'Benfica', ar: 'بنفيكا', league: null, nation: 'PT', won: ['ucl'], c: '#e0202a' },
+  sporting:   { en: 'Sporting CP', ar: 'سبورتينغ لشبونة', league: null, nation: 'PT', won: [], c: '#0b8a5a' }
 };
 /* Clubs missing from a Mystery Star footballer's own list: not used in that game, or a squad place without a league match. */
 const ALSO_PLAYED_FOR = {
   casillas: ['porto'], courtois: ['atletico'], alisson: ['roma'], rudiger: ['roma'], cole: ['roma'], koulibaly: ['napoli'],
-  carvalho: ['porto'], maradona: ['napoli'], debruyne: ['napoli'], rodri: ['atletico'], bellingham: ['dortmund'],
-  haaland: ['dortmund'], salah: ['roma'], lewandowski: ['dortmund'], drogba: ['marseille'], zlatan: ['ajax'], batistuta: ['roma'],
-  chiellini: ['roma']
+  carvalho: ['porto', 'monaco'], maradona: ['napoli', 'sevilla'], debruyne: ['napoli'], rodri: ['atletico'], bellingham: ['dortmund'],
+  haaland: ['dortmund'], salah: ['roma', 'fiorentina'], lewandowski: ['dortmund'], drogba: ['marseille'], zlatan: ['ajax'],
+  batistuta: ['roma', 'fiorentina'], chiellini: ['roma', 'fiorentina'], ramos: ['sevilla'], alves: ['sevilla'], modric: ['tottenham'],
+  kane: ['tottenham'], yaya: ['monaco'], fabregas: ['monaco'], mbappe: ['monaco'], henry: ['monaco'], dias: ['benfica'],
+  figo: ['sporting'], ronaldo: ['sporting'],
+  // from cards-people.js: signed by the club, but never played a match for it
+  aubameyang: ['milan'], benatia: ['marseille'], deco: ['benfica']
 };
 const LEAGUES = {
   pl:         { en: 'Premier League', ar: 'الدوري الإنجليزي', nation: 'EN' },
@@ -57,7 +69,8 @@ const LEAGUES = {
 /* Nations that have their own card, with the trophies the national team has won. */
 const NATION_WON = {
   BR: ['wc', 'copa'], AR: ['wc', 'copa'], FR: ['wc', 'euro'], EN: ['wc'],
-  ES: ['wc', 'euro'], PT: ['euro'], DE: ['wc', 'euro'], IT: ['wc', 'euro'], NL: ['euro']
+  ES: ['wc', 'euro'], PT: ['euro'], DE: ['wc', 'euro'], IT: ['wc', 'euro'], NL: ['euro'],
+  UY: ['wc', 'copa'], MA: ['afcon']
 };
 /* European Cup and Champions League both count for ucl / ucl3. */
 const HONOURS = {
@@ -66,8 +79,8 @@ const HONOURS = {
   ucl3:  { en: 'Won 3+ Champions Leagues', ar: 'فاز بـ3 ألقاب أو أكثر في دوري الأبطال', icon: '👑' },
   bdor:  { en: 'Ballon d’Or winner', ar: 'فائز بالكرة الذهبية', icon: '🥇' },
   euro:  { en: 'Euro winner', ar: 'بطل أمم أوروبا', icon: '⭐' },
-  copa:  { en: 'Copa América winner', ar: 'بطل كوبا أمريكا', icon: '🌎', copies: 1 },
-  afcon: { en: 'Africa Cup winner', ar: 'بطل أمم إفريقيا', icon: '🦁', copies: 1 }
+  copa:  { en: 'Copa América winner', ar: 'بطل كوبا أمريكا', icon: '🌎', copies: 2 },
+  afcon: { en: 'Africa Cup winner', ar: 'بطل أمم إفريقيا', icon: '🦁', copies: 2 }
 };
 const UCL3_PLAYERS = new Set(['casillas', 'beckenbauer', 'maldini', 'ramos', 'puyol', 'marcelo', 'pique', 'alves', 'iniesta', 'xavi', 'modric', 'messi', 'ronaldo', 'benzema', 'etoo']);
 const SPECIALS = {
@@ -88,7 +101,7 @@ M.MYSTERY_PLAYERS.forEach(p => add('player', p.id, {
   en: p.name.en, ar: p.name.ar, nation: p.nat, clubs: p.clubs, leagues: p.leagues,
   more: ALSO_PLAYED_FOR[p.id], won: p.honors.concat(UCL3_PLAYERS.has(p.id) ? ['ucl3'] : [])
 }));
-PEOPLE.FOOTBALLERS.forEach(([id, en, ar, nation, clubs, leagues, won]) => add('player', id, { en, ar, nation, clubs, leagues, won }));
+PEOPLE.FOOTBALLERS.forEach(([id, en, ar, nation, clubs, leagues, won]) => add('player', id, { en, ar, nation, clubs, leagues, won, more: ALSO_PLAYED_FOR[id] }));
 PEOPLE.COACHES.forEach(([id, en, ar, nation, clubs, leagues, won, teams]) => add('coach', id, { en, ar, nation, clubs, leagues, won, teams }));
 /* Clubs without a card, on the people who share them. */
 Object.keys(CAREERS).forEach(key => CAREERS[key][2].split(' ').forEach(id => {
@@ -104,7 +117,9 @@ const CLUB_KITS = {
   psg: ['band', '#0b2a5b', '#da291c'], inter: ['stripes', '#0068a8', '#111111'], milan: ['stripes', '#d8101f', '#111111'],
   atletico: ['stripes', '#cb3524', '#ffffff'], dortmund: ['chief', '#fde100', '#111111'], napoli: ['trim', '#12a0d7', '#ffffff'],
   roma: ['halves', '#8e1f2f', '#f0bc42'], marseille: ['base', '#ffffff', '#2faee0'], ajax: ['band', '#ffffff', '#d2122e'],
-  porto: ['stripes', '#ffffff', '#0a4fa3']
+  porto: ['stripes', '#ffffff', '#0a4fa3'], tottenham: ['base', '#ffffff', '#132257'], leverkusen: ['halves', '#e32221', '#111111'],
+  sevilla: ['trim', '#ffffff', '#d00027'], valencia: ['trim', '#ffffff', '#111111'], fiorentina: ['trim', '#50308f', '#ffffff'],
+  monaco: ['halves', '#e51b22', '#ffffff'], benfica: ['trim', '#d8101f', '#ffffff'], sporting: ['stripes', '#008057', '#ffffff']
 };
 const NATION_KITS = {
   IT: ['trim', '#1f66c1', '#ffffff', '#ffffff'], ES: ['trim', '#c60b1e', '#ffc400', '#ffd84d'], DE: ['chief', '#ffffff', '#1b1b1b', '#111111'],

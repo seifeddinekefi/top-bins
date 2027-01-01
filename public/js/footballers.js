@@ -2284,7 +2284,7 @@ wjgr8h|Charlie Taylor|تشارلي تايلور|EN|DF|1993|27wu80
 weh3ij|Šime Vrsaljko|شيمي فرساليكو|HR|DF|1992|3bvocg
 wtwoy|Tarcisio Burgnich|تارشيزيو بورغنيتش|IT|DF|1939|34r28
 wfo4h|Maniche|مانيش|PT|MF|1977|3cixw0
-w5uomn|Medhi Benatia|المهدي بنعطية|MA|DF|1987|3bxlds
+w5uomn|Medhi Benatia|المهدي بنعطية|MA|DF|1987|3bw6tc
 wodx1n|Amir Rrahmani|أمير رحماني|XK|DF|1994|27x3pc
 w3gt16|Gerald Vanenburg|جيرالد فانينبورغ|NL|FW|1964|174utc
 wqjrfk|Florin Andone|فلورين أندوني|RO|FW|1993|27x0jk

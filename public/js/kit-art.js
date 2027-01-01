@@ -35,6 +35,14 @@ Roma|ROM c g
 Marseille|MAR d s
 Ajax|AJA d s
 Porto|POR c g
+Tottenham Hotspur|TOT b s
+Bayer Leverkusen|LEV a s
+Sevilla|SEV c s
+Valencia|VAL c g
+Fiorentina|FIO a g
+Monaco|MON c g
+Benfica|BEN d g
+Sporting CP|SPO c s
 D.C. United|DCU a s
 Shanghai Shenhua|SHE b s
 `.trim().split('\n').forEach(row => { const [name, look] = row.split('|'); CLUBS[name] = look.split(' '); });
