@@ -1,11 +1,12 @@
 /* EL MAESTRO, half-time: real IQ puzzles in football clothes, and ball knowledge. Pure logic and its words, no screen.
    Every puzzle is made new and has one answer, worked out by trying all the others (tools/test-maestro.js checks it).
-   Line-ups: checked against the match pages on Wikipedia. Rules of the game: checked against the Laws on thefa.com. */
+   Line-ups and goals are in maestro-finals.js. Rules of the game: checked against the Laws on thefa.com. */
 (function(root, factory){
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.TB_MAESTRO_LOGIC = factory();
-})(typeof self !== 'undefined' ? self : this, function(){
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./maestro-finals.js'));
+  else root.TB_MAESTRO_LOGIC = factory(root.TB_MAESTRO_FINALS);
+})(typeof self !== 'undefined' ? self : this, function(FINALS){
 'use strict';
+const { ELEVENS, GOALS, ARABIC } = FINALS;
 const pick = (r, list) => list[Math.floor(r() * list.length)];
 const int = (r, a, b) => a + Math.floor(r() * (b - a + 1));
 function shuffle(r, list){
@@ -118,112 +119,65 @@ function makeLiars(r, d){
   });
 }
 
-/* ---------------- THE MISSING MAN: a famous eleven without one of them ---------------- */
-/* Lines from the attack to the goalkeeper, left to right. Names with * can be the missing one; after the # men who were there that day and did not start. */
-const ELEVENS = `
-rm02|Real Madrid, Champions League final 2002|ريال مدريد، نهائي دوري الأبطال 2002|Raúl* Morientes*/Solari* Zidane Figo* Makélélé*/Roberto_Carlos Helguera Hierro* Salgado/César#McManaman Guti Munitis
-mi05|AC Milan, Champions League final 2005|ميلان، نهائي دوري الأبطال 2005|Shevchenko* Crespo*/Kaká*/Seedorf* Pirlo Gattuso/Maldini Nesta Stam* Cafu*/Dida#Serginho Rui_Costa Tomasson Costacurta
-li05|Liverpool, Champions League final 2005|ليفربول، نهائي دوري الأبطال 2005|Baroš*/Kewell*/Riise Gerrard Alonso Luis_García*/Traoré* Hyypiä* Carragher Finnan*/Dudek#Hamann Cissé Šmicer Bišćan
-ba06|Barcelona, Champions League final 2006|برشلونة، نهائي دوري الأبطال 2006|Ronaldinho Eto’o Giuly*/Van_Bommel* Edmílson* Deco*/Van_Bronckhorst* Puyol Márquez Oleguer*/Valdés#Xavi Iniesta Larsson Belletti
-ar06|Arsenal, Champions League final 2006|أرسنال، نهائي دوري الأبطال 2006|Henry/Ljungberg*/Hleb* Fàbregas* Gilberto* Pires*/Cole Campbell* Touré Eboué/Lehmann#Bergkamp Van_Persie Reyes Flamini
-it06|Italy, World Cup final 2006|إيطاليا، نهائي كأس العالم 2006|Toni*/Totti/Perrotta* Pirlo Gattuso Camoranesi*/Grosso* Cannavaro Materazzi* Zambrotta*/Buffon#Del_Piero De_Rossi Iaquinta
-fr06|France, World Cup final 2006|فرنسا، نهائي كأس العالم 2006|Henry/Malouda* Zidane Ribéry*/Vieira* Makélélé*/Abidal* Gallas* Thuram Sagnol*/Barthez#Trezeguet Wiltord Diarra
-mu08|Manchester United, Champions League final 2008|مانشستر يونايتد، نهائي دوري الأبطال 2008|Tevez* Rooney/Ronaldo Carrick* Scholes* Hargreaves*/Evra Vidić Ferdinand Brown*/Van_der_Sar#Giggs Nani Anderson O’Shea
-ch08|Chelsea, Champions League final 2008|تشيلسي، نهائي دوري الأبطال 2008|Malouda* Drogba J._Cole*/Lampard Ballack* Makélélé*/A._Cole Terry Carvalho* Essien*/Čech#Anelka Kalou Shevchenko Mikel
-ne10|Netherlands, World Cup final 2010|هولندا، نهائي كأس العالم 2010|Van_Persie/Kuyt* Sneijder Robben/De_Jong* Van_Bommel*/Van_Bronckhorst* Mathijsen* Heitinga* Van_der_Wiel/Stekelenburg#Van_der_Vaart Elia Braafheid
-es10|Spain, World Cup final 2010|إسبانيا، نهائي كأس العالم 2010|Pedro* Villa* Iniesta/Xavi/Alonso* Busquets/Capdevila* Puyol Piqué Ramos/Casillas#Torres Fàbregas Navas
-ch12|Chelsea, Champions League final 2012|تشيلسي، نهائي دوري الأبطال 2012|Drogba/Bertrand* Mata* Kalou*/Lampard Mikel*/A._Cole Cahill* David_Luiz Bosingwa*/Čech#Torres Malouda Essien Sturridge
-rm14|Real Madrid, Champions League final 2014|ريال مدريد، نهائي دوري الأبطال 2014|Ronaldo Benzema Bale/Di_María* Khedira* Modrić/Coentrão* Ramos Varane* Carvajal/Casillas#Isco Marcelo Morata Pepe
-ju15|Juventus, Champions League final 2015|يوفنتوس، نهائي دوري الأبطال 2015|Morata* Tevez/Vidal*/Pogba Pirlo Marchisio*/Evra* Bonucci Barzagli* Lichtsteiner*/Buffon#Coman Llorente Pereyra Sturaro
-ba15|Barcelona, Champions League final 2015|برشلونة، نهائي دوري الأبطال 2015|Neymar Suárez Messi/Iniesta Busquets Rakitić*/Alba Mascherano* Piqué Alves*/Ter_Stegen#Xavi Pedro Mathieu Bartra
-rm18|Real Madrid, Champions League final 2018|ريال مدريد، نهائي دوري الأبطال 2018|Ronaldo Benzema/Isco*/Kroos Casemiro* Modrić/Marcelo Ramos Varane Carvajal*/Navas#Bale Asensio Kovačić Nacho Vázquez
-li19|Liverpool, Champions League final 2019|ليفربول، نهائي دوري الأبطال 2019|Mané Firmino Salah/Wijnaldum* Fabinho* Henderson*/Robertson Van_Dijk Matip* Alexander-Arnold/Alisson#Origi Milner Lovren Shaqiri
-by20|Bayern Munich, Champions League final 2020|بايرن ميونخ، نهائي دوري الأبطال 2020|Lewandowski/Coman* Müller Gnabry*/Goretzka* Thiago*/Davies Alaba Boateng* Kimmich/Neuer#Coutinho Perišić Pavard Tolisso
-ch21|Chelsea, Champions League final 2021|تشيلسي، نهائي دوري الأبطال 2021|Werner*/Mount Havertz*/Chilwell* Kanté Jorginho James*/Rüdiger Thiago_Silva Azpilicueta*/Mendy#Pulisic Giroud Ziyech Kovačić
-ar22|Argentina, World Cup final 2022|الأرجنتين، نهائي كأس العالم 2022|Di_María* Álvarez* Messi/Mac_Allister* Fernández* De_Paul*/Tagliafico* Otamendi Romero Molina*/E._Martínez#L._Martínez Paredes Montiel Acuña Dybala
-fr22|France, World Cup final 2022|فرنسا، نهائي كأس العالم 2022|Giroud/Mbappé Griezmann Dembélé*/Rabiot* Tchouaméni*/T._Hernandez Upamecano* Varane Koundé*/Lloris#Coman Kolo_Muani Camavinga Konaté Thuram
-ci23|Manchester City, Champions League final 2023|مانشستر سيتي، نهائي دوري الأبطال 2023|Haaland/Grealish* Gündoğan De_Bruyne B._Silva/Rodri Stones*/Aké* Dias Akanji*/Ederson#Foden Walker Álvarez Mahrez Laporte
-fr00|France, Euro 2000 final|فرنسا، نهائي يورو 2000|Dugarry* Henry/Zidane Djorkaeff*/Vieira Deschamps/Lizarazu* Blanc* Desailly Thuram/Barthez#Trezeguet Wiltord Pires
-pt16|Portugal, Euro 2016 final|البرتغال، نهائي يورو 2016|Ronaldo Nani*/João_Mário* A._Silva* Sanches*/W._Carvalho/Guerreiro Fonte* Pepe Cédric*/Patrício#Quaresma Moutinho Eder
-it21|Italy, Euro 2020 final|إيطاليا، نهائي يورو 2020|Insigne Immobile* Chiesa*/Verratti* Jorginho Barella/Emerson* Chiellini Bonucci Di_Lorenzo*/Donnarumma#Locatelli Belotti Berardi Bernardeschi
-es24|Spain, Euro 2024 final|إسبانيا، نهائي يورو 2024|Morata/Williams* Olmo* Yamal/Ruiz* Rodri/Cucurella* Laporte* Le_Normand* Carvajal/Simón#Oyarzabal Zubimendi Merino Nacho`.trim().split('\n').map(row => {
-  const [id, en, ar, team] = row.split('|'), [eleven, bench] = team.split('#'), name = x => x.replace(/_/g, ' ');
-  const lines = eleven.split('/').map(l => l.split(' ').map(x => name(x.replace('*', ''))));
-  return { id, title: [en, ar], lines, can: eleven.split(/[/ ]/).filter(x => x.endsWith('*')).map(x => name(x.slice(0, -1))), bench: bench.split(' ').map(name) };
-});
-/* Where those on the bench play, so that nobody is ruled out by his position: d, m, f (and both when he plays both) */
-const PLAYS = {};
-`d Costacurta Bišćan Belletti O’Shea Braafheid Marcelo Pepe Mathieu Bartra Nacho Lovren Pavard Montiel Acuña Konaté Walker Laporte
-m McManaman Guti Rui_Costa Hamann Šmicer Xavi Iniesta Flamini De_Rossi Diarra Giggs Anderson Mikel Van_der_Vaart Fàbregas Essien Isco Sturaro Pereyra Kovačić Milner Tolisso Coutinho Paredes Camavinga Foden Pires Moutinho Locatelli Zubimendi Merino
-f Munitis Tomasson Cissé Larsson Bergkamp Van_Persie Iaquinta Trezeguet Anelka Kalou Shevchenko Torres Sturridge Morata Llorente Pedro Bale Origi Giroud Dybala L._Martínez Kolo_Muani Thuram Eder Belotti Oyarzabal
-dm Serginho
-mf Del_Piero Wiltord Reyes Nani Elia Navas Malouda Coman Asensio Vázquez Shaqiri Perišić Pulisic Ziyech Mahrez Álvarez Quaresma Berardi Bernardeschi`.split('\n').forEach(row => { const [p, ...men] = row.split(' '); men.forEach(x => { PLAYS[x.replace(/_/g, ' ')] = p; }); });
-const ARABIC = {};
-`Raúl راؤول;Morientes مورينتس;Solari سولاري;Zidane زيدان;Figo فيغو;Makélélé ماكيليلي;Roberto_Carlos روبرتو_كارلوس;Helguera هيلغيرا;Hierro هييرو;Salgado سالغادو;César سيزار;McManaman ماكمانمان;Guti غوتي;Casillas كاسياس;Munitis مونيتيس;Bartra بارترا
-Shevchenko شيفتشينكو;Crespo كريسبو;Kaká كاكا;Seedorf سيدورف;Pirlo بيرلو;Gattuso غاتوزو;Maldini مالديني;Nesta نيستا;Stam ستام;Cafu كافو;Dida ديدا;Serginho سيرجينيو;Rui_Costa روي_كوستا;Tomasson توماسون;Costacurta كوستاكورتا
-Baroš باروش;Kewell كيويل;Riise ريسه;Gerrard جيرارد;Alonso ألونسو;Luis_García لويس_غارسيا;Traoré تراوري;Hyypiä هيبيا;Carragher كاراغر;Finnan فينان;Dudek دوديك;Hamann هامان;Cissé سيسيه;Šmicer شميتسر;Bišćan بيشتشان
-Ronaldinho رونالدينيو;Eto’o إيتو;Giuly جولي;Van_Bommel فان_بوميل;Edmílson إدميلسون;Deco ديكو;Van_Bronckhorst فان_برونكهورست;Puyol بويول;Márquez ماركيز;Oleguer أوليغير;Valdés فالديس;Xavi تشافي;Iniesta إنييستا;Larsson لارسون;Belletti بيليتي
-Henry هنري;Ljungberg ليونبرغ;Hleb هليب;Fàbregas فابريغاس;Gilberto جيلبرتو;Pires بيريس;Cole كول;Campbell كامبل;Touré توريه;Eboué إيبويه;Lehmann ليمان;Bergkamp بيركامب;Van_Persie فان_بيرسي;Reyes رييس;Flamini فلاميني
-Toni توني;Totti توتي;Perrotta بيروتا;Camoranesi كامورانيزي;Grosso غروسو;Cannavaro كانافارو;Materazzi ماتيراتزي;Zambrotta زامبروتا;Buffon بوفون;Del_Piero دل_بييرو;De_Rossi دي_روسي;Iaquinta ياكوينتا
-Malouda مالودا;Ribéry ريبيري;Vieira فييرا;Abidal أبيدال;Gallas غالاس;Thuram تورام;Sagnol سانيول;Barthez بارتيز;Trezeguet تريزيغيه;Wiltord ويلتورد;Diarra ديارا
-Tevez تيفيز;Rooney روني;Ronaldo رونالدو;Carrick كاريك;Scholes سكولز;Hargreaves هارغريفز;Evra إيفرا;Vidić فيديتش;Ferdinand فرديناند;Brown براون;Van_der_Sar فان_در_سار;Giggs غيغز;Nani ناني;Anderson أندرسون;O’Shea أوشي
-Drogba دروغبا;J._Cole جو_كول;Lampard لامبارد;Ballack بالاك;A._Cole آشلي_كول;Terry تيري;Carvalho كارفاليو;Essien إيسيان;Čech تشيك;Anelka أنيلكا;Kalou كالو;Mikel ميكيل
-Kuyt كاوت;Sneijder سنايدر;Robben روبن;De_Jong دي_يونغ;Mathijsen ماتيسن;Heitinga هيتينغا;Van_der_Wiel فان_در_فيل;Stekelenburg ستيكلنبورغ;Van_der_Vaart فان_در_فارت;Elia إيليا;Braafheid برافهايد
-Pedro بيدرو;Villa فيا;Busquets بوسكيتس;Capdevila كابديفيلا;Piqué بيكيه;Ramos راموس;Torres توريس;Navas نافاس
-Bertrand برتراند;Mata ماتا;Cahill كاهيل;David_Luiz دافيد_لويز;Bosingwa بوسينغوا;Sturridge ستوريدج;Benzema بنزيما;Bale بيل;Di_María دي_ماريا;Khedira خضيرة;Modrić مودريتش;Coentrão كوينتراو;Varane فاران;Carvajal كارفاخال;Isco إيسكو;Marcelo مارسيلو;Morata موراتا;Pepe بيبي
-Vidal فيدال;Pogba بوغبا;Marchisio ماركيزيو;Bonucci بونوتشي;Barzagli بارزالي;Lichtsteiner ليشتشتاينر;Coman كومان;Llorente يورينتي;Pereyra بيريرا;Sturaro ستورارو
-Neymar نيمار;Suárez سواريز;Messi ميسي;Rakitić راكيتيتش;Alba ألبا;Mascherano ماسكيرانو;Alves ألفيس;Ter_Stegen تير_شتيغن;Mathieu ماتيو;Bravo برافو;Kroos كروس;Casemiro كاسيميرو;Asensio أسينسيو;Kovačić كوفاتشيتش;Nacho ناتشو;Vázquez فاسكيز
-Mané ماني;Firmino فيرمينو;Salah صلاح;Wijnaldum فينالدوم;Fabinho فابينيو;Henderson هندرسون;Robertson روبرتسون;Van_Dijk فان_دايك;Matip ماتيب;Alexander-Arnold ألكسندر-أرنولد;Alisson أليسون;Origi أوريغي;Milner ميلنر;Lovren لوفرين;Shaqiri شاكيري
-Lewandowski ليفاندوفسكي;Müller مولر;Gnabry غنابري;Goretzka غوريتسكا;Thiago تياغو;Davies ديفيز;Alaba ألابا;Boateng بواتينغ;Kimmich كيميش;Neuer نوير;Coutinho كوتينيو;Perišić بيريشيتش;Pavard بافارد;Tolisso توليسو
-Werner فيرنر;Mount ماونت;Havertz هافيرتز;Chilwell تشيلويل;Kanté كانتي;Jorginho جورجينيو;James جيمس;Rüdiger روديغر;Thiago_Silva تياغو_سيلفا;Azpilicueta أزبيليكويتا;Mendy ميندي;Pulisic بوليسيتش;Giroud جيرو;Ziyech زياش
-Álvarez ألفاريز;Mac_Allister ماك_أليستر;Fernández فيرنانديز;De_Paul دي_بول;Tagliafico تاليافيكو;Otamendi أوتاميندي;Romero روميرو;Molina مولينا;E._Martínez إ._مارتينيز;L._Martínez ل._مارتينيز;Paredes باريديس;Montiel مونتييل;Acuña أكونيا;Dybala ديبالا
-Mbappé مبابي;Griezmann غريزمان;Dembélé ديمبيلي;Rabiot رابيو;Tchouaméni تشواميني;T._Hernandez ثيو_هيرنانديز;Upamecano أوباميكانو;Koundé كوندي;Lloris لوريس;Kolo_Muani كولو_مواني;Camavinga كامافينغا;Konaté كوناتي
-Haaland هالاند;Grealish غريليش;Gündoğan غوندوغان;De_Bruyne دي_بروين;B._Silva بيرناردو_سيلفا;Rodri رودري;Stones ستونز;Aké أكي;Dias دياز;Akanji أكانجي;Ederson إيدرسون;Foden فودين;Walker ووكر;Mahrez محرز;Laporte لابورت
-Dugarry دوغاري;Djorkaeff دجوركاييف;Deschamps ديشان;Lizarazu ليزارازو;Blanc بلان;Desailly دوسايي;João_Mário جواو_ماريو;A._Silva أدريان_سيلفا;Sanches سانشيز;W._Carvalho ويليام_كارفاليو;Guerreiro غيريرو;Fonte فونتي;Cédric سيدريك;Patrício باتريسيو;Quaresma كواريزما;Moutinho موتينيو;Eder إيدير
-Insigne إنسيني;Immobile إيموبيلي;Chiesa كييزا;Verratti فيراتي;Barella باريلا;Emerson إيمرسون;Chiellini كيليني;Di_Lorenzo دي_لورينزو;Donnarumma دوناروما;Locatelli لوكاتيلي;Belotti بيلوتي;Berardi بيراردي;Bernardeschi بيرنارديسكي
-Williams ويليامز;Olmo أولمو;Yamal يامال;Ruiz رويز;Cucurella كوكوريا;Le_Normand لو_نورمان;Simón سيمون;Oyarzabal أويارزابال;Zubimendi زوبيميندي;Merino ميرينو`.split(/[;\n]/).forEach(x => { const i = x.indexOf(' '); ARABIC[x.slice(0, i).replace(/_/g, ' ')] = x.slice(i + 1).replace(/_/g, ' '); });
-/* Lines from the back: the goalkeeper, the defence, everybody in between, and the attack. */
-const roleOf = (team, name) => { const i = team.lines.findIndex(l => l.includes(name)), n = team.lines.length; return i === n - 1 ? 'g' : i === n - 2 ? 'd' : i === 0 ? 'f' : 'm'; };
-/* Who can be asked about: at least two on the bench could have played there. */
-ELEVENS.forEach(t => {
-  const near = { d: ['d', 'dm'], m: ['m', 'mf', 'dm'], f: ['f', 'mf'] };
-  t.fits = name => t.bench.filter(x => (near[roleOf(t, name)] || []).includes(PLAYS[x]));
-  t.can = t.can.filter(x => t.fits(x).length >= 2);
-  const year = +t.title[0].match(/\d{4}/)[0]; t.d = year >= 2018 ? 0 : year >= 2010 ? 1 : 2;      // the longer ago, the harder
-});
-function makeEleven(r, team){
-  const right = pick(r, team.can), fits = shuffle(r, team.fits(right)), rest = shuffle(r, team.bench.filter(x => !fits.includes(x)));
-  return { kind: 'eleven', d: team.d, id: team.id, team, options: shuffle(r, fits.concat(rest).slice(0, 3).concat(right)), right };
+/* ---------------- No repeats ---------------- */
+/* The next question from a list of { id, d, group }. seen: the ids this phone has had, oldest first. Nobody gets a question
+   again before all the others: first a new one at the right level, then a new one at the nearest level, and when everything
+   has been asked, the one from longest ago. Of the new ones, first those about a match or a pair we have not touched yet. */
+function fresh(r, items, seen, d){
+  const had = new Set(seen), left = items.filter(x => !had.has(x.id));
+  if (!left.length){ const at = new Map(seen.map((id, i) => [id, i])); return items.reduce((a, b) => (at.get(b.id) < at.get(a.id) ? b : a)); }
+  const far = Math.min(...left.map(x => Math.abs(x.d - d))), near = left.filter(x => Math.abs(x.d - d) === far);
+  const groups = new Set(items.filter(x => x.group && had.has(x.id)).map(x => x.group)), open = near.filter(x => !groups.has(x.group));
+  return pick(r, open.length ? open : near);
 }
 
+/* ---------------- THE MISSING MAN: a famous eleven without one of them ---------------- */
+function makeEleven(r, q){
+  const fits = shuffle(r, q.bench.filter(x => x.plays === q.plays).slice(0, 4)), rest = q.bench.filter(x => !fits.includes(x));
+  return { kind: 'eleven', d: q.d, id: q.id, team: q, options: shuffle(r, fits.concat(rest).slice(0, 3).map(x => x.name).concat(q.right)), right: q.right };
+}
+/* ---------------- WHO SCORED: one of four scored in this final ---------------- */
+function makeGoal(r, q){ return { kind: 'goal', d: q.d, id: q.id, goal: q, options: shuffle(r, shuffle(r, q.others.slice(0, 5)).slice(0, 3).concat(q.right)), right: q.right }; }
+
 /* ---------------- THE NEXT MOVE: where did he play after that club? ---------------- */
-function makeNext(r, d, people, pool, seen){
-  const size = {};
-  Object.keys(people).forEach(id => new Set(people[id]).forEach(c => { size[c] = (size[c] || 0) + 1; }));
-  const ids = pool.filter(id => people[id].length >= 3 && new Set(people[id]).size === people[id].length), fresh = ids.filter(id => !seen.has(id));
-  return until(() => {
-    const id = pick(r, fresh.length ? fresh : ids), path = people[id], i = int(r, 0, path.length - 2), right = path[i + 1];
-    if (d === 0 && size[right] < 15) return null;
-    /* his other clubs first: knowing that he once played there is not enough */
-    const own = shuffle(r, path.filter((c, j) => j !== i && j !== i + 1)), big = shuffle(r, Object.keys(size).filter(c => size[c] >= (d === 2 ? 8 : 20) && !path.includes(c)));
-    return { kind: 'next', d, who: id, from: path[i], options: shuffle(r, own.slice(0, 2).concat(big).slice(0, 3).concat(right)), right };
+const many = (people, pool) => { const has = {}; pool.forEach(id => new Set(people[id]).forEach(c => { (has[c] = has[c] || []).push(id); })); return has; };
+/* Every move we can ask about. Left out: men who came back to a club, because then there are two answers. */
+function moves(people, famous){
+  const has = many(people, Object.keys(people)), known = new Set(famous), out = [];
+  Object.keys(people).forEach(id => {
+    const path = people[id];
+    if (path.length < 3 || new Set(path).size < path.length) return;
+    path.slice(1).forEach((c, i) => out.push({ id: id + '>' + path[i], group: id, d: !known.has(id) ? 2 : has[c].length >= 15 ? 0 : 1, who: id, from: path[i], right: c }));
   });
+  return out;
+}
+function makeNext(r, q, people){
+  const has = many(people, Object.keys(people)), path = people[q.who];
+  /* his other clubs first: knowing that he once played there is not enough */
+  const own = shuffle(r, path.filter(c => c !== q.from && c !== q.right)), big = shuffle(r, Object.keys(has).filter(c => has[c].length >= (q.d === 2 ? 8 : 20) && !path.includes(c)));
+  return { kind: 'next', d: q.d, id: q.id, who: q.who, from: q.from, options: shuffle(r, own.slice(0, 2).concat(big).slice(0, 3).concat(q.right)), right: q.right };
 }
 
 /* ---------------- BOTH SHIRTS: who played for these two clubs? ---------------- */
-function makeBoth(r, d, people, pool, seen){
-  const has = {};
-  pool.forEach(id => new Set(people[id]).forEach(c => { (has[c] = has[c] || []).push(id); }));
-  const clubs = Object.keys(has).filter(c => has[c].length >= [14, 9, 6][d]);
-  return until(() => {
-    const [a, b] = shuffle(r, clubs), two = has[a].filter(id => people[id].includes(b)), fresh = two.filter(id => !seen.has(id));
-    if (!two.length) return null;
-    const right = pick(r, fresh.length ? fresh : two);
-    /* the others played for one of the two, so knowing one club is not enough */
-    const only = (x, y) => shuffle(r, has[x].filter(id => !people[id].includes(y))), A = only(a, b), B = only(b, a), n = pick(r, [1, 2]);
-    if (A.length < 2 || B.length < 2) return null;
-    return { kind: 'both', d, clubs: [a, b], options: shuffle(r, A.slice(0, n).concat(B.slice(0, 3 - n), right)), right };
+function pairs(people, famous){
+  const out = [], had = new Set();
+  [[famous, 14], [famous, 9], [Object.keys(people), 6]].forEach(([pool, least], d) => {
+    const has = many(people, pool), big = c => has[c] && has[c].length >= least, only = (x, y) => has[x].filter(id => !people[id].includes(y));
+    pool.forEach(id => {
+      const mine = Array.from(new Set(people[id])).filter(big).sort();
+      mine.forEach((a, i) => mine.slice(i + 1).forEach(b => {
+        const key = a + '+' + b + ':' + id;
+        if (had.has(key) || only(a, b).length < 2 || only(b, a).length < 2) return;
+        had.add(key); out.push({ id: key, group: a + '+' + b, d, clubs: [a, b], right: id, pool });
+      }));
+    });
   });
+  return out;
+}
+function makeBoth(r, q, people){
+  /* the others played for one of the two, so knowing one club is not enough */
+  const has = many(people, q.pool), [a, b] = shuffle(r, q.clubs), only = (x, y) => shuffle(r, has[x].filter(id => !people[id].includes(y))), A = only(a, b), B = only(b, a), n = pick(r, [1, 2]);
+  return { kind: 'both', d: q.d, id: q.id, clubs: [a, b], options: shuffle(r, A.slice(0, n).concat(B.slice(0, 3 - n), q.right)), right: q.right };
 }
 
 /* ---------------- YOU ARE THE REFEREE: the first option is right ---------------- */
@@ -251,9 +205,58 @@ const LAWS = [
   ['twice', 1, 'The goalkeeper takes a goal kick, runs after the ball and kicks it again before anybody else has touched it.', ['Indirect free kick', 'Play on', 'The goal kick is taken again'], 'Whoever takes the kick can’t play the ball again before somebody else touches it.', 'الحارس ينفّذ ركلة مرمى ثم يلحق بالكرة ويركلها ثانيةً قبل أن يلمسها غيره.', ['ركلة حرة غير مباشرة', 'يستمر اللعب', 'تعاد ركلة المرمى'], 'من ينفّذ الركلة لا يلعب الكرة ثانيةً قبل أن يلمسها لاعب آخر.'],
   ['onefoot', 1, 'The goalkeeper saves a penalty. When it was taken, he had one foot on the line and the other in front of it.', ['The save counts', 'The penalty is taken again', 'The penalty is taken again and he is booked'], 'One foot on the line, or part of it, is enough.', 'الحارس يصد ركلة جزاء. لحظة التسديد كانت إحدى قدميه على الخط والأخرى أمامه.', ['الصدة صحيحة', 'تعاد ركلة الجزاء', 'تعاد ركلة الجزاء وينال بطاقة'], 'يكفي أن تكون قدم واحدة، أو جزء منها، على الخط.'],
   ['pulled', 0, 'The striker is alone in front of goal, inside the area. The last defender pulls him back by the shirt.', ['Penalty and red card', 'Penalty and yellow card', 'Penalty and no card'], 'Pulling a shirt is not an attempt to play the ball, so the card stays red.', 'المهاجم وحده أمام المرمى داخل المنطقة، وآخر مدافع يشده من قميصه.', ['ركلة جزاء وبطاقة حمراء', 'ركلة جزاء وبطاقة صفراء', 'ركلة جزاء دون بطاقة'], 'شد القميص ليس محاولة للعب الكرة، فتبقى البطاقة حمراء.'],
-  ['offcorner', 0, 'A corner goes straight to an attacker who stands alone on the goal line, behind every defender. He scores.', ['Goal', 'Offside', 'The corner is taken again'], 'There is no offside straight from a corner.', 'ركلة ركنية تصل مباشرة إلى مهاجم يقف وحده على خط المرمى خلف كل المدافعين، فيسجل.', ['هدف', 'تسلل', 'تعاد الركنية'], 'لا تسلل مباشرة من ركلة ركنية.']
+  ['offcorner', 0, 'A corner goes straight to an attacker who stands alone on the goal line, behind every defender. He scores.', ['Goal', 'Offside', 'The corner is taken again'], 'There is no offside straight from a corner.', 'ركلة ركنية تصل مباشرة إلى مهاجم يقف وحده على خط المرمى خلف كل المدافعين، فيسجل.', ['هدف', 'تسلل', 'تعاد الركنية'], 'لا تسلل مباشرة من ركلة ركنية.'],
+  /* checked against the Laws for 2026/27 on theifab.com, January 2027 */
+  ['cornerin', 0, 'A corner curls straight into the other team’s goal. Nobody touched it.', ['Goal', 'Goal kick', 'The corner is taken again'], 'You can score straight from a corner.', 'ركلة ركنية تلتف وتدخل مباشرة مرمى الخصم دون أن يلمسها أحد.', ['هدف', 'ركلة مرمى', 'تعاد الركنية'], 'يجوز التسجيل مباشرة من الركلة الركنية.'],
+  ['kickoff', 1, 'At kick-off a player sees the goalkeeper far out and shoots from the centre spot. The ball goes straight in.', ['Goal', 'The kick-off is taken again', 'Goal kick'], 'You can score straight from the kick-off.', 'عند ضربة البداية يرى لاعب أن الحارس متقدم، فيسدد من نقطة المنتصف وتدخل الكرة مباشرة.', ['هدف', 'تعاد ضربة البداية', 'ركلة مرمى'], 'يجوز التسجيل مباشرة من ضربة البداية.'],
+  ['seven', 1, 'A team gets its fourth red card and has seven players left.', ['The match goes on', 'The match is stopped for good', 'They may bring on a substitute'], 'Seven is the minimum. With six the match can’t go on.', 'فريق ينال بطاقته الحمراء الرابعة ويبقى معه سبعة لاعبين.', ['تستمر المباراة', 'تُوقف المباراة نهائياً', 'يحق له إدخال بديل'], 'سبعة هو الحد الأدنى. بستة لاعبين لا تستمر المباراة.'],
+  ['flagpost', 0, 'The ball hits the corner flag and bounces back onto the pitch.', ['Play on', 'Corner', 'Throw-in'], 'The flag, the posts and the bar are part of the pitch.', 'الكرة تصطدم براية الزاوية وترتد إلى داخل الملعب.', ['يستمر اللعب', 'ركلة ركنية', 'رمية تماس'], 'الراية والقائمان والعارضة جزء من الملعب.'],
+  ['halfball', 0, 'Three quarters of the ball are over the goal line when the defender kicks it away.', ['No goal', 'Goal', 'Drop ball'], 'The whole ball must cross the line.', 'ثلاثة أرباع الكرة تجاوزت خط المرمى حين أبعدها المدافع.', ['لا هدف', 'هدف', 'إسقاط الكرة'], 'يجب أن تتجاوز الكرة كلها الخط.'],
+  ['footup', 0, 'A player lifts one foot off the ground while taking a throw-in, and the ball goes onto the pitch.', ['Throw-in to the other team', 'He throws again', 'Indirect free kick'], 'Both feet must touch the ground. The other team gets the throw.', 'لاعب يرفع قدماً عن الأرض وهو ينفذ رمية تماس، وتدخل الكرة الملعب.', ['رمية تماس للخصم', 'يعيد الرمية', 'ركلة حرة غير مباشرة'], 'يجب أن تلمس القدمان الأرض، وإلا فالرمية للخصم.'],
+  ['gkthrow', 2, 'The goalkeeper throws the ball with his hands, and the wind carries it straight into the other team’s goal.', ['Goal kick', 'Goal', 'Indirect free kick'], 'A goalkeeper can’t score with a throw.', 'الحارس يرمي الكرة بيديه فتحملها الريح مباشرة إلى مرمى الخصم.', ['ركلة مرمى', 'هدف', 'ركلة حرة غير مباشرة'], 'لا يُحتسب هدف من رمية الحارس بيديه.'],
+  ['refgoal', 1, 'A shot hits the referee and goes straight into the goal.', ['No goal, drop ball', 'Goal', 'The shot is taken again'], 'When the ball goes in off the referee, play stops and restarts with a drop ball.', 'تسديدة ترتطم بالحكم وتدخل المرمى مباشرة.', ['لا هدف، إسقاط الكرة', 'هدف', 'تعاد التسديدة'], 'إذا دخلت الكرة المرمى بعد لمس الحكم يتوقف اللعب ويُستأنف بإسقاط الكرة.'],
+  ['handscorer', 1, 'The ball touches the striker’s arm by accident and drops in front of him. He scores at once.', ['No goal, free kick', 'Goal', 'No goal and yellow card'], 'You can’t score right after the ball touched your own arm, even by accident.', 'الكرة تلمس ذراع المهاجم دون قصد وتسقط أمامه فيسجل فوراً.', ['لا هدف، ركلة حرة', 'هدف', 'لا هدف وبطاقة صفراء'], 'لا يجوز أن تسجل فوراً بعد أن تلمس الكرة ذراعك، حتى دون قصد.'],
+  ['handmate', 2, 'The ball touches a winger’s arm by accident, his arm close to his body. It falls to a teammate, who scores.', ['Goal', 'No goal, free kick', 'Drop ball'], 'The accidental touch only matters when that same player scores.', 'الكرة تلمس ذراع جناح دون قصد وذراعه قريبة من جسمه، فتصل إلى زميله الذي يسجل.', ['هدف', 'لا هدف، ركلة حرة', 'إسقاط الكرة'], 'اللمسة غير المقصودة تلغي الهدف فقط إن سجل اللاعب نفسه.'],
+  ['gkoutside', 0, 'The goalkeeper runs out of his penalty area and catches the ball with his hands.', ['Direct free kick', 'Indirect free kick', 'Penalty'], 'Outside his area the goalkeeper is a player like any other.', 'الحارس يخرج من منطقة جزائه ويمسك الكرة بيديه.', ['ركلة حرة مباشرة', 'ركلة حرة غير مباشرة', 'ركلة جزاء'], 'خارج منطقته الحارس لاعب مثل غيره.'],
+  ['ownpunch', 2, 'While the ball is in play, a defender punches his own teammate inside their penalty area.', ['Penalty and red card', 'Drop ball and red card', 'Indirect free kick and red card'], 'Hitting a teammate counts the same as hitting an opponent.', 'والكرة في اللعب، مدافع يلكم زميله داخل منطقة جزائهما.', ['ركلة جزاء وبطاقة حمراء', 'إسقاط الكرة وبطاقة حمراء', 'ركلة حرة غير مباشرة وبطاقة حمراء'], 'ضرب الزميل يُعاقب مثل ضرب الخصم.'],
+  ['highfoot', 1, 'A defender lifts his foot next to an opponent’s head. He doesn’t touch him, but the opponent pulls back.', ['Indirect free kick', 'Direct free kick', 'Play on'], 'Dangerous play without contact is an indirect free kick.', 'مدافع يرفع قدمه قرب رأس خصمه دون أن يلمسه، فيتراجع الخصم خوفاً.', ['ركلة حرة غير مباشرة', 'ركلة حرة مباشرة', 'يستمر اللعب'], 'اللعب الخطر دون تلامس عقوبته ركلة حرة غير مباشرة.'],
+  ['quickfk', 2, 'A player takes a quick free kick. An opponent, who had no time to move away and is five metres from the ball, intercepts it.', ['Play on', 'The free kick is taken again', 'Yellow card for the opponent'], 'Whoever takes it quickly accepts that opponents are still close.', 'لاعب ينفذ ركلة حرة سريعة، فيقطعها خصم على بعد خمسة أمتار لم يجد وقتاً ليبتعد.', ['يستمر اللعب', 'تعاد الركلة الحرة', 'بطاقة صفراء للخصم'], 'من ينفذها بسرعة يقبل أن الخصوم ما زالوا قريبين.'],
+  ['wrongtaker', 2, 'The referee is told that number 9 takes the penalty. Number 10 runs up instead and scores.', ['No goal, indirect free kick', 'Goal', 'The penalty is taken again'], 'Only the named player may take it. Number 10 also gets a yellow card.', 'أُبلغ الحكم أن رقم 9 سينفذ ركلة الجزاء، فيركض رقم 10 بدلاً منه ويسجل.', ['لا هدف، ركلة حرة غير مباشرة', 'هدف', 'تعاد ركلة الجزاء'], 'اللاعب المعيّن وحده ينفذها، وينال رقم 10 بطاقة صفراء أيضاً.'],
+  ['earlymate', 2, 'A teammate of the penalty taker runs into the area too early. He disturbs nobody and doesn’t touch the ball. The penalty goes in.', ['Goal', 'The penalty is taken again', 'Indirect free kick'], 'Running in early only counts when it has an effect.', 'زميل منفذ ركلة الجزاء يدخل المنطقة مبكراً، لا يزعج أحداً ولا يلمس الكرة، وتدخل الركلة المرمى.', ['هدف', 'تعاد ركلة الجزاء', 'ركلة حرة غير مباشرة'], 'الدخول المبكر لا يُعاقب إلا إن كان له تأثير.'],
+  ['penrebound', 0, 'During the match, the goalkeeper saves a penalty. The ball comes back to the taker, who scores.', ['Goal', 'Indirect free kick', 'The penalty is taken again'], 'The goalkeeper touched the ball, so the taker may play it again.', 'أثناء المباراة يصد الحارس ركلة جزاء فترتد الكرة إلى المنفذ الذي يسجل.', ['هدف', 'ركلة حرة غير مباشرة', 'تعاد ركلة الجزاء'], 'لمس الحارس الكرة، فيحق للمنفذ أن يلعبها ثانيةً.'],
+  ['shootrebound', 1, 'In a penalty shoot-out the goalkeeper saves the kick. The taker scores from the rebound.', ['No goal', 'Goal', 'The kick is taken again'], 'In a shoot-out each player has one kick and no rebound.', 'في ركلات الترجيح يصد الحارس الركلة، فيسجل المنفذ من الكرة المرتدة.', ['لا هدف', 'هدف', 'تعاد الركلة'], 'في ركلات الترجيح لكل لاعب ركلة واحدة دون متابعة.'],
+  ['linemiss', 2, 'The goalkeeper leaves his line too early, but the taker isn’t bothered and shoots over the bar.', ['Goal kick', 'The penalty is taken again', 'Yellow card for the goalkeeper'], 'After a miss it is only taken again if the goalkeeper clearly disturbed the taker.', 'الحارس يترك خطه مبكراً، لكن المنفذ لم يتأثر وسدد فوق العارضة.', ['ركلة مرمى', 'تعاد ركلة الجزاء', 'بطاقة صفراء للحارس'], 'إذا ضاعت الركلة فلا تعاد إلا إن أثّر الحارس بوضوح على المنفذ.'],
+  ['linegoal', 1, 'The goalkeeper leaves his line too early at a penalty, but the ball goes in.', ['Goal', 'The penalty is taken again', 'Goal and yellow card for the goalkeeper'], 'The goal counts. His mistake didn’t help him.', 'الحارس يترك خطه مبكراً في ركلة جزاء، لكن الكرة تدخل المرمى.', ['هدف', 'تعاد ركلة الجزاء', 'هدف وبطاقة صفراء للحارس'], 'الهدف صحيح، فخطؤه لم يفده.'],
+  ['twofeet', 2, 'The penalty taker slips and kicks the ball against his own other foot by accident. It goes in.', ['The penalty is taken again', 'Goal', 'No goal, indirect free kick'], 'A newer rule: if it goes in like that by accident, the kick is taken again.', 'منفذ ركلة الجزاء ينزلق فتلمس الكرة قدمه الأخرى دون قصد وتدخل المرمى.', ['تعاد ركلة الجزاء', 'هدف', 'لا هدف، ركلة حرة غير مباشرة'], 'قاعدة جديدة: إذا دخلت هكذا دون قصد تعاد الركلة.'],
+  ['feint', 1, 'The penalty taker finishes his run, stops, waits for the goalkeeper to dive, and then scores.', ['No goal and yellow card', 'Goal', 'The penalty is taken again'], 'You may slow down during the run, but not stop after it. The defenders get an indirect free kick.', 'منفذ ركلة الجزاء ينهي ركضه ثم يتوقف حتى يرتمي الحارس، وبعدها يسجل.', ['لا هدف وبطاقة صفراء', 'هدف', 'تعاد ركلة الجزاء'], 'الخداع أثناء الركض مسموح، لا بعد انتهائه. وللمدافعين ركلة حرة غير مباشرة.'],
+  ['penback', 1, 'The penalty taker passes the ball backwards to a teammate, who shoots and scores.', ['No goal, indirect free kick', 'Goal', 'The penalty is taken again'], 'A penalty must go forward.', 'منفذ ركلة الجزاء يمرر الكرة إلى الخلف لزميل يسدد ويسجل.', ['لا هدف، ركلة حرة غير مباشرة', 'هدف', 'تعاد ركلة الجزاء'], 'يجب أن تتحرك ركلة الجزاء إلى الأمام.'],
+  ['gkswap', 2, 'The goalkeeper and a defender swap places during a break in play without telling the referee. He notices it during play.', ['Play on, then two yellow cards', 'Indirect free kick at once', 'Two red cards'], 'The referee waits until the ball goes out and then books both.', 'الحارس ومدافع يتبادلان المكانين أثناء توقف اللعب دون إبلاغ الحكم، فيلاحظ ذلك أثناء اللعب.', ['يستمر اللعب ثم بطاقتان صفراوان', 'ركلة حرة غير مباشرة فوراً', 'بطاقتان حمراوان'], 'ينتظر الحكم خروج الكرة ثم ينذر اللاعبين.'],
+  ['twelfth', 2, 'A team scores. Before the kick-off the referee sees that a substitute of that team was on the pitch and got in a defender’s way.', ['No goal, direct free kick', 'Goal and yellow card', 'No goal, drop ball'], 'An extra man of the scoring team who interfered cancels the goal.', 'فريق يسجل. قبل استئناف اللعب يلاحظ الحكم أن بديلاً من الفريق نفسه كان في الملعب وأعاق مدافعاً.', ['لا هدف، ركلة حرة مباشرة', 'هدف وبطاقة صفراء', 'لا هدف، إسقاط الكرة'], 'لاعب زائد من الفريق المسجل أثّر في اللعب يلغي الهدف.'],
+  ['twelfthother', 2, 'A team scores. The referee then sees that the team that let it in had twelve players on the pitch.', ['Goal', 'No goal, drop ball', 'The match is played again'], 'The extra man was on the other side, so the goal stands.', 'فريق يسجل، ثم يلاحظ الحكم أن الفريق الذي استقبل الهدف كان معه اثنا عشر لاعباً.', ['هدف', 'لا هدف، إسقاط الكرة', 'تعاد المباراة'], 'اللاعب الزائد كان مع الفريق الآخر، فيُحتسب الهدف.'],
+  ['dropgoal', 2, 'After a drop ball the player runs forward with the ball and scores. Nobody else has touched it.', ['Goal kick', 'Goal', 'The ball is dropped again'], 'After a drop ball two players must touch the ball before a goal counts.', 'بعد إسقاط الكرة ينطلق اللاعب بها ويسجل دون أن يلمسها أحد غيره.', ['ركلة مرمى', 'هدف', 'تُسقط الكرة ثانيةً'], 'بعد إسقاط الكرة يجب أن يلمسها لاعبان قبل أن يُحتسب الهدف.'],
+  ['dropbox', 1, 'The attackers have the ball in the penalty area when the referee stops play because of a head injury.', ['Drop ball for the goalkeeper', 'Drop ball for the attackers', 'Indirect free kick to the attackers'], 'If play stops inside the area, the ball is dropped for the defending goalkeeper.', 'المهاجمون يملكون الكرة داخل منطقة الجزاء حين يوقف الحكم اللعب بسبب إصابة في الرأس.', ['إسقاط الكرة للحارس', 'إسقاط الكرة للمهاجمين', 'ركلة حرة غير مباشرة للمهاجمين'], 'إذا توقف اللعب داخل المنطقة تُسقط الكرة لحارس الفريق المدافع.'],
+  ['slowsub', 1, 'A player who is being replaced walks off slowly and needs more than ten seconds.', ['His substitute has to wait', 'Yellow card for the substitute', 'The change is cancelled'], 'A newer rule: the substitute must wait at least a minute, until the next stoppage.', 'لاعب يتم استبداله يخرج ببطء ويحتاج إلى أكثر من عشر ثوانٍ.', ['على بديله أن ينتظر', 'بطاقة صفراء للبديل', 'يُلغى التبديل'], 'قاعدة جديدة: ينتظر البديل دقيقة على الأقل، حتى أول توقف بعدها.'],
+  ['slowthrow', 1, 'A player wastes time with a throw-in. The referee counts down five seconds, and he still hasn’t thrown.', ['Throw-in to the other team', 'Yellow card, same throw-in', 'Indirect free kick'], 'A newer rule: when the countdown ends, the other team gets the throw.', 'لاعب يضيع الوقت في رمية تماس. يعدّ الحكم خمس ثوانٍ ولم يرمِ بعد.', ['رمية تماس للخصم', 'بطاقة صفراء والرمية نفسها', 'ركلة حرة غير مباشرة'], 'قاعدة جديدة: عند انتهاء العد تنتقل الرمية إلى الخصم.'],
+  ['slowgoalkick', 1, 'The goalkeeper wastes time with a goal kick. The referee counts down five seconds, and he still hasn’t kicked.', ['Corner', 'Indirect free kick', 'Yellow card, same goal kick'], 'A newer rule: when the countdown ends, the other team gets a corner.', 'الحارس يضيع الوقت في ركلة مرمى. يعدّ الحكم خمس ثوانٍ ولم يركل بعد.', ['ركلة ركنية', 'ركلة حرة غير مباشرة', 'بطاقة صفراء وركلة المرمى نفسها'], 'قاعدة جديدة: عند انتهاء العد يحصل الخصم على ركنية.'],
+  ['dogsogoal', 2, 'The last defender trips a striker who is alone in front of goal. The referee plays advantage, and the striker still scores.', ['Goal and no card', 'Goal and yellow card', 'Goal and red card'], 'A newer rule: the chance wasn’t taken away, so there is no card for it.', 'آخر مدافع يعرقل مهاجماً منفرداً بالمرمى. يترك الحكم اللعب مستمراً فيسجل المهاجم.', ['هدف دون بطاقة', 'هدف وبطاقة صفراء', 'هدف وبطاقة حمراء'], 'قاعدة جديدة: الفرصة لم تضع، فلا بطاقة عليها.'],
+  ['trick', 2, 'A defender flicks the ball up with his foot and heads it back, only so that his goalkeeper may catch it.', ['Indirect free kick and yellow card', 'Play on', 'Penalty'], 'A trick to get around the back-pass rule is punished, even if the goalkeeper doesn’t touch the ball.', 'مدافع يرفع الكرة بقدمه ثم يعيدها برأسه فقط كي يمسكها حارسه بيديه.', ['ركلة حرة غير مباشرة وبطاقة صفراء', 'يستمر اللعب', 'ركلة جزاء'], 'الحيلة للالتفاف على قاعدة التمرير إلى الحارس تُعاقب حتى لو لم يلمس الكرة.'],
+  ['headback', 0, 'A cross comes in. A defender heads the ball back to his goalkeeper, who catches it.', ['Play on', 'Indirect free kick', 'Yellow card for the defender'], 'Only a deliberate kick with the foot is forbidden. A header is fine.', 'كرة عرضية يعيدها مدافع برأسه إلى حارسه فيمسكها بيديه.', ['يستمر اللعب', 'ركلة حرة غير مباشرة', 'بطاقة صفراء للمدافع'], 'الممنوع هو التمرير المتعمد بالقدم. الرأس مسموح.'],
+  ['savedoff', 1, 'A striker is in an offside position when his teammate shoots. The goalkeeper saves, and the ball falls to him.', ['Offside', 'Play on', 'Offside only if he touched the goalkeeper'], 'A save doesn’t cancel the offside. He was ahead when the shot was taken.', 'مهاجم في موقف تسلل لحظة تسديد زميله. يصد الحارس الكرة فتصل إليه.', ['تسلل', 'يستمر اللعب', 'تسلل فقط إن لمس الحارس'], 'صدة الحارس لا تلغي التسلل، فقد كان متقدماً لحظة التسديد.'],
+  ['misplay', 2, 'A defender has time, controls the ball and plays a bad pass to a striker who stands in an offside position.', ['Play on', 'Offside', 'Drop ball'], 'The defender played the ball deliberately, so it isn’t offside.', 'مدافع لديه الوقت، يسيطر على الكرة ثم يمررها خطأً إلى مهاجم يقف في موقف تسلل.', ['يستمر اللعب', 'تسلل', 'إسقاط الكرة'], 'المدافع لعب الكرة بإرادته، فلا تسلل.'],
+  ['blockview', 1, 'A long shot goes in. A striker in an offside position stood right in front of the goalkeeper and blocked his view.', ['Offside', 'Goal', 'Goal if he didn’t touch the ball'], 'Blocking the goalkeeper’s view is enough, even without touching the ball.', 'تسديدة بعيدة تدخل المرمى، ومهاجم في موقف تسلل يقف أمام الحارس ويحجب رؤيته.', ['تسلل', 'هدف', 'هدف إن لم يلمس الكرة'], 'حجب رؤية الحارس يكفي حتى دون لمس الكرة.'],
+  ['postoff', 1, 'A shot hits the post and comes back to a striker who was in an offside position when it was taken. He scores.', ['Offside', 'Goal', 'Drop ball'], 'The post changes nothing: he was ahead when his teammate shot.', 'تسديدة ترتد من القائم إلى مهاجم كان في موقف تسلل لحظة التسديد، فيسجل.', ['تسلل', 'هدف', 'إسقاط الكرة'], 'القائم لا يغير شيئاً: كان متقدماً لحظة تسديد زميله.'],
+  ['ownhalfoff', 2, 'A striker stands offside in the other half when the pass is played. He runs back and gets the ball in his own half.', ['Offside', 'Play on', 'Throw-in to the other team'], 'What counts is where he stood when the pass was played. The free kick is taken in his own half.', 'مهاجم في موقف تسلل في نصف ملعب الخصم لحظة التمرير، يعود ويستلم الكرة في نصف ملعبه.', ['تسلل', 'يستمر اللعب', 'رمية تماس للخصم'], 'المهم مكانه لحظة التمرير. وتُنفذ الركلة الحرة في نصف ملعبه.'],
+  ['shinpad', 2, 'A defender throws his shin pad at the ball inside his own area and hits it.', ['Penalty', 'Indirect free kick', 'Drop ball'], 'Throwing an object at the ball is a direct free kick, and in his own area a penalty.', 'مدافع يرمي واقي ساقه على الكرة داخل منطقة جزائه فيصيبها.', ['ركلة جزاء', 'ركلة حرة غير مباشرة', 'إسقاط الكرة'], 'رمي شيء على الكرة عقوبته ركلة حرة مباشرة، وفي منطقته ركلة جزاء.'],
+  ['shootyellow', 2, 'A player was booked during the match. In the penalty shoot-out he gets another yellow card.', ['He stays on', 'Red card', 'He may not take a kick'], 'Yellow cards from the match don’t count in the shoot-out.', 'لاعب نال بطاقة صفراء في المباراة، ثم نال أخرى أثناء ركلات الترجيح.', ['يبقى في الملعب', 'بطاقة حمراء', 'لا يحق له التسديد'], 'بطاقات المباراة الصفراء لا تُحسب في ركلات الترجيح.'],
+  ['earlywhistle', 2, 'The referee gives a goal by mistake before the whole ball has crossed the line. He sees his mistake at once.', ['Drop ball', 'Goal', 'Goal kick'], 'The whistle stopped play too early, so it restarts with a drop ball.', 'الحكم يعلن هدفاً بالخطأ قبل أن تتجاوز الكرة كلها الخط، وينتبه لخطئه فوراً.', ['إسقاط الكرة', 'هدف', 'ركلة مرمى'], 'الصافرة أوقفت اللعب مبكراً، فيُستأنف بإسقاط الكرة.'],
+  ['treated', 1, 'A midfielder twists his ankle without a foul and is treated on the pitch. Now he wants to play on.', ['He waits off the pitch for a minute', 'He may stay on', 'He must be replaced'], 'A newer rule: after treatment he leaves and comes back one minute after play restarts.', 'لاعب وسط يلتوي كاحله دون خطأ من أحد ويُعالج في الملعب، ثم يريد المتابعة.', ['ينتظر دقيقة خارج الملعب', 'يحق له البقاء', 'يجب استبداله'], 'قاعدة جديدة: بعد العلاج يخرج ويعود بعد دقيقة من استئناف اللعب.'],
+  ['redwarmup', 2, 'A player from the starting eleven is sent off during the warm-up, before kick-off.', ['A named substitute replaces him', 'The team starts with ten', 'The match is postponed'], 'Before kick-off he may be replaced, and it doesn’t cost a substitution.', 'لاعب من التشكيلة الأساسية يُطرد أثناء الإحماء قبل ضربة البداية.', ['يحل مكانه أحد البدلاء', 'يبدأ الفريق بعشرة', 'تؤجل المباراة'], 'قبل البداية يجوز تعويضه، ولا يُحسب ذلك من التبديلات.'],
+  ['timeup', 0, 'The referee gives a penalty, and the time is up before it can be taken.', ['The penalty is still taken', 'The match ends at once', 'It becomes a drop ball'], 'The half is extended until the penalty is finished.', 'الحكم يحتسب ركلة جزاء، وينتهي الوقت قبل تنفيذها.', ['تُنفذ ركلة الجزاء', 'تنتهي المباراة فوراً', 'تتحول إلى إسقاط كرة'], 'يُمدد الشوط حتى انتهاء ركلة الجزاء.'],
+  ['gksecond', 1, 'The goalkeeper holds the ball, puts it on the ground, dribbles a few metres and picks it up again.', ['Indirect free kick', 'Play on', 'Corner'], 'Once he has let it go, somebody else must touch the ball first.', 'الحارس يمسك الكرة ثم يضعها على الأرض ويجري بها أمتاراً ويمسكها بيديه ثانيةً.', ['ركلة حرة غير مباشرة', 'يستمر اللعب', 'ركلة ركنية'], 'بعد أن يتركها يجب أن يلمسها لاعب آخر أولاً.'],
+  ['throwout', 1, 'A throw-in flies along the line and never enters the pitch.', ['The same team throws again', 'Throw-in to the other team', 'Drop ball'], 'The ball was never in play, so the same team throws again.', 'رمية تماس تطير بمحاذاة الخط ولا تدخل الملعب أبداً.', ['يعيد الفريق نفسه الرمية', 'رمية تماس للخصم', 'إسقاط الكرة'], 'الكرة لم تدخل اللعب، فيعيد الفريق نفسه الرمية.'],
+  ['cornerpost', 1, 'A corner hits the near post and bounces back to the taker, who crosses it again.', ['Indirect free kick', 'Play on', 'The corner is taken again'], 'The taker can’t touch the ball twice. The post doesn’t count as a player.', 'ركلة ركنية ترتد من القائم القريب إلى منفذها فيرسلها عرضية ثانيةً.', ['ركلة حرة غير مباشرة', 'يستمر اللعب', 'تعاد الركنية'], 'لا يلمس المنفذ الكرة مرتين، والقائم ليس لاعباً.']
 ].map(x => ({ id: x[0], d: x[1], en: { s: x[2], o: x[3], f: x[4] }, ar: { s: x[5], o: x[6], f: x[7] } }));
 function makeLaw(r, law){ return { kind: 'law', d: law.d, id: law.id, law, options: shuffle(r, [0, 1, 2]), right: 0 }; }
 
-return { COLOURS, NAMES, SAYS, TELLS, ELEVENS, ARABIC, LAWS, tableOf, scoresFor, orders, makeShirts, makeOrder, makeTable, makeLiars, makeEleven, makeNext, makeBoth, makeLaw };
+return { COLOURS, NAMES, SAYS, TELLS, ELEVENS, GOALS, ARABIC, LAWS, fresh, moves, pairs, tableOf, scoresFor, orders, makeShirts, makeOrder, makeTable, makeLiars, makeEleven, makeGoal, makeNext, makeBoth, makeLaw };
 });

@@ -59,3 +59,14 @@ assert(!d.add([good], [[['killer', 9, 1, 0, 0]]]) && !d.add([good], Array(6).fil
 let time = 0; const e = Learn.create({ now: () => time }); let taken = 0; for (let i = 0; i < 99; i++) taken += e.add([good], []);
 time = 60000; assert(taken === 40 && e.add([good], []), 'a flood is cut off');
 console.log('El Maestro learns: all good.\n' + lines.join('\n'));
+
+/* a copy from before a kind was added still counts: the old kinds keep what they learned, the new one starts at nothing */
+{
+  const crypto = require('crypto'), key = 'k', n = IQ.KINDS.length - 1;
+  const body = Buffer.from(JSON.stringify({ v: 2, boot: 'old', n: 50, info: Array.from({ length: n }, (x, i) => Array.from({ length: i + 1 }, (y, j) => (i === j ? 20 : 0))), pull: Array.from({ length: n }, (x, i) => (i ? 0 : 10)) })).toString('base64url');
+  const keeper = Learn.create({ key });
+  assert(keeper.restore(body + '.' + crypto.createHmac('sha256', key).update('maestro:' + body).digest('base64url')));
+  const v = keeper.view();
+  assert(v.matches === 50 && v.shift[IQ.KINDS[0]] > 0.3 && v.shift[IQ.KINDS[n]] === 0);
+  const again = Learn.create({ key }); assert(again.restore(v.copy) && again.view().matches === 50, 'and it can be saved again');
+}

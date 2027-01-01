@@ -3,7 +3,7 @@
    It uses the site's own files; only the small script below stands in for app.js. */
 const fs = require('fs'), path = require('path');
 const pub = path.join(__dirname, '..', 'public'), read = f => fs.readFileSync(path.join(pub, f), 'utf8');
-const SCRIPTS = ['mystery-data', 'player-search', 'i18n', 'core', 'kit-art', 'club-kits', 'maestro-data', 'maestro-coach', 'maestro-text', 'maestro-iq', 'maestro-road', 'maestro-engine', 'maestro-play', 'maestro-scenes', 'maestro-logic', 'maestro-pitch', 'shell', 'maestro'];
+const SCRIPTS = ['mystery-data', 'player-search', 'i18n', 'core', 'kit-art', 'club-kits', 'maestro-data', 'maestro-coach', 'maestro-text', 'maestro-iq', 'maestro-road', 'maestro-engine', 'maestro-play', 'maestro-scenes', 'maestro-finals', 'maestro-logic', 'maestro-pitch', 'shell', 'maestro'];
 const css = ['style.css', 'app.css', 'maestro.css'].map(f => `<style>${read(f)}</style>`).join('\n')          // one each, as on the site
   .replace(/url\((fonts\/[^)]+)\)/g, (m, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(pub, f)).toString('base64')})`);
 const shell = `(function(){
