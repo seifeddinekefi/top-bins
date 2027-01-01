@@ -43,7 +43,7 @@
 /* the board */
 .em-kind{text-align:center}
 .em-board{position:relative;border-radius:18px;overflow:hidden}
-.on-pitch .em-board{width:min(100%,calc((100dvh - 372px)*1),560px);min-width:min(100%,250px);margin:0 auto;box-shadow:0 18px 40px -18px rgba(0,0,0,.8)}
+.on-pitch .em-board{width:min(100%,calc((100dvh - 372px)*1),560px);min-width:min(100%,250px);margin:0 auto}
 .on-pitch .em-brief{min-height:min(300px,46dvh)}
 .em-pitch{display:block;width:100%;aspect-ratio:1;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair;background:#0a1a24}
 .em-board.shake{animation:emHit .32s ease-out}
