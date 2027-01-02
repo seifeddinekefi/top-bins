@@ -57,7 +57,7 @@ w7fqb|Kevin Keegan|كيفن كيغان|EN|MF|1951|1w4js
 wtaqmm|Christian Pulisic|كريستيان بوليسيك|US|FW|1998|28kets
 wdgqw|Park Ji-sung|بارك جي سونغ|KR|MF|1981|3chouc
 lampard
-wa9vn|Ryan Giggs|ريان غيغز|WA|MF|1973|3chouc
+wa9vn|Ryan Giggs|رايان غيغز|WA|MF|1973|3chouc
 zidane
 w4kzue|Radamel Falcao|راداميل فالكاو|CO|FW|1986|3bwsno
 wsy49o|Ousmane Dembélé|عثمان ديمبيلي|FR|FW|1997|2a5pfm
@@ -282,7 +282,7 @@ wp4yd|Robinho|روبينيو|BR|FW|1984|3gvl1d
 wjuib9|Paulo Dybala|باولو ديبالا|AR|FW|1993|288cg0
 w7nicd|Nadjim Abdou|جيمي عبدو|KM|MF|1984|3bwj5s
 wph2fk|Martin Ødegaard|مارتين أوديغارد|NO|MF|1998|27x0kh
-wuo9p|Mikel Arteta|ميكل أرتيتا|ES|MF|1982|3bwt28
+wuo9p|Mikel Arteta|ميكيل أرتيتا|ES|MF|1982|3bwt28
 w4aiyx|Keylor Navas|كيلور نافاس|CR|GK|1986|3cja4h
 vannistelrooy
 w39c|Bobby Charlton|بوبي تشارلتون|EN|MF|1937|26nt0
@@ -312,7 +312,7 @@ wr4dfx|Diogo Jota|ديوغو جوتا|PT|FW|1996|27wu88
 wdu64|Marc Overmars|مارك أوفرمارس|NL|FW|1973|14l44i
 courtois
 wd38on|Ciro Immobile|تشيرو إيموبيلي|IT|FW|1990|3efny8
-ww5h9j|Victor Osimhen|فكتور أوسيمين|NG|FW|1998|27z7k0
+ww5h9j|Victor Osimhen|فيكتور أوسيمين|NG|FW|1998|27z7k0
 w1d74i|Dejan Stanković|ديان ستانكوفيتش|RS|MF|1978|3chz40
 wq8ug7|Hirving Lozano|هيرفينغ لوزانو|MX|FW|1995|27zwu8
 wb1mu6|Henri Bedimo|هنري بيديمو|CM|DF|1984|3bwj5s
@@ -461,7 +461,7 @@ wlgjz|Peter Crouch|بيتر كراوتش|EN|FW|1981|3bv7rc
 wdgqz|Lee Chun-soo|إي تشون سو|KR|FW|1981|3c0x6o
 wm4zjk|Abderrazak Hamdallah|عبد الرزاق حمد الله|MA|FW|1990|282dc0
 w3n2qq|Fábio|فابيو|BR|GK|1980|3guxa8
-wb9zf|Teddy Sheringham|تيدي شيرنغهام|EN|FW|1966|14kxs4
+wb9zf|Teddy Sheringham|تيدي شيرينغهام|EN|FW|1966|14kxs4
 wckppx|Tom Cleverley|توم كليفرلي|EN|MF|1989|3bv7r8
 wfr9d|Jon Dahl Tomasson|يون دال توماسون|DK|FW|1976|3ciyo0
 matthaus
@@ -792,7 +792,7 @@ w2zcjt|Mark Noble|مارك نوبل|EN|MF|1987|3bv7r4
 w4rxe5|Alexandre Pato|ألكسندر باتو|BR|FW|1989|3bylg0
 wdotpj|Juan Cuadrado|خوان كوادرادو|CO|FW|1988|3bvle8
 w1yyiz|Joe Ledley|جو ليدلي|WA|MF|1987|3bv7r4
-wyfru|Marcello Lippi|مارتشيللو ليبي|IT|DF|1948|cn4
+wyfru|Marcello Lippi|مارتشيلو ليبي|IT|DF|1948|cn4
 w2ehbn|Uli Hoeneß|أولي هونيس|DE|FW|1952|3gbcw
 wk5bh|Damien Duff|داميين داف|IE|FW|1979|3bv7rk
 w2u2xc|Raul Meireles|راؤول ميريلس|PT|MF|1983|3chouw
@@ -821,7 +821,7 @@ w12ett|Tony Popovic|توني بوبوفيتش|AU|DF|1973|13ygow
 w3h9aa|Jorge Valdivia|خورخي فالديفيا|CL|MF|1983|3guxa8
 wpff7o|Ollie Watkins|أولي واتكينز|EN|FW|1995|282ghs
 wm1p1|Youri Djorkaeff|يوري دجوركاييف|FR|MF|1968|16wwe8
-w6wwat|Dani Güiza|دانييل غويزا|ES|FW|1980|3ed79c
+w6wwat|Dani Güiza|داني غويزا|ES|FW|1980|3ed79c
 wjyc3t|Saido Berahino|سايدو بيراهينو|BI|FW|1993|27wu80
 wtybc|Obafemi Martins|أوبافيمي مارتينز|NG|FW|1984|3bz9xc
 wrl2pz|Kalvin Phillips|كالفين فيليبس|EN|MF|1995|28jbcw
@@ -1121,7 +1121,7 @@ w4zg39|Óscar Cardozo|أوسكار كاردوزو|PY|FW|1983|3bv4lc
 w1empw|Shaun Maloney|شون مالوني|SC|MF|1983|3by0w0
 w66asb|Fábio Coentrão|فابيو كوينتراو|PT|DF|1988|3cj6kh
 wlgpt|Luis García|لويس غارسيا|ES|FW|1978|3chv62
-wgecp6|Vincent Aboubakar|فنسنت أبو بكر|CM|FW|1992|3m1qtc
+wgecp6|Vincent Aboubakar|فينسنت أبو بكر|CM|FW|1992|3m1qtc
 wd57ek|Andros Townsend|أندروس تاونسيند|EN|FW|1991|3bv7r4
 w78ew1|Miloš Ninković|ميلوش نينكوفيتش|RS|MF|1984|3bwj5s
 w45j28|Peter Odemwingie|بيتر أوديموينغي|NG|FW|1981|3bwmbk
@@ -4851,7 +4851,7 @@ wv40w6|Ibrahim Sangaré|إبراهيم سنجاري|CI|MF|1997|2hxu68
 w12b3x6|Ali Al-Hamadi|علي الحمادي|IQ|FW|2002|35s
 wsdc9i|Jonjoe Kenny|جونجو كيني|EN|DF|1997|27xji8
 wlqd1|Mark Burchill|مارك بورشيل|SC|FW|1980|3bv7r4
-wo9ad|Sándor Kocsis|ساندور كوتشيس|HU|FW|1929|6bm
+wo9ad|Sándor Kocsis|ساندور كوتشيش|HU|FW|1929|6bm
 w1jvju|Luke Young|لوك يونغ|EN|DF|1979|3bv7r4
 wzi0c|Lawrie Sanchez|لوري سانشيز|NIR|MF|1959|35s
 w3o8ct|Ángel Labruna|أنخيل لابرونا|AR|FW|1918|4zsow

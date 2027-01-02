@@ -71,17 +71,18 @@ function pickQuip(){
 /* ---------------- Bilingual question accessors ---------------- */
 function qText(q){ return getAr(q) ? q.ar.q : q.q; }
 function qUnit(q){ return getAr(q) ? q.ar.unit : q.unit; }
+function answerUnit(q){ return getAr(q) ? window.TB_AR_WORD(q.a, q.ar.unit) : q.unit; }   // the unit beside the answer
 function qFact(q){ return getAr(q) ? q.ar.fact : q.fact; }
 function getAr(q){ return window.TB_I18N.getLang() === 'ar' && q.ar; }
 function catLabel(cat){ const c = CATEGORIES[cat]; return c.emoji + ' ' + L(c.name); }
-function goalWord(n){ return getLangAr() ? (n === 1 ? 'هدف' : 'أهداف') : (n === 1 ? 'goal' : 'goals'); }
+function goalWord(n){ return getLangAr() ? window.TB_AR_WORD(n, 'هدف') : (n === 1 ? 'goal' : 'goals'); }
 function getLangAr(){ return window.TB_I18N.getLang() === 'ar'; }
 function joinNames(names){
   if (getLangAr()) return names.join(' و ');
   return names.join(' & ');
 }
 function goalCount(n){
-  if (getLangAr()) return n + ' هدف';
+  if (getLangAr()) return n + ' ' + goalWord(n);
   return n === 1 ? '1 goal' : n + ' goals';
 }
 
@@ -479,7 +480,7 @@ function revealRound(){
   $('qz-reveal-kicker').textContent = roundLabel() + ' · ' + catLabel(r.q.cat) + (r.double ? ' · ' + t('quiz.doubleGoals') : '');
   $('qz-reveal-q').textContent = qText(r.q);
   $('qz-reveal-num').textContent = ans;
-  $('qz-reveal-unit').textContent = qUnit(r.q);
+  $('qz-reveal-unit').textContent = answerUnit(r.q);
   $('qz-reveal-fact').textContent = qFact(r.q);
   const num = $('qz-reveal-num');
   num.style.animation = 'none'; void num.offsetWidth; num.style.animation = '';
@@ -641,7 +642,7 @@ function rerender(){
     const r = state.round;
     $('qz-reveal-kicker').textContent = roundLabel() + ' · ' + catLabel(r.q.cat) + (r.double ? ' · ' + t('quiz.doubleGoals') : '');
     $('qz-reveal-q').textContent = qText(r.q);
-    $('qz-reveal-unit').textContent = qUnit(r.q);
+    $('qz-reveal-unit').textContent = answerUnit(r.q);
     $('qz-reveal-fact').textContent = qFact(r.q);
     renderResults(computeResults());
     $('btn-qz-next').textContent = nextLabel();

@@ -138,7 +138,7 @@ function render(){
   const head = `<div class="chip-row"><span class="chip chip-main">${esc(t('dy.day', { n: today.day }))}</span><span class="chip">${esc(done ? timeLeft() : t(left === 1 ? 'dy.lastTry' : 'dy.triesLeft', { n: left }))}</span></div>`;
   const result = done ? `<div class="panel cp-panel dy-result">
       ${streakNow(g) ? `<p class="ms-note"><b>${esc(t('dy.streak', { n: streakNow(g), best: g.best }))}</b></p>` : ''}
-      <div class="dy-actions"><button class="btn btn-gold" type="button" data-dy="share">${esc(t('dy.share'))}</button>
+      <div class="dy-actions"><button class="btn btn-gold" type="button" data-dy="share"${shareReady(g) ? '' : ' disabled'}>${esc(t('dy.share'))}</button>
       ${gameOf(mode === 'star' ? 'career' : 'star').won === null ? `<button class="btn btn-ghost" type="button" data-dy="other">${esc(t(mode === 'star' ? 'dy.toCareer' : 'dy.toStar'))}</button>` : ''}</div>
       <button class="foot-link" type="button" data-report="daily ${mode}">${esc(t('rp.open'))}</button>
     </div>` : '';
@@ -179,6 +179,8 @@ function open(kind){
 }
 
 /* ---------------- Share: shows how it went without giving the answer away ---------------- */
+/* The squares of Daily Star need every footballer guessed; some are only in the long list, which may still be on its way. */
+const shareReady = g => mode !== 'star' || g.tries.every(id => M.findPlayer(id));
 function shareText(){
   const g = gameOf(mode), total = triesFor(mode);
   const rows = mode === 'star'
