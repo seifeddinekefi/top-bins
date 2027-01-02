@@ -67,7 +67,7 @@
 /* the board */
 .em-kind{text-align:center}
 .em-board{position:relative;border-radius:18px;overflow:hidden}
-.on-pitch .em-board{width:min(100%,calc((100dvh - 410px)*1),560px);min-width:min(100%,250px);margin:0 auto}
+.on-pitch .em-board{width:min(100%,calc((100dvh - 370px)*1),560px);min-width:min(100%,250px);margin:0 auto}
 .on-pitch .em-brief{min-height:min(300px,46dvh)}
 .em-pitch{display:block;width:100%;aspect-ratio:1;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair;background:#0a1a24}
 .em-board.shake{animation:emHit .32s ease-out}
@@ -178,8 +178,8 @@
 .em-mate .em-face{width:38px;height:38px;font-size:1.15rem;margin:0}
 .em-rivalsays{text-align:center;color:var(--ink-dim)}
 html[lang="ar"] .em-note ul,html[lang="ar"] .em-note li{line-height:30px}
-@media (min-width:700px){.on-pitch .em-board{width:min(100%,calc((100dvh - 410px)*1.5),760px)}.em-pitch{aspect-ratio:1.5}.k-shirts .em-choices{width:min(100%,460px);margin:0 auto}}
-@media (max-height:700px){.em-talk{min-height:52px}.em-coach{width:50px;height:50px}.em-play{gap:7px}.on-pitch .em-board{width:min(100%,calc((100dvh - 352px)*1))}.em-score{padding:5px 14px}.em-nums{font-size:1.7rem}.em-next{min-height:46px;padding:10px}}
+@media (min-width:700px){.on-pitch .em-board{width:min(100%,calc((100dvh - 370px)*1.5),760px)}.em-pitch{aspect-ratio:1.5}.k-shirts .em-choices{width:min(100%,460px);margin:0 auto}}
+@media (max-height:700px){.em-talk{min-height:52px}.em-coach{width:50px;height:50px}.em-play{gap:7px}.on-pitch .em-board{width:min(100%,calc((100dvh - 290px)*1))}.on-pitch .em-foot{min-height:60px}.em-score{padding:5px 14px}.em-nums{font-size:1.7rem}.em-next{min-height:46px;padding:10px}}
 @media (prefers-reduced-motion:reduce){.em-head,.em-goal *,.em-goal,.em-board.shake,.shout .em-bubble,.em-clues li{animation:none!important}}
 [dir="rtl"] .em-road b,[dir="rtl"] .em-road small{line-height:1.6}
 
@@ -198,3 +198,4 @@ html[lang="ar"] .em-note ul,html[lang="ar"] .em-note li{line-height:30px}
 @media (max-width:600px) and (max-height:740px){.gc-maestro{gap:8px;padding-top:12px}.em-steps{padding-block:0}.em-steps i{width:28px;height:28px}.em-steps i:last-child{width:36px;height:36px}}
 /* time slows down for the killer pass */
 .em-board.slow::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 55%,rgba(4,18,12,.75));border:3px solid var(--lime)}
+@media (min-width:700px) and (max-height:700px){.on-pitch .em-board{width:min(100%,calc((100dvh - 300px)*1.5))}}

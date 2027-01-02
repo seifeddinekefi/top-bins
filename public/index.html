@@ -112,6 +112,18 @@
       <span class="wk-top" id="wk-top"></span>
       <span class="wk-more" id="wk-more" data-i18n="wk.all" hidden></span>
     </button>
+    <nav class="games-strip" id="games-strip" data-i18n-aria="home.allGames">
+      <button class="gs-one gc-lime" type="button" data-to="card-maestro"><span class="scene" data-scene="coach" aria-hidden="true"></span><b data-i18n="home.emTitle"></b></button>
+      <button class="gs-one gc-gold" type="button" data-to="card-mercato"><span class="scene" data-scene="lots" aria-hidden="true"></span><b data-i18n="home.mkTitle"></b></button>
+      <button class="gs-one gc-violet" type="button" data-to="card-cards"><span class="scene" data-scene="cards" aria-hidden="true"></span><b data-i18n="home.cdTitle"></b></button>
+      <button class="gs-one gc-gold" type="button" data-tap="btn-dy-star"><span class="scene" data-scene="daily" aria-hidden="true"></span><b data-i18n="dy.starTitle"></b></button>
+      <button class="gs-one gc-green" type="button" data-tap="btn-dy-career"><span class="scene" data-scene="road" aria-hidden="true"></span><b data-i18n="dy.careerTitle"></b></button>
+      <button class="gs-one gc-mind" type="button" data-tap="btn-mr-play"><span class="scene" data-scene="mind" aria-hidden="true"></span><b data-i18n="mr.title"></b></button>
+      <button class="gs-one gc-gold" type="button" data-game="card-mystery" aria-haspopup="dialog"><span class="scene" data-scene="hidden" aria-hidden="true"></span><b data-i18n="home.msTitle"></b></button>
+      <button class="gs-one gc-red" type="button" data-game="card-impostor" aria-haspopup="dialog"><span class="scene" data-scene="impostor" aria-hidden="true"></span><b data-i18n="home.imTitle"></b></button>
+      <button class="gs-one gc-green" type="button" data-game="card-career" aria-haspopup="dialog"><span class="scene" data-scene="journey" aria-hidden="true"></span><b data-i18n="home.cpTitle"></b></button>
+      <button class="gs-one gc-blue" type="button" data-game="card-quiz" aria-haspopup="dialog"><span class="scene" data-scene="quiz" aria-hidden="true"></span><b data-i18n="home.tbTitle"></b></button>
+    </nav>
     </div>
 
     <div class="home-stars">
@@ -361,7 +373,7 @@
       </div>
     </div>
 
-    <button class="btn btn-primary btn-xl" id="btn-qs-start" type="button" data-i18n="quiz.start"></button>
+    <div class="ms-sticky"><button class="btn btn-primary btn-xl" id="btn-qs-start" type="button" data-i18n="quiz.start"></button></div>
   </section>
 
   <!-- ================= QUIZ HANDOFF ================= -->
@@ -507,7 +519,7 @@
       </ol>
     </div>
 
-    <button class="btn btn-primary btn-xl" id="btn-ms-start" type="button" data-i18n="ms.startBtn"></button>
+    <div class="ms-sticky"><button class="btn btn-primary btn-xl" id="btn-ms-start" type="button" data-i18n="ms.startBtn"></button></div>
   </section>
 
   <!-- ================= MYSTERY STAR — PICK SECRET ================= -->
@@ -634,16 +646,9 @@
         <label class="field"><span data-i18n="on.nameLabel"></span>
           <input id="on-name" type="text" maxlength="14" autocomplete="off" autocapitalize="words" data-i18n-ph="home.joinName">
         </label>
-        <label class="field"><span data-i18n="on.gameLabel"></span>
-          <select id="on-game">
-            <option value="cards" data-i18n="on.gameCards"></option>
-            <option value="mystery" data-i18n="on.gameMystery"></option>
-            <option value="quiz" data-i18n="on.gameQuiz"></option>
-            <option value="impostor" data-i18n="on.gameImpostor"></option>
-            <option value="career" data-i18n="on.gameCareer"></option>
-            <option value="mercato" data-i18n="on.gameMercato"></option>
-          </select>
-        </label>
+        <div class="field"><span id="on-game-label" data-i18n="on.gameLabel"></span>
+          <div class="set-games six" id="on-games" role="group" aria-labelledby="on-game-label"></div>
+        </div>
         <button class="btn btn-primary btn-xl" id="btn-create-room" type="button" data-i18n="on.createBtn"></button>
       </div>
       <div class="panel">
@@ -657,8 +662,8 @@
       <p class="online-err" id="on-error" role="alert" hidden></p>
     </div>
     <div class="panel wait-panel" id="online-quick" hidden>
-      <div class="wait-ico" aria-hidden="true">🃏</div>
-      <h3 class="wait-title" data-i18n="on.dealing"></h3>
+      <div class="wait-ico" id="quick-ico" aria-hidden="true">🃏</div>
+      <h3 class="wait-title" id="quick-title" data-i18n="on.dealing"></h3>
     </div>
     <p class="away-note" id="on-waking" role="status" data-i18n="on.waking" hidden></p>
 

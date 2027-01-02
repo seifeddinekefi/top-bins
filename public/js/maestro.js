@@ -569,9 +569,9 @@ function introHTML(){
   return `<div class="em-intro">${saved.played ? '' : `<div class="em-hero"><span class="em-coach big">${COACH}</span></div>`}<p class="em-sub">${esc(T('sub'))}</p>
     ${saved.played ? '' : `<div class="panel"><p class="em-tale">${esc(T('story'))}</p><ul class="rule-list"><li>${esc(T('rule1'))}</li><li>${esc(T('rule2'))}</li><li>${esc(T('rule3'))}</li></ul></div>`}
     <div class="panel"><h3 class="panel-title">${esc(T('road'))}</h3>${roadHTML(at)}${saved.road.matches ? `<p class="lead">${esc(T('roadSoFar', { n: saved.road.matches }))}</p>` : ''}</div>
-    ${btn('play', T('playRound', { x: w(X.ROUNDS[at].name) }))}
     ${saved.best ? `<p class="em-best">${esc(T('best', { n: saved.best }))}${saved.cups ? ` · ${esc(T('cups', { n: saved.cups, m: saved.fastest }))}` : ''}</p>` : ''}
-    ${saved.beat + saved.lostTo ? `<p class="em-rivalsays">${esc(T('against', { a: saved.beat, b: saved.lostTo }))}</p>` : ''}</div>`;
+    ${saved.beat + saved.lostTo ? `<p class="em-rivalsays">${esc(T('against', { a: saved.beat, b: saved.lostTo }))}</p>` : ''}
+    <div class="ms-sticky">${btn('play', T('playRound', { x: w(X.ROUNDS[at].name) }))}</div></div>`;
 }
 function kickHTML(){
   const q = X.ROUNDS[m.round];
@@ -682,7 +682,7 @@ if ($('btn-em-play')) $('btn-em-play').addEventListener('click', () => { Sound.u
 paintHome();
 learn();
 
-window.TB_MAESTRO_SCREEN = { open, rerender(){
+window.TB_MAESTRO_SCREEN = { open, COACH, rerender(){
   if (TB.screen() !== 'screen-maestro') return;
   /* during a challenge only the words around the pitch change, so that the play goes on */
   if (step === 'play' && onPitch()){ $('em-title').textContent = T('title'); sayLine = line(X.COACH.watch); paintCoach(); if (asking) paintAsk(); const s = $('em-score'); if (s) s.innerHTML = scoreHTML(); return; }

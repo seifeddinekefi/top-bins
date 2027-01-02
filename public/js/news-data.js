@@ -6,6 +6,12 @@
 (function(){
 'use strict';
 const UPDATES = [
+  { id: '2027-01-02', date: '2027-01-02', items: [
+    { ico: '🎮', en: ['All the games at the top', 'A row of pictures on the home page shows all ten games. Tap one to go straight to it.'],
+      ar: ['كل الألعاب في الأعلى', 'صف من الصور في الصفحة الرئيسية يعرض الألعاب العشر كلها. اضغط على لعبة لتنتقل إليها مباشرة.'] },
+    { ico: '🖼️', en: ['Rooms: pick your game from pictures', 'When you create a room, every game now has its picture and how many can play.'],
+      ar: ['الغرف: اختر لعبتك من الصور', 'عند إنشاء غرفة، لكل لعبة الآن صورتها وعدد من يمكنهم اللعب.'] }
+  ] },
   { id: '2027-01-01-4', date: '2027-01-01', items: [
     { ico: '🧠', en: ['New game: El Maestro', 'Find out your football IQ in a match you play alone. Play the killer pass, judge offsides in the VAR room, solve IQ puzzles and answer football questions.'],
       ar: ['لعبة جديدة: المايسترو', 'اعرف ذكاءك الكروي في مباراة تلعبها وحدك. مرّر الكرة القاتلة، واحكم على التسلل في غرفة الفيديو، وحلّ ألغاز الذكاء، وأجب عن أسئلة كرة القدم.'] },
