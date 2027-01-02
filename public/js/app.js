@@ -274,6 +274,32 @@ function bind(){
   on('home-join-code', 'input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); });
 }
 
+/* ---------------- The newest version of the site ----------------
+   Phones keep a page open for days, and show the saved one while the server wakes up, so a page can be older
+   than the site. When a newer version has been saved, the home page opens it by itself, but never during a
+   game or a room, over an open window, or while someone is typing. */
+const CHECK_MS = 10 * 60 * 1000;
+function keepNewest(){
+  const sw = navigator.serviceWorker;
+  let first = !sw.controller, newer = false, askedAt = Date.now();
+  const typing = () => { const el = document.activeElement; return !!(el && /^(INPUT|TEXTAREA)$/.test(el.tagName)) || !!$('home-join-code').value; };
+  const openIt = () => {
+    if (!newer || currentScreen !== 'screen-home' || openSheet() || typing() || !$('net-overlay').hidden) return;
+    newer = false;
+    location.reload();
+  };
+  sw.addEventListener('controllerchange', () => { if (first) first = false; else { newer = true; openIt(); } });      // the first one is this version
+  sw.register('/sw.js').then(reg => {
+    const check = () => {
+      if (!document.hidden && Date.now() - askedAt >= CHECK_MS){ askedAt = Date.now(); reg.update().catch(() => {}); }
+      openIt();
+    };
+    setInterval(check, 5000);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('pageshow', check);
+  }).catch(() => {});
+}
+
 function init(){
   soundOn = loadJSON(STORE_SOUND, true) !== false;
   Sound.setEnabled(soundOn);
@@ -289,8 +315,7 @@ function init(){
   TB.renderHallOfFame();
   currentScreen = 'screen-home';
   document.addEventListener('DOMContentLoaded', openFromGuide);      // when every game is ready
-  if ('serviceWorker' in navigator && window.isSecureContext)
-    window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
+  if ('serviceWorker' in navigator && window.isSecureContext) window.addEventListener('load', keepNewest);
 }
 
 TB.show = showScreen;
