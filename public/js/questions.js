@@ -4,7 +4,7 @@
 (function(root, factory){
   const data = factory();
   if (typeof module === 'object' && module.exports) module.exports = data;
-  else { root.CATEGORIES = data.CATEGORIES; root.QUESTIONS = data.QUESTIONS; }
+  else { root.CATEGORIES = data.CATEGORIES; root.QUESTIONS = data.QUESTIONS; root.TB_AR_WORD = data.arWord; }
 })(typeof self !== 'undefined' ? self : this, function(){
 'use strict';
 /* RAKCHA KOURAA — question bank
@@ -68,7 +68,7 @@ const QUESTIONS = [
   { id:'wc23', cat:'wc', q:'How many stadiums hosted matches at the 2022 World Cup?', a:8, unit:'stadiums',
     fact:'Eight stadiums, all within a short drive of Doha.' },
   { id:'wc24', cat:'wc', q:'How many goals were scored in the 2014 semi-final between Brazil and Germany?', a:8, unit:'goals',
-    fact:'Germany won 7–1 — the “Miracle of Belo Horizonte”.' },
+    fact:'Germany won 7–1 — the “Mineirazo”, named after the stadium.' },
   { id:'wc25', cat:'wc', q:'How many World Cup finals had Argentina reached by the end of 2026?', a:7, unit:'finals',
     fact:'1930, 1978, 1986, 1990, 2014, 2022 and 2026 — three wins, four defeats.' },
   { id:'wc26', cat:'wc', q:'How many goals did James Rodríguez score at the 2014 World Cup?', a:6, unit:'goals',
@@ -168,7 +168,7 @@ const QUESTIONS = [
   { id:'leg3', cat:'leg', q:'How many goals did Lionel Messi score in the 2012 calendar year (world record)?', a:91, unit:'goals',
     fact:'91 goals in 2012 — a record that may never be broken.' },
   { id:'leg4', cat:'leg', q:'How many goals did Cristiano Ronaldo score in the 2014 calendar year?', a:61, unit:'goals',
-    fact:'61 goals in 2014 — a year that included 17 in a single Champions League campaign.' },
+    fact:'61 goals in 2014 — the year he won the Champions League and the Ballon d’Or.' },
   { id:'leg5', cat:'leg', q:'How many goals did Robert Lewandowski score in nine minutes against Wolfsburg in 2015?', a:5, unit:'goals',
     fact:'Five goals in nine minutes after coming on at half-time. The first three took under four minutes.' },
   { id:'leg6', cat:'leg', q:'How many goals has Lionel Messi scored for Barcelona (all competitions)?', a:672, unit:'goals',
@@ -240,5 +240,17 @@ const QUESTIONS = [
   { id:'law8', cat:'law', q:'How many minutes are in a standard football match (regulation time)?', a:90, unit:'minutes',
     fact:'Two halves of 45 minutes — plus whatever the referee adds on.' }
 ];
-return { CATEGORIES, QUESTIONS };
+/* Arabic changes the word after a number: 8 أهداف, 36 هدفًا, 104 أهداف, 100 هدف. [one, a few, many] */
+const AR_FORMS = [['هدف', 'أهداف', 'هدفًا'], ['مباراة', 'مباريات', 'مباراة'], ['مباراة دولية', 'مباريات دولية', 'مباراة دولية'],
+  ['لقب', 'ألقاب', 'لقبًا'], ['نقطة', 'نقاط', 'نقطة'], ['دقيقة', 'دقائق', 'دقيقة'], ['ياردة', 'ياردات', 'ياردة'], ['قدم', 'أقدام', 'قدمًا'],
+  ['تبديل', 'تبديلات', 'تبديلًا'], ['جائزة', 'جوائز', 'جائزة'], ['دولة', 'دول', 'دولة'], ['فريق', 'فرق', 'فريقًا'], ['لاعب', 'لاعبين', 'لاعبًا'],
+  ['مدينة', 'مدن', 'مدينة'], ['مرة', 'مرات', 'مرة'], ['ملعب', 'ملاعب', 'ملعبًا'], ['منتخب', 'منتخبات', 'منتخبًا']];
+/* word: any form of it. Gives the form that goes with n. */
+function arWord(n, word){
+  const row = AR_FORMS.find(f => f.includes(word)), last = n % 100;
+  if (!row) return word;
+  if (n === 1) return row[0];
+  return last > 10 ? row[2] : last > 2 || n === 2 ? row[1] : row[0];
+}
+return { CATEGORIES, QUESTIONS, arWord };
 });

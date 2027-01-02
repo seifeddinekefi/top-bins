@@ -265,7 +265,7 @@ wgt1tq|Paul Pogba|بول بوغبا|FR|MF|1993|2s90xw
 w4eam|Ferenc Puskás|فيرينتس بوشكاش|HU|FW|1927|klu69
 w1sd28|Franck Ribéry|فرانك ريبيري|FR|FW|1983|3ck29s
 wnylv|Fernando Torres|فرناندو توريس|ES|FW|1984|3fbeag
-wa9vn|Ryan Giggs|ريان غيغز|WA|MF|1973|3chouc
+wa9vn|Ryan Giggs|رايان غيغز|WA|MF|1973|3chouc
 wdo83e|Romelu Lukaku|روميلو لوكاكو|BE|FW|1993|3bvl78
 wjrs|Roberto Baggio|روبرتو باجو|IT|FW|1967|157qww
 w210ab|Sergio Agüero|سيرخيو أغويرو|AR|FW|1988|3gv6te
@@ -352,7 +352,7 @@ wivsz8|Marc-André ter Stegen|مارك أندريه تير شتيغن|DE|GK|1992
 wd7rc|Clarence Seedorf|كلارنس سيدورف|NL|MF|1976|3ci70h
 wt031i|Lautaro Martínez|لاوتارو مارتينيز|AR|FW|1997|2d85q8
 wd77q|Alessandro Nesta|أليساندرو نيستا|IT|DF|1976|3cw1kw
-ww5h9j|Victor Osimhen|فكتور أوسيمين|NG|FW|1998|27z7k0
+ww5h9j|Victor Osimhen|فيكتور أوسيمين|NG|FW|1998|27z7k0
 wnvm5r|Yassine Bounou|ياسين بونو|MA|GK|1991|282jnk
 wtwxm|Luis Suárez|لويس سواريز ميرامونتيس|ES|MF|1935|4dvcy`;
 const HARDER = `w6jf7w|Aaron Ramsey|آرون رامزي|WA|MF|1990|3bwz6o
@@ -484,7 +484,7 @@ wurdc7|João Félix|جواو فيليكس|PT|MF|1999|28311u
 wktam4|Marquinhos|ماركينيوس|BR|DF|1994|2dksg0
 wujjq|Roberto Mancini|روبرتو مانشيني|IT|FW|1964|13ytc0
 wk03lg|Raúl Jiménez|راؤول خيمينيز|MX|FW|1991|27x0jk
-wuo9p|Mikel Arteta|ميكل أرتيتا|ES|MF|1982|3bwt28
+wuo9p|Mikel Arteta|ميكيل أرتيتا|ES|MF|1982|3bwt28
 w1d74i|Dejan Stanković|ديان ستانكوفيتش|RS|MF|1978|3chz40
 wmiy74|Aymeric Laporte|إيميرك لابورت|ES|DF|1994|2bi8u8
 wd7rl|Luis Enrique|لويس إنريكي|ES|MF|1970|13yjur

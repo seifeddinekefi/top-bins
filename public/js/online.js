@@ -19,8 +19,8 @@ function isAr(){ return getLang() === 'ar'; }
 function lang(){ return getLang() === 'ar' ? 'ar' : 'en'; }
 function pName(fpid){ const p = fpid ? M.findPlayer(fpid) : null; return p ? M.playerName(p, lang()) : ''; }
 function qTextOf(qid){ const q = M.findQuestion(qid); return q ? M.questionText(q, lang()) : ''; }
-function goalWord(n){ return isAr() ? (n === 1 ? 'هدف' : 'أهداف') : (n === 1 ? 'goal' : 'goals'); }
-function goalCount(n){ return isAr() ? n + ' هدف' : (n === 1 ? '1 goal' : n + ' goals'); }
+function goalWord(n){ return isAr() ? window.TB_AR_WORD(n, 'هدف') : (n === 1 ? 'goal' : 'goals'); }
+function goalCount(n){ return isAr() ? n + ' ' + goalWord(n) : (n === 1 ? '1 goal' : n + ' goals'); }
 
 /* ============================================================
    STATE
@@ -1399,7 +1399,7 @@ function quizRevealHTML(){
     <div class="reveal-head">
       <div class="reveal-answer">
         <span class="ans-num" id="oq-ans-num">${rv.answer}</span>
-        <span class="ans-unit">${esc(isAr() ? r.q.unitAr : r.q.unitEn)}</span>
+        <span class="ans-unit">${esc(isAr() ? window.TB_AR_WORD(rv.answer, r.q.unitAr) : r.q.unitEn)}</span>
       </div>
       <p class="reveal-fact">${esc(isAr() ? rv.factAr : rv.factEn)}</p>
     </div>

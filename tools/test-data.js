@@ -46,5 +46,17 @@ T('messi', 'league_pl', false); T('messi', 'bdor', true); T('ronaldo', 'league_s
 T('pele', 'era_2000', false); T('maradona', 'copa', false); T('drogba', 'afcon', false); T('etoo', 'afcon', true);
 T('kane', 'ucl', false); T('koulibaly', 'nat_africa', true); T('yamal', 'euro', true); T('yamal', 'era_2010', false);
 T('maldini', 'club_milan', true); T('bellingham', 'league_pl', false); T('salah', 'club_chelsea', true);
+// Arabic: the word after a number, and one spelling of a name in the quiz, the cards and the search list
+const { QUESTIONS: QS, arWord } = require('../public/js/questions.js');
+[[1, 'هدف'], [8, 'أهداف'], [10, 'أهداف'], [11, 'هدفًا'], [36, 'هدفًا'], [100, 'هدف'], [101, 'هدف'], [104, 'أهداف'], [260, 'هدفًا']]
+  .forEach(([n, word]) => check(arWord(n, 'أهداف') === word, 'Arabic word after ' + n));
+QS.forEach(q => check(arWord(1, q.ar.unit) !== arWord(5, q.ar.unit), 'unit without Arabic forms: ' + q.ar.unit));
+m.addPlayers(require('../public/js/footballers.js'));
+const spelled = {};
+m.everyone().forEach(p => { (spelled[p.en] = spelled[p.en] || []).push(p.ar); });
+const sameName = (en, ar) => check(!spelled[en] || spelled[en].includes(ar), `two Arabic spellings of ${en}: ${ar} and ${spelled[en]}`);
+Object.values(require('../public/js/cards-data.js').CARDS).forEach(c => sameName(c.en, c.ar));
+require('fs').readFileSync(require('path').join(__dirname, '../public/js/questions-more.js'), 'utf8').split('\n').map(r => r.split('|')).filter(c => c.length > 6)
+  .forEach(c => { const at = /^[\u0600-\u06ff]/.test(c[1]) ? 0 : 1; if (c[at]) sameName(c[at], c[at + 1]); });
 console.log(fail ? `\n${fail} failure(s)` : '\nAll data checks passed');
 process.exit(fail ? 1 : 0);

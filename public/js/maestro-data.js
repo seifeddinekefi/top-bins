@@ -212,7 +212,7 @@ w6exym excelsiorre nantes saintetienne lille marseille westham marseille vasco\n
 wwn2ov dortmund utd dortmund chelsea villa\n\
 w37fdo paranaense shakhtar city paranaense\n\
 w3lo48 bilbao juventus sevilla swansea tottenham napoli udinese eibar\n\
-wttb6p aik dortmund sociedad newcastle liverpool\n\
+wttb6p aik dortmund willem sociedad newcastle liverpool\n\
 w1vq24 psv barca schalke olympiacos stoke psv\n\
 wlxfxa heerenveen twente ajax chelsea galatasaray duhail wydad botafogo\n\
 wlt462 benfica valencia inter juventus city bayern barca hilal barca\n\
@@ -316,7 +316,7 @@ wlle3 revolution fulham tottenham seattle fulham\n\
 wpfej river corinthians westham liverpool barca hebei estudiantes\n\
 w7dnu leicester liverpool birmingham wigan villa jets bolton\n\
 wly2po teleoptik partizan anderlecht newcastle fulham hilal rayyan\n\
-wdu64 eagles ajax arsenal barca eagles\n\
+wdu64 eagles willem ajax arsenal barca eagles\n\
 wq8ug7 pachuca psv napoli psv sandiego galaxy\n\
 wcm9in ahlen gladbach dortmund galaxy\n\
 wqmdgi betis elche napoli psg\n\
@@ -737,6 +737,7 @@ clubs: {"parma":["Parma","بارما"],
 "excelsiorre":["AS Excelsior (Réunion)","إكسلسيور (ريونيون)"],
 "bilbao":["Athletic Bilbao","أتلتيك بلباو"],
 "aik":["AIK","أيك سولنا"],
+"willem":["Willem II","فيليم الثاني"],
 "twente":["Twente","تفينتي"],
 "aek":["AEK Athens","أيك أثينا"],
 "salamanca":["Salamanca","سالامانكا"],

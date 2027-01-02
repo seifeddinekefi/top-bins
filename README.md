@@ -341,7 +341,7 @@ rakcha-kouraa/
 
 ### Customising content
 
-- **Quiz questions:** add an object `{ id, cat, q, a, unit, fact }` to `QUESTIONS` in `public/js/questions.js` (categories in `CATEGORIES`), then add the Arabic version keyed by the same `id` in `public/js/questions-ar.js` (`q.ar = { q, unit, fact }`). Run `node tools/test-data.js` — it fails if any Arabic text is missing or an id is duplicated.
+- **Quiz questions:** add an object `{ id, cat, q, a, unit, fact }` to `QUESTIONS` in `public/js/questions.js` (categories in `CATEGORIES`), then add the Arabic version keyed by the same `id` in `public/js/questions-ar.js` (`q.ar = { q, unit, fact }`). Run `node tools/test-data.js` — it fails if any Arabic text is missing or an id is duplicated. A new Arabic `unit` also goes in `AR_FORMS` (same file as `QUESTIONS`): Arabic changes the word after a number.
 - **More quiz questions:** add a row to a table in `public/js/questions-more.js` (a season's top scorer and goals, or a footballer's national team numbers); both languages are written from it. Set the level of a question from `questions.js` there too.
 - **Mystery Star players:** add a row to the roster table in `public/js/mystery-data.js` (id, English name, Arabic name, nation code, position `GK/DF/MF/FW`, clubs, leagues, honours, eras, optional extra attributes). Answers are derived from those fields via `answerQuestion(qid, player)`.
 - **Mystery Star questions:** add `{ id, cat, en, ar }` to `MYSTERY_QUESTIONS`; the `id` is also the attribute key looked up on each player. `node tools/test-data.js` checks that every question is split at least 4 YES / 4 NO and that every player's full answer vector is unique.
