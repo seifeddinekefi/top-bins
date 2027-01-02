@@ -74,6 +74,8 @@ window.addEventListener('popstate', () => {
 function showSheet(d){
   if (d.hasAttribute('open')) return;
   if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+  const head = $$('.sheet-head h3', d).find(h => h.offsetHeight);
+  if (head && d.contains(document.activeElement)){ head.tabIndex = -1; head.focus({ preventScroll: true }); }      // not the close button: a ring around it looks like the thing to press
   syncHistory();
 }
 function hideSheet(d){
@@ -96,6 +98,15 @@ function openGame(card){
   showSheet($('game-sheet'));
 }
 function bindSheets(){
+  /* The strip of pictures at the top: the big games are on this page, the others open at once. */
+  $$('.gs-one[data-tap]').forEach(b => b.addEventListener('click', () => $(b.dataset.tap).click()));
+  $$('.gs-one[data-to]').forEach(b => b.addEventListener('click', () => {
+    const card = $(b.dataset.to), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    Sound.unlock(); Sound.pop();
+    card.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+    card.querySelector('.gc-now').focus({ preventScroll: true });
+    card.classList.remove('lit'); void card.offsetWidth; card.classList.add('lit');
+  }));
   $$('[data-game]').forEach(b => b.addEventListener('click', () => openGame(b.dataset.game)));
   ['game-sheet', 'report-sheet', 'week-sheet', 'cup-sheet', 'news-sheet', 'ask-sheet'].forEach(id => {
     const d = $(id);
@@ -166,6 +177,7 @@ function rerenderDynamic(){
   showTitle();
   $('btn-install').hidden = false;
   renderInstall();
+  $('games-strip').scrollLeft = 0;              // the other language starts at the other end
   linkGuides();
 }
 

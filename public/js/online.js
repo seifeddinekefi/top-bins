@@ -12,6 +12,19 @@ const MK = window.TB_MERCATO;
 const GAME_ICONS = { cards: '🃏', mystery: '⭐', quiz: '🎯', impostor: '🕵️', career: '🧭', mercato: '🔨' };
 const GAME_TITLES = { cards: 'home.cdTitle', mystery: 'home.msTitle', quiz: 'home.tbTitle', impostor: 'home.imTitle', career: 'home.cpTitle', mercato: 'home.mkTitle' };
 const gameList = () => Object.keys(GAME_TITLES);
+/* The picture of each game, the same as on the home page (js/tile-art.js), and its colour. */
+const GAME_SCENES = { cards: ['cards', '#b48cff'], mystery: ['hidden', '#ffd34d'], quiz: ['quiz', '#57b8ff'], impostor: ['impostor', '#ff7a6b'], career: ['journey', '#38d39f'], mercato: ['lots', '#ffd34d'] };
+const sceneHTML = g => `<span class="scene sc-${GAME_SCENES[g][0]}" style="--a:${GAME_SCENES[g][1]}" aria-hidden="true">${TB.scene(GAME_SCENES[g][0])}</span>`;
+const playersText = g => t(g === 'impostor' ? 'home.p3to8' : g === 'cards' || g === 'mystery' ? 'home.p2to8' : 'home.p1to8');
+const gameTilesHTML = (now, attr) => gameList().map(g =>
+  `<button type="button" ${attr}="${g}" class="${now === g ? 'active' : ''}" aria-pressed="${now === g}">${sceneHTML(g)}<b>${esc(t(GAME_TITLES[g]))}</b><small dir="ltr" aria-label="${esc(playersText(g))}">👥 ${playersText(g).match(/\d/g).join('–')}</small></button>`).join('');
+let newGame = 'cards';                                       // the game chosen for a room that doesn't exist yet
+function pickNewGame(g){
+  newGame = g;
+  const box = $('on-games'), had = box.contains(document.activeElement);
+  box.innerHTML = gameTilesHTML(g, 'data-newgame');
+  if (had) box.querySelector('.active').focus({ preventScroll: true });
+}
 const { $, $$, esc, toast, Sound, Confetti, initials, crestHTML, kitOf } = TB;
 const { MYSTERY_QUESTIONS, POSITIONS, NATIONS } = M;
 
@@ -232,13 +245,14 @@ function open(opts){
   TB.show('screen-online');
   showSetupPane();
   const nameIn = $('on-name'); if (nameIn) nameIn.value = TB.savedPlayerName();
-  const sel = $('on-game'); if (sel) sel.value = (opts && GAME_TITLES[opts.game]) ? opts.game : 'cards';
+  pickNewGame(opts && GAME_TITLES[opts.game] ? opts.game : 'cards');
   const code = $('on-code'); if (code) code.value = '';
   net.bots = (opts && opts.bots) || 0;
   if (!net.bots) return;
   /* Against the computer: straight to the table, no name or room page. */
   $('online-setup').hidden = true; $('online-quick').hidden = false;
-  createRoom(TB.savedPlayerName() || t('on.guest'), sel.value).catch(e => {
+  $('quick-ico').textContent = GAME_ICONS[newGame]; $('quick-title').textContent = t(newGame === 'cards' ? 'on.dealing' : 'on.gettingReady');
+  createRoom(TB.savedPlayerName() || t('on.guest'), newGame).catch(e => {
     if (e.message === 'cancelled') return;
     showSetupPane(); dialFailed(e);
   });
@@ -283,7 +297,7 @@ function createRoom(name, game){
 
 function doCreate(){
   const name = ($('on-name').value || '').trim().slice(0, 14);
-  const game = $('on-game').value;
+  const game = newGame;
   hideError();
   if (!name){ showError(t('on.badName'), 'on-name'); return; }
   net.errorAt = 'btn-create-room';
@@ -494,6 +508,7 @@ function openSettings(){
   Sound.pop(); renderSettings();
   if (d.showModal) d.showModal(); else d.setAttribute('open', '');
   $('set-body').scrollTop = 0;
+  $('set-title').tabIndex = -1; $('set-title').focus({ preventScroll: true });
 }
 function closeSettings(){
   const d = $('lobby-set'); if (!d.hasAttribute('open')) return;
@@ -505,9 +520,8 @@ function renderSettings(){
   const at = document.activeElement, attr = at && $('lobby-set').contains(at) && Array.from(at.attributes).find(a => /^data-l/.test(a.name));
   $('set-title').textContent = t(host ? 'set.title' : 'on.setGuest');
   $('lobby-games').innerHTML = host
-    ? `<div class="set-games${gameList().length > 5 ? ' six' : ''}" role="group" aria-label="${esc(t('on.nextGame'))}">${gameList().map(g => [g, GAME_TITLES[g]]).map(([g, k]) =>
-      `<button type="button" data-lgame="${g}" class="${lb.game === g ? 'active' : ''}" aria-pressed="${lb.game === g}"><i aria-hidden="true">${GAME_ICONS[g]}</i><span>${esc(t(k))}</span></button>`).join('')}</div>`
-    : `<p class="set-game">${GAME_ICONS[lb.game]} ${esc(t(GAME_TITLES[lb.game]))}</p>`;
+    ? `<div class="set-games six" role="group" aria-label="${esc(t('on.nextGame'))}">${gameTilesHTML(lb.game, 'data-lgame')}</div>`
+    : `<p class="set-game">${sceneHTML(lb.game)} ${esc(t(GAME_TITLES[lb.game]))}</p>`;
   $('lobby-options').innerHTML = SETTINGS[lb.game](o, host, lb)
     + setRow(t('cu.title'), t(o.cup ? 'cu.note' : 'cu.singleNote'), pills('lcup', t('cu.title'), numbers([1, 3, 5, 7]).map(([n, l]) => [n === 1 ? 0 : n, l]), o.cup, host), true);
   $('set-rules').innerHTML = rulesHTML(lb);
@@ -526,7 +540,7 @@ function showLobby(){
   const crowd = (lb.players || []).length > 2;
   $('lobby-set-title').textContent = t(host ? 'set.edit' : 'set.see');
   $('lobby-set-gear').textContent = host ? '⚙️' : '📖';
-  $('lobby-set-ico').textContent = GAME_ICONS[lb.game];
+  $('lobby-set-ico').innerHTML = sceneHTML(lb.game);
   $('lobby-set-now').textContent = t(GAME_TITLES[lb.game]);
   $('lobby-set-chips').innerHTML = settingsChips(lb).map(c => `<span>${esc(c)}</span>`).join('');
   const hintBox = $('lobby-hints'), hadFocus = hintBox.contains(document.activeElement);
@@ -559,6 +573,8 @@ function showLobby(){
   $('lobby-table').innerHTML = lb.cup && lb.cup.played ? cupHTML(lb.cup) : '';
   const startBtn = $('btn-lobby-start'), wait = $('lobby-wait');
   const min = lb.minPlayers || 2, ready = players.filter(p => p.connected).length;
+  /* Too few players: the gold button is the invitation, not the start. */
+  $('btn-copy-link').className = 'btn btn-sm ' + (host && ready < min && $('btn-share-link').hidden ? 'btn-gold' : 'btn-ghost');
   if (host){
     startBtn.hidden = false; wait.hidden = ready >= min;
     wait.textContent = t('on.needMore', { n: min });
@@ -2039,6 +2055,7 @@ function bind(){
   $('lobby-options').addEventListener('click', onLobbyOptionsClick);
   $('lobby-games').addEventListener('click', onLobbyOptionsClick);
   $('btn-lobby-set').addEventListener('click', openSettings);
+  $('on-games').addEventListener('click', e => { const b = e.target.closest('[data-newgame]'); if (b){ Sound.pop(); pickNewGame(b.dataset.newgame); } });
   $('lobby-hints').addEventListener('click', onLobbyOptionsClick);
   $('og-hints').addEventListener('click', e => { const b = e.target.closest('[data-lhints]'); if (b){ Sound.pop(); sendMsg({ type: 'setHints', on: b.dataset.lhints === '1' }); } });
   $('btn-set-x').addEventListener('click', closeSettings);
@@ -2087,6 +2104,7 @@ function rerender(){
   if (cur === 'screen-online'){
     if (net.lobby && net.inRoom) showLobby();
     else {
+      pickNewGame(newGame);
       const err = $('on-error');
       if (net.errorKey && err && !err.hidden) err.textContent = t(net.errorKey);
     }
